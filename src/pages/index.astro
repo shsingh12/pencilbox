@@ -69,7 +69,7 @@ const SHOW = 16;
             <input id="hq" class="field" type="search" data-search-input aria-controls="hres" placeholder="Search, e.g. compress pdf" autocomplete="off" />
             <div id="hres" class="sres plate solid"></div>
           </div>
-          <div class="facts"><span>{total} tools</span><span>Phone and laptop</span><span>Files stay on your device*</span></div>
+          <div class="facts"><span>{LIVE.size} tools live</span><span>Phone and laptop</span><span>Files stay on your device</span></div>
         </div>
         <HeroArt />
       </div>
@@ -125,14 +125,13 @@ const SHOW = 16;
     <section id="about">
       <div class="wrap">
         <div class="trust">
-          <div><b>Your files stay with you</b>Most tools run inside your browser, so files never leave your device. Tools that need our server say so before you start.</div>
+          <div><b>Your files stay with you</b>Tools run inside your browser, so your files never leave your device. The few that use the internet, like Speech to Text, say so first.</div>
           <div><b>No sign-up, no limits on basics</b>Open a tool and use it. Your pins stay on this device only.</div>
           <div><b>Made for Indian forms</b>Exam photo sizes, 75% attendance, CGPA, GST and UPI, built in from day one.</div>
         </div>
-        <p style="margin-top:12px;font-size:14px;font-weight:700">*Except tools marked “Uses our server”, such as the plagiarism and AI checkers.</p>
         <div class="ask plate" id="request">
-          <div><h2>Missing a tool?</h2><p class="muted" style="margin-top:4px">Tell us what you need. We read every request.</p></div>
-          <form id="askf">
+          <div><h2>Missing a tool?</h2><p class="muted" style="margin-top:4px">Tool requests open soon. More tools are added every week.</p></div>
+          <form id="askf" hidden>
             <label class="sr" for="askq">Tool you need</label>
             <input id="askq" class="field" required maxlength="120" placeholder="e.g. Hostel fee receipt maker" />
             <button class="btn" type="submit">Send request</button>
