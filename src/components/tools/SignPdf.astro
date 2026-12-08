@@ -1,0 +1,181 @@
+---
+import SigPicker from './SigPicker.astro';
+---
+<section class="work plate" aria-label="Sign PDF">
+  <style is:global>
+    .sp2-step{font:800 18px var(--display);margin:18px 0 10px}
+    .sp2-view{position:relative;margin:0 auto;max-width:820px;user-select:none;-webkit-user-select:none}
+    .sp2-view canvas{display:block;width:100%;height:auto;background:#fff;box-shadow:0 6px 18px rgba(30,27,75,.18);border-radius:4px;cursor:copy}
+    .sp2-pl{position:absolute;border:2px dashed var(--peri-700);background:rgba(140,147,255,.08);touch-action:none;cursor:move}
+    .sp2-pl img{width:100%;height:100%;display:block;pointer-events:none}
+    .sp2-pl .x,.sp2-pl .rs{position:absolute;width:28px;height:28px;border-radius:50%;border:0;background:var(--ink);color:#fff;font:800 14px var(--body);display:grid;place-items:center;cursor:pointer}
+    .sp2-pl .x{top:-32px;right:-14px}
+    .sp2-pl .rs{bottom:-32px;right:-14px;cursor:nwse-resize;touch-action:none}
+    .sp2-nav{display:flex;gap:10px;align-items:center;justify-content:center;margin:12px 0;font-weight:800}
+  </style>
+  <label class="drop" id="s2-drop" for="s2-in">
+    <img src="../icons/signpdf.svg" alt="" width="64" height="64" />
+    <b>Add the PDF to sign</b>
+    <span class="muted">Forms, letters, agreements</span>
+  </label>
+  <input id="s2-in" class="sr" type="file" accept="application/pdf,.pdf" />
+  <p class="msg" id="s2-msg" role="status"></p>
+  <div id="s2-work" hidden>
+    <p style="font-weight:800;margin-top:12px" id="s2-file"></p>
+    <h3 class="sp2-step">1. Make your signature</h3>
+    <SigPicker withSaved />
+    <h3 class="sp2-step">2. Tap the page where it goes</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+      <button class="chip" type="button" id="s2-date">+ Add today’s date</button>
+    </div>
+    <div class="sp2-nav"><button class="btn ghost small" type="button" id="s2-prev">← Prev</button><span id="s2-pg"></span><button class="btn ghost small" type="button" id="s2-next">Next →</button></div>
+    <div class="sp2-view" id="s2-view"><canvas id="s2-cv" aria-label="PDF page. Tap to place your signature."></canvas></div>
+    <p class="muted" style="text-align:center;font-weight:700;font-size:14px;margin-top:8px">Drag to move. Use the corner dot to resize.</p>
+    <div class="bar">
+      <span class="muted" id="s2-sum">Nothing placed yet</span>
+      <button class="btn go" type="button" id="s2-go" disabled>Save signed PDF</button>
+    </div>
+    <p class="tx-note" style="margin-top:10px">This adds a picture of your signature, like signing a printout. It isn’t a certified digital signature (DSC). For Aadhaar e-Sign or DSC, use the official service.</p>
+  </div>
+  <div class="done" id="s2-done" hidden>
+    <b>Done! Your signed PDF is ready.</b>
+    <span id="s2-out"></span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="s2-dl">Download again</button></div>
+  </div>
+</section>
+<script>
+  import { PDFDocument, degrees } from 'pdf-lib';
+  import * as pdfjs from 'pdfjs-dist';
+  import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerUrl.replace(/^\//, '../'), location.href).href;
+
+  type Pl = { id: number; page: number; x: number; y: number; w: number; h: number; img: HTMLCanvasElement; url: string };
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const msg = $('s2-msg'), go = $<HTMLButtonElement>('s2-go'), view = $('s2-view'), cv = $<HTMLCanvasElement>('s2-cv');
+  const say = (t: string, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
+  let file: File | null = null, bytes: ArrayBuffer | null = null, doc: any = null, page = 1, sig: HTMLCanvasElement | null = null, sigUrl = '';
+  let pls: Pl[] = [], nid = 0, out: Blob | null = null, outName = '', vp: any = null, rendering: any = null;
+  const base = () => (file?.name || 'document').replace(/\.pdf$/i, '').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'document';
+
+  $('sg-root').addEventListener('pb:sig', (e) => { sig = (e as CustomEvent).detail.canvas; sigUrl = sig ? sig.toDataURL('image/png') : ''; });
+
+  async function pick(f?: File) {
+    if (!f) return;
+    $('s2-done').hidden = true; say('');
+    if (!(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) return say('Choose a PDF file.', true);
+    try {
+      bytes = await f.arrayBuffer();
+      await PDFDocument.load(bytes);
+      doc = await pdfjs.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
+      file = f; page = 1; pls = [];
+      $('s2-file').textContent = `${f.name} · ${doc.numPages} page${doc.numPages === 1 ? '' : 's'} · ${prettySize(f.size)}`;
+      $('s2-work').hidden = false; await render();
+    } catch (e) {
+      $('s2-work').hidden = true;
+      say(/encrypt|password/i.test(String(e)) ? 'This PDF is locked with a password. Unlock it first.' : 'Can’t read this PDF. It may be damaged.', true);
+    }
+  }
+  async function render() {
+    const p = await doc.getPage(page), v0 = p.getViewport({ scale: 1 });
+    const cssW = Math.min(820, view.parentElement!.clientWidth), d = Math.min(2, window.devicePixelRatio || 1);
+    vp = p.getViewport({ scale: cssW / v0.width });
+    const v = p.getViewport({ scale: (cssW / v0.width) * d });
+    cv.width = Math.ceil(v.width); cv.height = Math.ceil(v.height);
+    const g = cv.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+    rendering?.cancel?.(); rendering = p.render({ canvasContext: g, viewport: v });
+    try { await rendering.promise; } catch {}
+    $('s2-pg').textContent = `Page ${page} of ${doc.numPages}`;
+    ($('s2-prev') as HTMLButtonElement).disabled = page === 1; ($('s2-next') as HTMLButtonElement).disabled = page === doc.numPages;
+    draw();
+  }
+  function draw() {
+    view.querySelectorAll('.sp2-pl').forEach((n) => n.remove());
+    const W = cv.clientWidth, H = cv.clientHeight;
+    for (const pl of pls.filter((q) => q.page === page)) {
+      const el = document.createElement('div'); el.className = 'sp2-pl'; el.dataset.id = String(pl.id);
+      Object.assign(el.style, { left: `${pl.x * W}px`, top: `${pl.y * H}px`, width: `${pl.w * W}px`, height: `${pl.h * H}px` });
+      el.innerHTML = `<img src="${pl.url}" alt="Placed signature"><button class="x" type="button" aria-label="Remove">✕</button><button class="rs" type="button" aria-label="Resize">↘</button>`;
+      view.appendChild(el);
+    }
+    const n = pls.length;
+    $('s2-sum').textContent = n ? `${n} item${n === 1 ? '' : 's'} placed on ${new Set(pls.map((q) => q.page)).size} page${new Set(pls.map((q) => q.page)).size === 1 ? '' : 's'}` : 'Nothing placed yet';
+    go.disabled = !n;
+  }
+  function place(img: HTMLCanvasElement, url: string, cx: number, cy: number, wFrac: number) {
+    const W = cv.clientWidth, H = cv.clientHeight, w = wFrac, h = (wFrac * W * img.height / img.width) / H;
+    pls.push({ id: ++nid, page, img, url, w, h, x: Math.min(1 - w, Math.max(0, cx - w / 2)), y: Math.min(1 - h, Math.max(0, cy - h / 2)) });
+    draw();
+  }
+  cv.addEventListener('click', (e) => {
+    const now = ($('sg-root') as any).sig as HTMLCanvasElement | null;
+    if (now && now !== sig) { sig = now; sigUrl = now.toDataURL('image/png'); }
+    if (!sig) return say('Make your signature first (step 1).', true);
+    say(''); const r = cv.getBoundingClientRect();
+    place(sig, sigUrl, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, 0.36);
+  });
+  function textImg(t: string) {
+    const c = document.createElement('canvas'), g = c.getContext('2d')!, f = '700 72px "Nunito","Segoe UI",system-ui,sans-serif';
+    g.font = f; c.width = Math.ceil(g.measureText(t).width + 16); c.height = 96;
+    g.font = f; g.fillStyle = '#111'; g.textBaseline = 'middle'; g.fillText(t, 8, 50); return c;
+  }
+  $('s2-date').addEventListener('click', () => {
+    const d = new Date(), t = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+    const c = textImg(t); place(c, c.toDataURL('image/png'), 0.75, 0.9, 0.18);
+  });
+  // Drag, resize and remove.
+  let act: { pl: Pl; kind: 'move' | 'size'; sx: number; sy: number; x: number; y: number; w: number; h: number } | null = null;
+  view.addEventListener('pointerdown', (e) => {
+    const t = e.target as HTMLElement, el = t.closest<HTMLElement>('.sp2-pl'); if (!el) return;
+    const pl = pls.find((q) => q.id === +el.dataset.id!)!;
+    if (t.classList.contains('x')) { pls = pls.filter((q) => q !== pl); draw(); return; }
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    act = { pl, kind: t.classList.contains('rs') ? 'size' : 'move', sx: e.clientX, sy: e.clientY, x: pl.x, y: pl.y, w: pl.w, h: pl.h };
+  });
+  view.addEventListener('pointermove', (e) => {
+    if (!act) return;
+    const W = cv.clientWidth, H = cv.clientHeight, dx = (e.clientX - act.sx) / W, dy = (e.clientY - act.sy) / H, pl = act.pl;
+    if (act.kind === 'move') { pl.x = Math.min(1 - pl.w, Math.max(0, act.x + dx)); pl.y = Math.min(1 - pl.h, Math.max(0, act.y + dy)); }
+    else { const w = Math.min(1 - pl.x, Math.max(0.04, act.w + dx)); pl.w = w; pl.h = (w * W * pl.img.height / pl.img.width) / H; }
+    const el = view.querySelector<HTMLElement>(`.sp2-pl[data-id="${pl.id}"]`)!;
+    Object.assign(el.style, { left: `${pl.x * W}px`, top: `${pl.y * H}px`, width: `${pl.w * W}px`, height: `${pl.h * H}px` });
+  });
+  view.addEventListener('pointerup', () => { act = null; });
+  view.addEventListener('pointercancel', () => { act = null; });
+  $('s2-prev').addEventListener('click', () => { if (page > 1) { page--; render(); } });
+  $('s2-next').addEventListener('click', () => { if (page < doc.numPages) { page++; render(); } });
+  new ResizeObserver(() => { if (doc) draw(); }).observe(view);
+
+  const inp = $<HTMLInputElement>('s2-in');
+  inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('s2-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+
+  go.addEventListener('click', async () => {
+    if (!bytes || !pls.length) return;
+    go.disabled = true; go.textContent = 'Saving…'; say('');
+    try {
+      const pdf = await PDFDocument.load(bytes), pages = pdf.getPages(), cache = new Map<HTMLCanvasElement, any>();
+      for (const pl of pls) {
+        if (!cache.has(pl.img)) cache.set(pl.img, await pdf.embedPng(pl.url));
+        // Map the box's corners from the on-screen page to PDF space; this handles rotated and cropped pages.
+        const p = await doc.getPage(pl.page), v = p.getViewport({ scale: 1 });
+        const pt = (fx: number, fy: number) => v.convertToPdfPoint(fx * v.width, fy * v.height) as [number, number];
+        const bl = pt(pl.x, pl.y + pl.h), br = pt(pl.x + pl.w, pl.y + pl.h), tl = pt(pl.x, pl.y);
+        const ang = Math.atan2(br[1] - bl[1], br[0] - bl[0]) * 180 / Math.PI;
+        pages[pl.page - 1].drawImage(cache.get(pl.img), {
+          x: bl[0], y: bl[1], width: Math.hypot(br[0] - bl[0], br[1] - bl[1]), height: Math.hypot(tl[0] - bl[0], tl[1] - bl[1]), rotate: degrees(ang),
+        });
+      }
+      out = new Blob([await pdf.save()], { type: 'application/pdf' }); outName = `${base()}-signed.pdf`;
+      recordUse('sign-pdf');
+      $('s2-out').textContent = `${outName} · ${prettySize(out.size)}`; $('s2-done').hidden = false;
+      if (!(await saveFile(outName, out))) say('Download was cancelled. Tap “Download again”.', true);
+    } catch { say('Something went wrong while saving. Try again.', true); }
+    finally { go.textContent = 'Save signed PDF'; go.disabled = !pls.length; }
+  });
+  $('s2-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+</script>

@@ -1,0 +1,130 @@
+<section class="work plate" aria-label="Compress PDF">
+  <style is:global>
+    .cp-drop{display:grid;place-items:center;gap:10px;text-align:center;padding:34px 16px;border:3px dashed #B9D7FF;border-radius:var(--r-md);background:#F5F9FF;cursor:pointer}
+    .cp-drop.over{background:#DCEBFF;border-color:#2459C4}
+    .cp-drop b{font:800 20px var(--display)}
+    .cp-file{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:16px;padding:12px 14px;border-radius:var(--r-sm);background:var(--peri-100);font-weight:800}
+    .cp-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .cp-levels{display:grid;gap:10px;margin-top:16px}
+    @media(min-width:700px){.cp-levels{grid-template-columns:repeat(3,1fr)}}
+    .cp-lv{display:grid;gap:4px;padding:14px;border-radius:var(--r-md);background:#fff;border:3px solid transparent;cursor:pointer;text-align:left;font:inherit;color:inherit}
+    .cp-lv b{font:800 18px var(--display)}
+    .cp-lv span{font-size:14px;font-weight:700;color:var(--ink-muted)}
+    .cp-lv[aria-pressed=true]{border-color:var(--peri-700);background:#F5F4FF}
+    .cp-bar{display:flex;justify-content:flex-end;margin-top:16px}
+    .cp-prog{margin-top:14px;height:12px;border-radius:99px;background:var(--peri-100);overflow:hidden}
+    .cp-prog i{display:block;height:100%;width:0;background:var(--peri-700);transition:width .2s}
+    .cp-msg{margin-top:12px;font-weight:800}.cp-msg.err{color:var(--danger)}
+    .cp-done{margin-top:18px;padding:20px;border-radius:var(--r-md);background:#DDF9E7;display:grid;gap:10px}
+    .cp-done .sizes{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap;font:800 clamp(26px,5vw,36px) var(--display)}
+    .cp-done .sizes s{color:var(--ink-muted);font-size:.7em}
+    @media(max-width:600px){.cp-bar .btn{width:100%}}
+  </style>
+  <label class="cp-drop" id="cp-drop" for="cp-in">
+    <img src="../icons/compress.svg" alt="" width="64" height="64" />
+    <b>Add a PDF</b>
+    <span class="muted">Tap to choose, or drop it here</span>
+  </label>
+  <input id="cp-in" class="sr" type="file" accept="application/pdf,.pdf" />
+  <div id="cp-opts" hidden>
+    <div class="cp-file"><span id="cp-name"></span><span id="cp-size" style="flex:none"></span></div>
+    <div class="cp-levels" role="group" aria-label="How much to compress">
+      <button class="cp-lv" type="button" data-lv="light" aria-pressed="false"><b>Light</b><span>Text stays sharp and selectable. Smaller saving.</span></button>
+      <button class="cp-lv" type="button" data-lv="medium" aria-pressed="true"><b>Recommended</b><span>Good for email and forms. Pages become images.</span></button>
+      <button class="cp-lv" type="button" data-lv="strong" aria-pressed="false"><b>Strong</b><span>Smallest file. Fine print may blur.</span></button>
+    </div>
+    <div class="cp-bar"><button class="btn" type="button" id="cp-go">Compress PDF</button></div>
+  </div>
+  <div class="cp-prog" id="cp-prog" hidden><i id="cp-pi"></i></div>
+  <p class="cp-msg" id="cp-msg" role="status"></p>
+  <div class="cp-done" id="cp-done" hidden>
+    <div class="sizes"><s id="cp-before"></s><span id="cp-after"></span></div>
+    <span id="cp-saved" style="font-weight:800"></span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="cp-dl">Download again</button><button class="btn ghost" type="button" id="cp-new">Compress another</button></div>
+  </div>
+</section>
+<script>
+  import { PDFDocument } from 'pdf-lib';
+  import * as pdfjs from 'pdfjs-dist';
+  import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  // The tool page lives one folder down, so point at the worker relatively.
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerUrl.replace(/^\//, '../'), location.href).href;
+
+  const LV = { medium: { scale: 1.5, q: 0.62 }, strong: { scale: 1.1, q: 0.45 } } as const;
+  const $ = (id: string) => document.getElementById(id)!;
+  const inp = $('cp-in') as HTMLInputElement, go = $('cp-go') as HTMLButtonElement, msg = $('cp-msg');
+  let file: File | null = null, level: 'light' | 'medium' | 'strong' = 'medium', out: Blob | null = null, outName = '';
+  const say = (t: string, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
+  const prog = (p: number) => { $('cp-prog').hidden = p < 0; ($('cp-pi') as HTMLElement).style.width = `${Math.round(p * 100)}%`; };
+
+  function pick(f: File | undefined) {
+    if (!f) return;
+    if (!(f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'))) { say('That’s not a PDF. Choose a .pdf file.', true); return; }
+    file = f; out = null; $('cp-done').hidden = true; say('');
+    $('cp-name').textContent = f.name; $('cp-size').textContent = prettySize(f.size);
+    $('cp-opts').hidden = false;
+  }
+  inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('cp-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+  document.querySelectorAll<HTMLButtonElement>('.cp-lv').forEach((b) => b.addEventListener('click', () => {
+    level = b.dataset.lv as typeof level;
+    document.querySelectorAll('.cp-lv').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+
+  async function light(bytes: ArrayBuffer) {
+    const doc = await PDFDocument.load(bytes);
+    doc.setProducer('Pencil Box'); doc.setCreator('Pencil Box');
+    prog(0.6);
+    return new Blob([await doc.save({ useObjectStreams: true })], { type: 'application/pdf' });
+  }
+  async function asImages(bytes: ArrayBuffer, scale: number, q: number) {
+    const src = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise;
+    const outDoc = await PDFDocument.create();
+    const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d')!;
+    for (let i = 1; i <= src.numPages; i++) {
+      say(`Compressing page ${i} of ${src.numPages}…`);
+      const page = await src.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale });
+      canvas.width = Math.ceil(vp.width); canvas.height = Math.ceil(vp.height);
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      const jpg = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/jpeg', q));
+      const img = await outDoc.embedJpg(await jpg.arrayBuffer());
+      outDoc.addPage([base.width, base.height]).drawImage(img, { x: 0, y: 0, width: base.width, height: base.height });
+      page.cleanup(); prog(i / src.numPages);
+    }
+    await src.destroy();
+    return new Blob([await outDoc.save({ useObjectStreams: true })], { type: 'application/pdf' });
+  }
+
+  go.addEventListener('click', async () => {
+    if (!file) return;
+    go.disabled = true; go.textContent = 'Compressing…'; prog(0.05); say('Reading your PDF…'); $('cp-done').hidden = true;
+    try {
+      const bytes = await file.arrayBuffer();
+      const blob = level === 'light' ? await light(bytes) : await asImages(bytes, LV[level].scale, LV[level].q);
+      prog(-1);
+      if (blob.size >= file.size) {
+        say(level === 'light' ? 'This PDF is already tight. Try Recommended for a bigger saving.' : 'This PDF is already well compressed. Your original is the smaller file, so keep that one.', false);
+        return;
+      }
+      out = blob; outName = file.name.replace(/\.pdf$/i, '') + '-compressed.pdf';
+      $('cp-before').textContent = prettySize(file.size); $('cp-after').textContent = `→ ${prettySize(blob.size)}`;
+      $('cp-saved').textContent = `${Math.round((1 - blob.size / file.size) * 100)}% smaller`;
+      $('cp-done').hidden = false; say('');
+      recordUse('compress-pdf');
+      if (!(await saveFile(outName, out))) say('Download was cancelled. Tap “Download again”.', true);
+    } catch (e) {
+      prog(-1);
+      say(/password|encrypt/i.test(String(e)) ? 'This PDF is locked with a password. Unlock it first.' : 'Couldn’t compress this PDF. It may be damaged. Try another file.', true);
+    } finally { go.disabled = false; go.textContent = 'Compress PDF'; }
+  });
+  $('cp-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+  $('cp-new').addEventListener('click', () => { file = null; out = null; $('cp-done').hidden = true; $('cp-opts').hidden = true; say(''); inp.click(); });
+</script>

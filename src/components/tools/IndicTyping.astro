@@ -1,0 +1,141 @@
+<section class="work plate" aria-label="Hindi and regional language typing">
+  <style is:global>
+    .it-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+    .it-bar select{min-height:44px;font-weight:800}
+    .it-mode{min-width:120px}
+    .it-mode[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
+    .it-box{min-height:240px;resize:vertical;font:500 20px/1.7 'Noto Sans Devanagari','Nirmala UI','Mangal',var(--body)}
+    .it-sug{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;align-items:center}
+    .it-sug button{border:0;border-radius:var(--pill);padding:6px 14px;min-height:40px;background:#fff;font:700 18px 'Nirmala UI',var(--body);cursor:pointer;box-shadow:0 2px 0 rgba(43,40,140,.1)}
+    .it-sug button:first-of-type{background:var(--peri-100)}
+    .it-sug span{font-size:12px;font-weight:800;color:var(--ink-muted)}
+    .it-opts{display:flex;flex-wrap:wrap;gap:6px 18px}
+    .it-opts label{display:flex;gap:8px;align-items:center;font-size:13.5px;font-weight:800}
+    .it-opts input{width:20px;height:20px;accent-color:var(--peri-700)}
+    .it-help{display:grid;gap:10px}
+    .it-cheat{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+    .it-cheat div{background:#fff;border-radius:10px;padding:6px 10px;display:flex;justify-content:space-between;gap:6px;align-items:baseline}
+    .it-cheat code{font:700 13px ui-monospace,Menlo,monospace;color:var(--ink-muted)}
+    .it-cheat b{font:700 18px 'Nirmala UI',var(--body)}
+    .it-pal{display:flex;flex-wrap:wrap;gap:6px}
+    .it-pal button{width:44px;height:44px;border:0;border-radius:10px;background:#fff;font:700 20px 'Nirmala UI',var(--body);cursor:pointer}
+  </style>
+  <div style="display:grid;gap:12px">
+    <div class="it-bar">
+      <label style="display:flex;gap:8px;align-items:center;font-weight:800">Language
+        <select class="field" id="it-lang" style="width:auto"></select>
+      </label>
+      <button class="chip it-mode" type="button" id="it-mode" aria-pressed="true" title="Switch between your language and English (Ctrl + Space)">अ  On</button>
+    </div>
+    <label class="sr" for="it-t">Type here</label>
+    <textarea class="field it-box" id="it-t" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Type in English letters, e.g. namaste aap kaise hain — each word changes when you press space"></textarea>
+    <div class="it-sug" id="it-sug" aria-live="polite"><span>Tap a word to change your last word</span></div>
+    <div class="it-bar">
+      <div class="it-opts">
+        <label><input type="checkbox" id="it-bindu" checked /> hindi → हिंदी (not हिन्दी)</label>
+        <label><input type="checkbox" id="it-danda" checked /> Full stop as ।</label>
+        <label><input type="checkbox" id="it-dig" /> Native digits (१२३)</label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn small ghost" type="button" id="it-all">Convert pasted text</button>
+        <button class="btn small ghost" type="button" id="it-clear">Clear</button>
+        <button class="btn small" type="button" id="it-copy">Copy text</button>
+      </div>
+    </div>
+    <details class="it-help">
+      <summary>How to type each letter</summary>
+      <p class="tx-note">Capital letters matter: t त, T ट; d द, D ड; n न, N ण; sh श, Sh ष. End a word with a for आ (mera → मेरा); end with a consonant for the short sound (chhaatr → छात्र). If a word comes out wrong, tap the right one above.</p>
+      <div class="it-cheat" id="it-cheat"></div>
+      <p style="font-weight:800;font-size:13px">Tap to add</p>
+      <div class="it-pal" id="it-pal"></div>
+    </details>
+  </div>
+</section>
+<script>
+  import { LANGS, word, translit, fromDeva, toDeva, type Run } from '../../scripts/translit';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const t = $<HTMLTextAreaElement>('it-t'), sug = $('it-sug'), sel = $<HTMLSelectElement>('it-lang');
+  const KEY = 'pb.indic';
+  let on = true, used = false;
+  let st = { lang: 'hi', text: '', bindu: true, danda: true, digits: false };
+  try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* none */ }
+  Object.entries(LANGS).forEach(([k, l]) => { const o = document.createElement('option'); o.value = k; o.textContent = `${l.name} · ${l.native}`; sel.append(o); });
+  sel.value = LANGS[st.lang] ? st.lang : 'hi'; t.value = st.text; $('it-bindu').checked = st.bindu; $('it-danda').checked = st.danda; $('it-dig').checked = st.digits;
+  const run = (): Run => ({ lang: sel.value, bindu: $('it-bindu').checked, digits: $('it-dig').checked, danda: $('it-danda').checked });
+  const save = () => { st = { lang: sel.value, text: t.value, bindu: $('it-bindu').checked, danda: $('it-danda').checked, digits: $('it-dig').checked }; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* full */ } };
+  const SEP = /[\s,!?;:)"'\]}-]/;
+  let last: { start: number; end: number; alts: string[] } | null = null;
+
+  function showSug(alts: string[], label = '') {
+    sug.innerHTML = '';
+    if (!alts.length) { sug.innerHTML = `<span>${label || 'Tap a word to change your last word'}</span>`; return; }
+    alts.forEach((a, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = a; b.setAttribute('aria-label', `Use ${a}`);
+      b.addEventListener('click', () => {
+        if (!last) return;
+        const cur = t.value.slice(last.start, last.end);
+        if (cur !== last.alts.find((x) => x === cur) && !last.alts.includes(cur)) return;
+        t.setRangeText(a, last.start, last.end, 'preserve'); const diff = a.length - (last.end - last.start); last.end += diff;
+        const pos = last.end + 1; t.setSelectionRange(pos, pos); t.focus(); save();
+        [...sug.querySelectorAll('button')].forEach((x, k) => (x.style.outline = k === i ? '3px solid var(--ink)' : ''));
+      });
+      sug.append(b);
+    });
+  }
+  /** Convert the Latin word that ends just before `pos`. */
+  function convertBefore(pos: number) {
+    const before = t.value.slice(0, pos), m = before.match(/[A-Za-z~^|][A-Za-z~^|.]*$/);
+    if (!m) return;
+    const start = pos - m[0].length, alts = word(m[0], run());
+    t.setRangeText(alts[0], start, pos, 'end');
+    const caretShift = alts[0].length - m[0].length;
+    last = { start, end: start + alts[0].length, alts };
+    showSug(alts);
+    return caretShift;
+  }
+  t.addEventListener('input', (e) => {
+    const ie = e as InputEvent;
+    if (on && (ie.inputType === 'insertText' && ie.data && SEP.test(ie.data.slice(-1)) || ie.inputType === 'insertLineBreak')) {
+      const caret = t.selectionStart, sepLen = ie.inputType === 'insertLineBreak' ? 1 : 1;
+      const shift = convertBefore(caret - sepLen);
+      if (shift != null) { const p = caret + shift; t.setSelectionRange(p, p); }
+      if (!used) { recordUse('hindi-and-regional-typing'); used = true; }
+    } else if (on) {
+      // live preview of the word being typed
+      const m = t.value.slice(0, t.selectionStart).match(/[A-Za-z~^|][A-Za-z~^|.]*$/);
+      if (m) { last = null; sug.innerHTML = ''; const s = document.createElement('span'); s.textContent = `${m[0]} → ${word(m[0], run())[0]}   (press space)`; s.style.fontSize = '15px'; sug.append(s); }
+    }
+    save();
+  });
+  t.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.code === 'Space') { e.preventDefault(); toggle(); }
+  });
+  function toggle() {
+    on = !on; const b = $('it-mode'); b.setAttribute('aria-pressed', String(on));
+    b.textContent = on ? `${fromDeva('अ', sel.value)}  On` : 'English';
+    showSug([], on ? '' : 'English mode: words stay as you type them');
+  }
+  $('it-mode').addEventListener('click', () => { toggle(); t.focus(); });
+  $('it-all').addEventListener('click', () => { t.value = translit(t.value, run()); last = null; showSug([]); save(); recordUse('hindi-and-regional-typing'); used = true; });
+  $('it-clear').addEventListener('click', () => { if (!t.value || confirm('Clear all text?')) { t.value = ''; last = null; showSug([]); save(); t.focus(); } });
+  $('it-copy').addEventListener('click', async () => { const b = $('it-copy'); try { await navigator.clipboard.writeText(t.value); b.textContent = 'Copied ✓'; } catch { t.select(); b.textContent = 'Press Ctrl+C'; } setTimeout(() => (b.textContent = 'Copy text'), 1500); });
+  ['it-bindu', 'it-danda', 'it-dig'].forEach((i) => $(i).addEventListener('change', save));
+
+  const CHEAT: [string, string][] = [['a', 'अ'], ['aa / A', 'आ'], ['i', 'इ'], ['ee / ii', 'ई'], ['u', 'उ'], ['oo / uu', 'ऊ'], ['e', 'ए'], ['ai', 'ऐ'], ['o', 'ओ'], ['au', 'औ'], ['RRi', 'ऋ'], ['M', 'ं'], ['~', 'ँ'], ['H', 'ः'],
+    ['k', 'क'], ['kh', 'ख'], ['g', 'ग'], ['gh', 'घ'], ['ch', 'च'], ['chh', 'छ'], ['j', 'ज'], ['jh', 'झ'], ['T', 'ट'], ['Th', 'ठ'], ['D', 'ड'], ['Dh', 'ढ'], ['N', 'ण'], ['t', 'त'], ['th', 'थ'], ['d', 'द'], ['dh', 'ध'], ['n', 'न'],
+    ['p', 'प'], ['ph / f', 'फ / फ़'], ['b', 'ब'], ['bh', 'भ'], ['m', 'म'], ['y', 'य'], ['r', 'र'], ['l', 'ल'], ['L', 'ळ'], ['v / w', 'व'], ['sh', 'श'], ['Sh', 'ष'], ['s', 'स'], ['h', 'ह'],
+    ['ksh / x', 'क्ष'], ['gy', 'ज्ञ'], ['R', 'ड़'], ['Rh', 'ढ़'], ['z', 'ज़'], ['^', '्'], ['|', '।']];
+  const PAL = ['ं', 'ँ', 'ः', '्', 'ऑ', 'ॉ', '।', '॥', 'ॐ', '₹', 'ऽ', '़'];
+  function drawHelp() {
+    const L = sel.value;
+    $('it-cheat').innerHTML = CHEAT.map(([k, v]) => `<div><code>${k}</code><b>${v.split(' / ').map((x) => fromDeva(x, L)).join(' / ')}</b></div>`).join('');
+    const pal = $('it-pal'); pal.innerHTML = '';
+    PAL.forEach((c) => { const ch = L === 'hi' || L === 'mr' || L === 'ne' || L === 'sa' || c === '₹' || c === '।' || c === '॥' ? c : fromDeva(c, L); if (!ch.trim()) return;
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = ch; b.addEventListener('click', () => { t.setRangeText(ch, t.selectionStart, t.selectionEnd, 'end'); t.focus(); save(); }); pal.append(b); });
+    t.placeholder = `Type in English letters, e.g. ${LANGS[L].sample} → ${word(LANGS[L].sample, run())[0]}. Each word changes when you press space.`;
+    if (on) $('it-mode').textContent = `${fromDeva('अ', L)}  On`;
+  }
+  sel.addEventListener('change', () => { save(); drawHelp(); last = null; showSug([]); });
+  drawHelp(); void toDeva;
+</script>

@@ -1,0 +1,62 @@
+<section class="work plate" aria-label="Exam countdown">
+  <style is:global>
+    .ec-list{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+    .ec-card{position:relative;display:grid;gap:6px;padding:16px;border-radius:var(--r-md);background:#fff}
+    .ec-card h3{font-size:18px;padding-right:34px}
+    .ec-big{display:flex;gap:10px;align-items:baseline}
+    .ec-big b{font:800 44px/1 var(--display)}
+    .ec-units{display:flex;gap:12px;font-weight:800;color:var(--ink-muted);font-size:14px}
+    .ec-card .x{position:absolute;top:10px;right:10px;width:32px;height:32px;border:0;border-radius:50%;background:var(--peri-100);cursor:pointer;font:800 13px var(--body)}
+    .ec-card.soon{box-shadow:inset 0 0 0 3px #F59E0B}
+    .ec-card.past{opacity:.55}
+  </style>
+  <div class="tx-in" style="max-width:640px">
+    <div class="two">
+      <label>Exam name<input class="field" id="ec-n" placeholder="e.g. Physics board exam" maxlength="50" /></label>
+      <label>Date and time<input class="field" id="ec-d" type="datetime-local" /></label>
+    </div>
+    <label class="im-check"><input type="checkbox" id="ec-sun" checked /> Don’t count Sundays as study days</label>
+    <button class="btn small" type="button" id="ec-add" style="justify-self:start">+ Add exam</button>
+    <p class="im-msg" id="ec-msg" role="status"></p>
+  </div>
+  <div class="ec-list" id="ec-list" style="margin-top:16px" aria-live="polite"></div>
+  <p class="tx-note" style="margin-top:12px">Saved on this device. Always check the official date sheet: exam dates can change.</p>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const KEY = 'pb.exams';
+  type Ex = { id: string; n: string; t: number };
+  let list: Ex[] = [];
+  try { list = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch {}
+  try { $('ec-sun').checked = localStorage.getItem(KEY + '.sun') !== '0'; } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(list)); localStorage.setItem(KEY + '.sun', $('ec-sun').checked ? '1' : '0'); } catch {} };
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  function studyDays(to: number) {
+    const now = new Date(); now.setHours(0, 0, 0, 0); const end = new Date(to); end.setHours(0, 0, 0, 0);
+    let n = 0; for (const d = new Date(now); d < end; d.setDate(d.getDate() + 1)) if (!$('ec-sun').checked || d.getDay() !== 0) n++;
+    return n;
+  }
+  function draw() {
+    const now = Date.now();
+    if (!list.length) { $('ec-list').innerHTML = '<p class="muted" style="font-weight:700">Add your first exam above.</p>'; return; }
+    $('ec-list').innerHTML = [...list].sort((a, b) => a.t - b.t).map((e) => {
+      const ms = e.t - now, past = ms <= 0, d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.floor((ms % 36e5) / 6e4), s = Math.floor((ms % 6e4) / 1e3);
+      const when = new Date(e.t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      return `<div class="ec-card ${past ? 'past' : d < 7 ? 'soon' : ''}"><h3>${esc(e.n)}</h3><span class="muted" style="font-weight:700;font-size:14px">${when}</span>
+        ${past ? '<div class="ec-big"><b>Done</b></div>' : `<div class="ec-big"><b>${d}</b><span style="font-weight:800">day${d === 1 ? '' : 's'}</span></div>
+        <div class="ec-units"><span>${h} h</span><span>${m} min</span><span>${s} s</span></div>
+        <span style="font-weight:800">${studyDays(e.t)} study day${studyDays(e.t) === 1 ? '' : 's'} left</span>`}
+        <button class="x" type="button" data-rm="${e.id}" aria-label="Remove ${esc(e.n)}">✕</button></div>`;
+    }).join('');
+  }
+  $('ec-add').addEventListener('click', () => {
+    const n = $('ec-n').value.trim(), t = new Date($('ec-d').value).getTime();
+    if (!n || !t) { $('ec-msg').textContent = 'Add the exam name and date.'; $('ec-msg').className = 'im-msg err'; return; }
+    list.push({ id: Math.random().toString(36).slice(2, 9), n, t }); save(); draw(); recordUse('exam-countdown');
+    $('ec-n').value = ''; $('ec-msg').textContent = '';
+  });
+  $('ec-list').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-rm]'); if (b) { list = list.filter((x) => x.id !== b.dataset.rm); save(); draw(); } });
+  $('ec-sun').addEventListener('change', () => { save(); draw(); });
+  draw(); setInterval(draw, 1000);
+</script>

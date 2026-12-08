@@ -1,0 +1,295 @@
+<section class="work plate" aria-label="Lab report and practical file template">
+  <style is:global>
+    .lr{display:grid;gap:22px}
+    @media(min-width:960px){.lr{grid-template-columns:1.15fr 1fr;align-items:start}}
+    .lr-f{display:grid;gap:12px}
+    .lr-f label{display:grid;gap:4px;font-size:13px;font-weight:800}
+    .lr-f label small{font-weight:600;color:var(--ink-muted)}
+    .lr-f textarea{min-height:76px;resize:vertical;font:500 15px/1.5 var(--body)}
+    .lr-f textarea.code{font:500 13.5px/1.45 ui-monospace,Menlo,Consolas,monospace;min-height:140px;white-space:pre;overflow-x:auto}
+    .lr-head{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    @media(min-width:600px){.lr-head{grid-template-columns:repeat(4,1fr)}}
+    .lr-tbl{overflow-x:auto;background:#fff;border-radius:var(--r-sm);padding:8px}
+    .lr-tbl table{border-collapse:collapse;min-width:100%}
+    .lr-tbl td{border:1px solid #DDE0FF;padding:0}
+    .lr-tbl input{width:100%;min-width:72px;border:0;padding:8px;font:600 14px var(--body);background:transparent}
+    .lr-tbl tr:first-child input{font-weight:800;background:var(--peri-50,#F4F5FF)}
+    .lr-prev{position:sticky;top:84px;display:grid;gap:10px}
+    .lr-prev canvas{width:100%;height:auto;background:#fff;border-radius:6px;box-shadow:0 8px 24px rgba(30,31,75,.15)}
+    .lr-sec[hidden]{display:none}
+  </style>
+  <div class="lr">
+    <div class="lr-f">
+      <div class="chips" role="tablist" aria-label="Subject" style="flex-wrap:wrap">
+        {[['phy', 'Physics'], ['chem', 'Chemistry'], ['bio', 'Biology'], ['cs', 'Computer Science']].map(([v, l]) => <button class="chip" type="button" role="tab" data-sub={v} aria-selected="false">{l}</button>)}
+      </div>
+      <div class="lr-head">
+        <label>Name<input class="field" data-k="name" /></label>
+        <label>Class / section<input class="field" data-k="cls" placeholder="XII-A" /></label>
+        <label>Roll no.<input class="field" data-k="roll" /></label>
+        <label>School / college<input class="field" data-k="school" /></label>
+      </div>
+      <div class="lr-head">
+        <label>Experiment no.<input class="field" data-k="no" inputmode="numeric" /></label>
+        <label>Date<input class="field" data-k="date" type="date" /></label>
+        <label style="grid-column:span 2">Title<input class="field" data-k="title" placeholder="e.g. Ohm’s law" /></label>
+      </div>
+      <div id="lr-secs" style="display:grid;gap:12px"></div>
+      <div class="lr-sec" id="lr-obs">
+        <p style="font-weight:800;font-size:13px;margin-bottom:6px">Observation table</p>
+        <div class="lr-tbl"><table id="lr-t"></table></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+          <button class="btn small ghost" type="button" data-t="+r">+ Row</button><button class="btn small ghost" type="button" data-t="-r">− Row</button>
+          <button class="btn small ghost" type="button" data-t="+c">+ Column</button><button class="btn small ghost" type="button" data-t="-c">− Column</button>
+        </div>
+      </div>
+      <label class="lr-sec" id="lr-diag">Diagram (optional photo or drawing)<small>Or leave it empty to get a blank box to draw in by hand.</small>
+        <input type="file" accept="image/*" id="lr-img" />
+      </label>
+    </div>
+    <div class="lr-prev">
+      <canvas id="lr-cv" width="595" height="842" aria-label="Preview of page 1"></canvas>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" type="button" id="lr-pdf">Download PDF</button>
+        <button class="btn ghost small" type="button" id="lr-idx">Index page PDF</button>
+        <button class="btn ghost small" type="button" id="lr-new">New experiment</button>
+      </div>
+      <p class="tx-note" id="lr-msg" role="status">Saved on this device as you type. Download adds it to your index.</p>
+    </div>
+  </div>
+</section>
+<script>
+  import { pdfWithFonts, wrap } from '../../scripts/money';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  type Kind = 'text' | 'list' | 'code';
+  type S = [string, string, Kind, string?]; // key, label, kind, hint
+  const SUBS: Record<string, { secs: S[]; obs: boolean; diag: boolean; cols: string[] }> = {
+    phy: { obs: true, diag: true, cols: ['S. No.', 'Voltage V (V)', 'Current I (A)', 'R = V/I (Ω)'], secs: [
+      ['aim', 'Aim', 'text'], ['app', 'Apparatus required', 'text'], ['theory', 'Theory / formula', 'text', 'Formula with what each symbol means'],
+      ['proc', 'Procedure', 'list', 'One step per line; they’re numbered for you'], ['calc', 'Calculations', 'text'], ['result', 'Result', 'text'],
+      ['prec', 'Precautions', 'list'], ['err', 'Sources of error', 'list']] },
+    chem: { obs: true, diag: false, cols: ['S. No.', 'Experiment', 'Observation', 'Inference'], secs: [
+      ['aim', 'Aim', 'text'], ['app', 'Apparatus and chemicals', 'text'], ['theory', 'Theory', 'text', 'Include the balanced chemical equation'],
+      ['proc', 'Procedure', 'list', 'One step per line; they’re numbered for you'], ['calc', 'Calculations', 'text'], ['result', 'Result', 'text'], ['prec', 'Precautions', 'list']] },
+    bio: { obs: false, diag: true, cols: ['S. No.', 'Observation'], secs: [
+      ['aim', 'Aim', 'text'], ['app', 'Materials required', 'text'], ['proc', 'Procedure', 'list', 'One step per line; they’re numbered for you'],
+      ['obsv', 'Observations', 'list'], ['result', 'Result / inference', 'text'], ['prec', 'Precautions', 'list']] },
+    cs: { obs: false, diag: false, cols: ['Input', 'Expected output'], secs: [
+      ['aim', 'Aim / problem', 'text'], ['algo', 'Algorithm', 'list', 'One step per line'], ['code', 'Program code', 'code', 'Indentation is kept'],
+      ['output', 'Output', 'code'], ['result', 'Result', 'text', 'e.g. The program was executed successfully.']] },
+  };
+  const KEY = 'pb.lab';
+  type Data = { sub: string; f: Record<string, string>; t: string[][]; img?: string; index: { no: string; title: string; date: string }[] };
+  let D: Data = { sub: 'phy', f: {}, t: [], index: [] }, used = false;
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.f) D = { ...D, ...s }; } catch { /* none */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch { try { const { img, ...rest } = D; void img; localStorage.setItem(KEY, JSON.stringify(rest)); } catch { /* full */ } } };
+  const sub = () => SUBS[D.sub];
+  const blankTable = () => [sub().cols, ...Array.from({ length: 4 }, (_, i) => sub().cols.map((_, c) => (c === 0 && sub().cols[0].startsWith('S.') ? String(i + 1) : '')))];
+
+  document.querySelectorAll<HTMLInputElement>('[data-k]').forEach((i) => { i.value = D.f[i.dataset.k!] || ''; i.addEventListener('input', () => { D.f[i.dataset.k!] = i.value; save(); later(); }); });
+  if (!D.f.date) D.f.date = new Date().toISOString().slice(0, 10), (document.querySelector('[data-k="date"]') as HTMLInputElement).value = D.f.date;
+
+  function drawForm() {
+    document.querySelectorAll('[data-sub]').forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.sub === D.sub)));
+    const box = $('lr-secs'); box.innerHTML = '';
+    for (const [k, label, kind, hint] of sub().secs) {
+      const l = document.createElement('label');
+      l.innerHTML = `<span></span>${hint ? '<small></small>' : ''}<textarea class="field${kind === 'code' ? ' code' : ''}" spellcheck="${kind !== 'code'}"></textarea>`;
+      l.querySelector('span')!.textContent = label; if (hint) l.querySelector('small')!.textContent = hint;
+      const ta = l.querySelector('textarea')!; ta.value = D.f[k] || '';
+      ta.addEventListener('input', () => { D.f[k] = ta.value; save(); later(); });
+      if (kind === 'code') ta.addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); const a = ta.selectionStart; ta.setRangeText('    ', a, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); } });
+      box.append(l);
+    }
+    $('lr-obs').hidden = !sub().obs; $('lr-diag').hidden = !sub().diag;
+    if (!D.t.length) D.t = blankTable();
+    drawTable();
+  }
+  function drawTable() {
+    const t = $('lr-t'); t.innerHTML = '';
+    D.t.forEach((row, r) => {
+      const tr = document.createElement('tr');
+      row.forEach((v, c) => {
+        const td = document.createElement('td'), i = document.createElement('input');
+        i.value = v; i.setAttribute('aria-label', r ? `Row ${r}, column ${c + 1}` : `Column ${c + 1} heading`);
+        i.addEventListener('input', () => { D.t[r][c] = i.value; save(); later(); });
+        td.append(i); tr.append(td);
+      });
+      t.append(tr);
+    });
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) => b.addEventListener('click', () => {
+    const a = b.dataset.t!, cols = D.t[0].length;
+    if (a === '+r' && D.t.length < 30) D.t.push(Array.from({ length: cols }, (_, c) => (c === 0 && D.t[0][0].startsWith('S.') ? String(D.t.length) : '')));
+    if (a === '-r' && D.t.length > 2) D.t.pop();
+    if (a === '+c' && cols < 8) D.t.forEach((r, i) => r.push(i ? '' : 'Column ' + (cols + 1)));
+    if (a === '-c' && cols > 1) D.t.forEach((r) => r.pop());
+    save(); drawTable(); later();
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-sub]').forEach((b) => b.addEventListener('click', () => {
+    if (D.sub === b.dataset.sub) return;
+    const hasTable = D.t.slice(1).some((r) => r.some((c, i) => c && !(i === 0 && /^\d+$/.test(c))));
+    D.sub = b.dataset.sub!; if (!hasTable) D.t = blankTable(); save(); drawForm(); later();
+  }));
+  $('lr-img').addEventListener('change', async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;
+    const img = await createImageBitmap(f), s = Math.min(1, 1400 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    D.img = c.toDataURL('image/jpeg', 0.85); save(); later();
+  });
+
+  // ---- Layout shared by the preview (canvas) and the PDF ----
+  type Font = { widthOfTextAtSize(t: string, s: number): number };
+  type Op = { p: number; k: 'text'; x: number; y: number; s: string; size: number; bold?: boolean; center?: boolean } | { p: number; k: 'rect'; x: number; y: number; w: number; h: number; fill?: string } | { p: number; k: 'line'; x1: number; y1: number; x2: number; y2: number } | { p: number; k: 'img'; x: number; y: number; w: number; h: number };
+  const W = 595, H = 842, M = 48;
+  function layout(font: Font, bold: Font, imgSize?: { w: number; h: number }): Op[] {
+    const ops: Op[] = []; let p = 0, y = H - M;
+    const f = D.f, sub0 = sub();
+    const page = () => { ops.push({ p, k: 'rect', x: 28, y: 28, w: W - 56, h: H - 56 }); };
+    const need = (h: number) => { if (y - h < M) { p++; page(); y = H - M; } };
+    const text = (s: string, size: number, b = false, x = M, maxW = W - 2 * M, lh = size * 1.45) => {
+      for (const ln of wrap(s, b ? bold : font, size, maxW)) { need(lh); ops.push({ p, k: 'text', x, y: y - size, s: ln, size, bold: b }); y -= lh; }
+    };
+    page();
+    // header strip
+    const top = [f.school, [f.name, f.cls && `Class ${f.cls}`, f.roll && `Roll ${f.roll}`].filter(Boolean).join('  ·  ')].filter(Boolean);
+    top.forEach((t) => text(t, 9));
+    if (top.length) { y -= 4; ops.push({ p, k: 'line', x1: M, y1: y, x2: W - M, y2: y }); y -= 12; }
+    const dt = f.date ? new Date(f.date + 'T00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+    ops.push({ p, k: 'text', x: M, y: y - 11, s: `Experiment No. ${f.no || '____'}`, size: 11, bold: true });
+    const dw = font.widthOfTextAtSize(`Date: ${dt || '__________'}`, 11);
+    ops.push({ p, k: 'text', x: W - M - dw, y: y - 11, s: `Date: ${dt || '__________'}`, size: 11 }); y -= 30;
+    for (const ln of wrap((f.title || 'Title of the experiment').toUpperCase(), bold, 15, W - 2 * M)) { const w = bold.widthOfTextAtSize(ln, 15); need(22); ops.push({ p, k: 'text', x: (W - w) / 2, y: y - 15, s: ln, size: 15, bold: true }); y -= 22; }
+    y -= 8;
+    const heading = (t: string) => { need(40); y -= 6; ops.push({ p, k: 'text', x: M, y: y - 12, s: t.toUpperCase(), size: 11.5, bold: true }); const w = bold.widthOfTextAtSize(t.toUpperCase(), 11.5); ops.push({ p, k: 'line', x1: M, y1: y - 15, x2: M + w, y2: y - 15 }); y -= 22; };
+    const section = ([k, label, kind]: S) => {
+      const v = (f[k] || '').replace(/\r/g, ''); if (!v.trim()) return;
+      heading(label);
+      if (kind === 'list') v.split('\n').map((l) => l.trim()).filter(Boolean).forEach((l, i) => {
+        const tag = `${i + 1}.`, lines = wrap(l.replace(/^\d+[.)]\s*/, ''), font, 10.5, W - 2 * M - 20);
+        lines.forEach((ln, j) => { need(15); if (!j) ops.push({ p, k: 'text', x: M, y: y - 10.5, s: tag, size: 10.5 }); ops.push({ p, k: 'text', x: M + 20, y: y - 10.5, s: ln, size: 10.5 }); y -= 15; });
+      });
+      else if (kind === 'code') v.split('\n').forEach((l) => {
+        let rest = l.replace(/\t/g, '    ') || ' ';
+        while (rest.length) { let n = rest.length; while (n > 1 && font.widthOfTextAtSize(rest.slice(0, n), 9.5) > W - 2 * M - 8) n--; need(13); ops.push({ p, k: 'text', x: M + 8, y: y - 9.5, s: rest.slice(0, n), size: 9.5 }); y -= 13; rest = rest.slice(n); }
+      });
+      else text(v, 10.5);
+      y -= 6;
+    };
+    const order = sub0.secs;
+    const before = order.findIndex(([k]) => k === 'calc' || k === 'result' || k === 'obsv');
+    order.slice(0, before < 0 ? order.length : before).forEach(section);
+    if (sub0.diag) {
+      heading('Diagram');
+      if (D.img && imgSize) { const maxW = W - 2 * M, maxH = 230, s = Math.min(maxW / imgSize.w, maxH / imgSize.h); const w = imgSize.w * s, h = imgSize.h * s; need(h + 8); ops.push({ p, k: 'img', x: (W - w) / 2, y: y - h, w, h }); y -= h + 12; }
+      else { need(190); ops.push({ p, k: 'rect', x: M, y: y - 180, w: W - 2 * M, h: 180 }); y -= 192; }
+    }
+    if (sub0.obs && D.t.length > 1) {
+      heading('Observations');
+      const cols = D.t[0].length, cw = (W - 2 * M) / cols;
+      D.t.forEach((row, r) => {
+        const fnt = r ? font : bold, cells = row.map((c) => wrap(c || '', fnt, 9.5, cw - 8)), h = Math.max(...cells.map((c) => c.length)) * 12 + 8;
+        need(h);
+        cells.forEach((ls, c) => { ops.push({ p, k: 'rect', x: M + c * cw, y: y - h, w: cw, h, fill: r ? undefined : '#EEF0FF' }); ls.forEach((ln, j) => ops.push({ p, k: 'text', x: M + c * cw + 4, y: y - 14 - j * 12, s: ln, size: 9.5, bold: !r })); });
+        y -= h;
+      });
+      y -= 10;
+    }
+    order.slice(before < 0 ? order.length : before).forEach(section);
+    // signature box at the end
+    need(60); y -= 20;
+    ops.push({ p, k: 'line', x1: W - M - 150, y1: y - 30, x2: W - M, y2: y - 30 });
+    ops.push({ p, k: 'text', x: W - M - 150, y: y - 44, s: 'Teacher’s signature', size: 9 });
+    return ops;
+  }
+
+  // ---- Preview ----
+  const cv = $<HTMLCanvasElement>('lr-cv'), cx = cv.getContext('2d')!;
+  const measure = (b: boolean) => ({ widthOfTextAtSize: (t: string, s: number) => { cx.font = `${b ? 700 : 400} ${s}px "DejaVu Sans", Verdana, sans-serif`; return cx.measureText(t).width; } });
+  let imgEl: HTMLImageElement | null = null;
+  async function preview() {
+    const dpr = 2; cv.width = W * dpr; cv.height = H * dpr;
+    if (D.img && (!imgEl || imgEl.src !== D.img)) { imgEl = new Image(); imgEl.src = D.img; await imgEl.decode().catch(() => {}); }
+    const ops = layout(measure(false), measure(true), D.img && imgEl ? { w: imgEl.naturalWidth, h: imgEl.naturalHeight } : undefined);
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H);
+    for (const o of ops) {
+      if (o.p !== 0) continue;
+      cx.strokeStyle = '#1E1F4B'; cx.lineWidth = 0.8;
+      if (o.k === 'rect') { if (o.fill) { cx.fillStyle = o.fill; cx.fillRect(o.x, H - o.y - o.h, o.w, o.h); } cx.strokeRect(o.x, H - o.y - o.h, o.w, o.h); }
+      else if (o.k === 'line') { cx.beginPath(); cx.moveTo(o.x1, H - o.y1); cx.lineTo(o.x2, H - o.y2); cx.stroke(); }
+      else if (o.k === 'img' && imgEl) cx.drawImage(imgEl, o.x, H - o.y - o.h, o.w, o.h);
+      else if (o.k === 'text') { cx.fillStyle = '#111'; cx.font = `${o.bold ? 700 : 400} ${o.size}px "DejaVu Sans", Verdana, sans-serif`; cx.fillText(o.s, o.x, H - o.y); }
+    }
+    const pages = Math.max(...ops.map((o) => o.p)) + 1;
+    cv.setAttribute('aria-label', `Preview of page 1 of ${pages}`);
+    $('lr-msg').textContent = pages > 1 ? `Page 1 of ${pages} shown. Saved on this device as you type.` : 'Saved on this device as you type. Download adds it to your index.';
+  }
+  let tmr = 0; function later() { clearTimeout(tmr); tmr = window.setTimeout(preview, 250); if (!used) { recordUse('lab-report-practical-file-template'); used = true; } }
+
+  // ---- PDF ----
+  $('lr-pdf').addEventListener('click', async () => {
+    const btn = $<HTMLButtonElement>('lr-pdf'); btn.disabled = true; btn.textContent = 'Making PDF…';
+    try {
+      const { pdf, rgb, font, bold } = await pdfWithFonts();
+      let im: any = null;
+      if (D.img && sub().diag) im = await pdf.embedJpg(await fetch(D.img).then((r) => r.arrayBuffer()));
+      const ops = layout(font, bold, im ? { w: im.width, h: im.height } : undefined);
+      const pages: any[] = []; const ink = rgb(0.07, 0.07, 0.12);
+      for (const o of ops) {
+        while (pages.length <= o.p) pages.push(pdf.addPage([W, H]));
+        const pg = pages[o.p];
+        if (o.k === 'rect') pg.drawRectangle({ x: o.x, y: o.y, width: o.w, height: o.h, borderColor: ink, borderWidth: 0.8, ...(o.fill ? { color: rgb(0.93, 0.94, 1) } : {}) });
+        else if (o.k === 'line') pg.drawLine({ start: { x: o.x1, y: o.y1 }, end: { x: o.x2, y: o.y2 }, thickness: 0.8, color: ink });
+        else if (o.k === 'img' && im) pg.drawImage(im, { x: o.x, y: o.y, width: o.w, height: o.h });
+        else if (o.k === 'text') pg.drawText(o.s, { x: o.x, y: o.y, size: o.size, font: o.bold ? bold : font, color: ink });
+      }
+      pages.forEach((pg, i) => pages.length > 1 && pg.drawText(`${i + 1}`, { x: W / 2 - 3, y: 36, size: 8, font, color: rgb(0.4, 0.4, 0.5) }));
+      const bytes = await pdf.save();
+      const name = `Exp-${D.f.no || 'x'}-${(D.f.title || 'practical').replace(/[^\w]+/g, '-').slice(0, 40)}.pdf`;
+      await saveFile(name, new Blob([bytes], { type: 'application/pdf' }));
+      const entry = { no: D.f.no || '', title: D.f.title || 'Untitled', date: D.f.date || '' };
+      const i = D.index.findIndex((e) => e.no === entry.no && e.title === entry.title);
+      if (i >= 0) D.index[i] = entry; else D.index.push(entry);
+      save(); $('lr-msg').textContent = `Downloaded. ${D.index.length} experiment${D.index.length > 1 ? 's' : ''} in your index.`;
+      recordUse('lab-report-practical-file-template'); used = true;
+    } catch { $('lr-msg').textContent = 'Couldn’t make the PDF. Try again.'; }
+    btn.disabled = false; btn.textContent = 'Download PDF';
+  });
+  $('lr-idx').addEventListener('click', async () => {
+    const { pdf, rgb, font, bold } = await pdfWithFonts();
+    const pg = pdf.addPage([W, H]), ink = rgb(0.07, 0.07, 0.12);
+    pg.drawRectangle({ x: 28, y: 28, width: W - 56, height: H - 56, borderColor: ink, borderWidth: 0.8 });
+    const t = 'INDEX', tw = bold.widthOfTextAtSize(t, 18); pg.drawText(t, { x: (W - tw) / 2, y: H - 80, size: 18, font: bold, color: ink });
+    if (D.f.name || D.f.cls) pg.drawText([D.f.name, D.f.cls && `Class ${D.f.cls}`, D.f.roll && `Roll ${D.f.roll}`].filter(Boolean).join('  ·  '), { x: M, y: H - 104, size: 10, font, color: ink });
+    const cols = [['S. No.', 50], ['Date', 80], ['Experiment', 240], ['Page', 50], ['Sign', 79]] as [string, number][];
+    let y = H - 124; const rowH = 26, rows = [...D.index].sort((a, b) => (+a.no || 999) - (+b.no || 999));
+    const total = Math.max(rows.length, 20);
+    for (let r = -1; r < total; r++) {
+      let x = M;
+      cols.forEach(([h, w], c) => {
+        pg.drawRectangle({ x, y: y - rowH, width: w, height: rowH, borderColor: ink, borderWidth: 0.6, ...(r < 0 ? { color: rgb(0.93, 0.94, 1) } : {}) });
+        const e = rows[r]; let s = r < 0 ? h : !e ? '' : c === 0 ? e.no || String(r + 1) : c === 1 ? (e.date ? new Date(e.date + 'T00:00').toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '') : c === 2 ? e.title : '';
+        while (s && font.widthOfTextAtSize(s, 9.5) > w - 8) s = s.slice(0, -2) + '…';
+        pg.drawText(s, { x: x + 4, y: y - 17, size: 9.5, font: r < 0 ? bold : font, color: ink });
+        x += w;
+      });
+      y -= rowH; if (y < 60) break;
+    }
+    await saveFile('practical-file-index.pdf', new Blob([await pdf.save()], { type: 'application/pdf' }));
+  });
+  $('lr-new').addEventListener('click', () => {
+    const keep = ['name', 'cls', 'roll', 'school'];
+    if (!confirm('Start a new experiment? Your name and class stay, the rest clears.')) return;
+    D.f = Object.fromEntries(keep.map((k) => [k, D.f[k] || ''])); D.f.date = new Date().toISOString().slice(0, 10); D.f.no = String((D.index.reduce((m, e) => Math.max(m, +e.no || 0), 0) || 0) + 1);
+    D.t = blankTable(); delete D.img; save();
+    document.querySelectorAll<HTMLInputElement>('[data-k]').forEach((i) => (i.value = D.f[i.dataset.k!] || ''));
+    ($('lr-img') as HTMLInputElement).value = ''; drawForm(); preview();
+  });
+  drawForm(); preview();
+  // Load the same font the PDF uses, so the preview wraps lines the same way
+  Promise.all([['DejaVuSans.ttf', '400'], ['DejaVuSans-Bold.ttf', '700']].map(([f, w]) => new FontFace('DejaVu Sans', `url(${new URL('../fonts/' + f, location.href).href})`, { weight: w }).load().then((ff) => document.fonts.add(ff))))
+    .then(preview).catch(() => {});
+</script>

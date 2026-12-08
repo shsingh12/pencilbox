@@ -1,0 +1,93 @@
+<section class="work plate" aria-label="PDF to Word">
+  <label class="drop" id="pw-drop" for="pw-in">
+    <img src="../icons/pdftoword.svg" alt="" width="64" height="64" />
+    <b>Add a PDF</b>
+    <span class="muted">Get an editable Word file</span>
+  </label>
+  <input id="pw-in" class="sr" type="file" accept="application/pdf,.pdf" />
+  <p class="msg" id="pw-msg" role="status"></p>
+  <div class="cp-prog" id="pw-prog" hidden><i id="pw-pi"></i></div>
+  <div class="done" id="pw-done" hidden>
+    <b>Done! Your Word file is ready.</b>
+    <span id="pw-out"></span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="pw-dl">Download again</button></div>
+  </div>
+  <p class="im-tip" style="margin-top:14px">Text, headings, bold and paragraphs come across. Tables, columns, images and exact fonts may not. For scanned PDFs (photos of pages), use Image to Text instead.</p>
+</section>
+<script>
+  import * as pdfjs from 'pdfjs-dist';
+  import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerUrl.replace(/^\//, '../'), location.href).href;
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const msg = $('pw-msg'); const say = (t: string, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
+  const prog = (p: number) => { $('pw-prog').hidden = p < 0; $('pw-pi').style.width = `${Math.round(p * 100)}%`; };
+  let out: Blob | null = null, outName = '';
+  type Run = { t: string; bold: boolean; italic: boolean; size: number };
+  type Line = { y: number; x: number; h: number; runs: Run[] };
+
+  async function convert(f: File) {
+    $('pw-done').hidden = true; say('Reading the PDF…'); prog(0);
+    try {
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+      const { Document, Packer, Paragraph, TextRun, HeadingLevel, PageBreak } = await import('docx');
+      const pages: Line[][] = []; const sizes: number[] = []; let chars = 0;
+      for (let i = 1; i <= doc.numPages; i++) {
+        const p = await doc.getPage(i), tc = await p.getTextContent(), styles = tc.styles as Record<string, { fontFamily: string }>;
+        const lines: Line[] = [];
+        for (const it of tc.items as any[]) {
+          if (!('str' in it) || !it.str) continue;
+          const h = Math.hypot(it.transform[2], it.transform[3]) || it.height || 10, y = it.transform[5], x = it.transform[4];
+          const font = `${it.fontName} ${styles[it.fontName]?.fontFamily || ''}`;
+          const run: Run = { t: it.str, bold: /bold|black|heavy|semibold/i.test(font), italic: /italic|oblique/i.test(font), size: h };
+          let ln = lines.find((l) => Math.abs(l.y - y) < h * 0.5);
+          if (!ln) { ln = { y, x, h, runs: [] }; lines.push(ln); }
+          ln.runs.push(run); ln.x = Math.min(ln.x, x); ln.h = Math.max(ln.h, h);
+          if (it.hasEOL) run.t += ' ';
+          sizes.push(h); chars += it.str.length;
+        }
+        lines.sort((a, b) => b.y - a.y); pages.push(lines); prog(i / doc.numPages * 0.8);
+      }
+      if (chars < 20) { prog(-1); return say('No text found. This looks like a scanned PDF. Use Image to Text to read it.', true); }
+      const body = sizes.sort((a, b) => a - b)[Math.floor(sizes.length / 2)];
+      const children: any[] = [];
+      pages.forEach((lines, pi) => {
+        let para: Run[] = [], prev: Line | null = null, head = 0;
+        const flush = () => {
+          if (!para.length) return;
+          const txt = para.map((r) => r.t).join('').trim(); if (!txt) { para = []; return; }
+          children.push(new Paragraph({
+            heading: head >= 1.6 ? HeadingLevel.HEADING_1 : head >= 1.25 ? HeadingLevel.HEADING_2 : undefined,
+            spacing: { after: 160 },
+            children: para.map((r) => new TextRun({ text: r.t, bold: r.bold, italics: r.italic, size: head >= 1.25 ? undefined : Math.round(Math.min(28, Math.max(18, (r.size / body) * 22))) })),
+          }));
+          para = []; head = 0;
+        };
+        for (const ln of lines) {
+          const rel = ln.h / body;
+          // A new paragraph when the gap is big, the size changes, or the line starts noticeably further left/right.
+          if (prev && (prev.y - ln.y > Math.max(prev.h, ln.h) * 1.7 || Math.abs(rel - head) > 0.2 || rel >= 1.25)) flush();
+          if (para.length && !/[\s-]$/.test(para[para.length - 1].t)) para.push({ ...ln.runs[0], t: ' ' });
+          para.push(...ln.runs); head = Math.max(head, rel); prev = ln;
+        }
+        flush();
+        if (pi < pages.length - 1) children.push(new Paragraph({ children: [new PageBreak()] }));
+      });
+      const blob = await Packer.toBlob(new Document({ sections: [{ children }] }));
+      out = blob; outName = f.name.replace(/\.pdf$/i, '') + '.docx'; prog(1);
+      recordUse('pdf-to-word'); say('');
+      $('pw-out').textContent = `${outName} · ${doc.numPages} page${doc.numPages === 1 ? '' : 's'} · ${prettySize(blob.size)}`; $('pw-done').hidden = false;
+      if (!(await saveFile(outName, blob))) say('Download was cancelled. Tap “Download again”.', true);
+    } catch (e) {
+      say(/password/i.test(String((e as Error)?.name || e)) ? 'This PDF is locked. Unlock it first.' : 'Couldn’t convert this PDF. It may be damaged.', true);
+    } finally { setTimeout(() => prog(-1), 400); }
+  }
+  const inp = $<HTMLInputElement>('pw-in');
+  inp.addEventListener('change', () => { const f = inp.files?.[0]; inp.value = ''; if (f) convert(f); });
+  const drop = $('pw-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); const f = (e as DragEvent).dataTransfer?.files?.[0]; if (f) convert(f); });
+  $('pw-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+</script>

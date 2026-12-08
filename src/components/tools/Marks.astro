@@ -1,0 +1,76 @@
+<section class="work plate" aria-label="Marks and grade calculator">
+  <style is:global>
+    .mk-row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;align-items:end;padding:8px;border-radius:var(--r-sm);background:#fff}
+    .mk-row .field{min-height:42px;padding:8px 10px}
+    .mk-row label{display:grid;gap:3px;font-size:12px}
+    .mk-row .g{font:800 15px var(--body);min-width:46px;text-align:center;padding-bottom:10px}
+    .mk-row button{width:36px;height:42px;border:0;border-radius:10px;background:var(--peri-100);cursor:pointer;font:800 14px var(--body)}
+  </style>
+  <div class="tx">
+    <div class="tx-in">
+      <label>Grading scale<select class="field" id="mk-scale">
+        <option value="cbse">CBSE (A1 to E, pass at 33%)</option>
+        <option value="pct">Percentage only</option>
+      </select></label>
+      <div id="mk-rows" style="display:grid;gap:8px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost small" type="button" id="mk-add">+ Add subject</button>
+        <label class="im-check"><input type="checkbox" id="mk-best" /> Best 5 subjects only</label>
+      </div>
+      <p class="tx-note">CBSE grades: A1 91–100, A2 81–90, B1 71–80, B2 61–70, C1 51–60, C2 41–50, D 33–40, E below 33 (needs improvement). Your school or board may use different cut-offs.</p>
+    </div>
+    <div class="tx-out" id="mk-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const KEY = 'pb.marks';
+  type Row = { s: string; m: string; x: string };
+  let rows: Row[] = [{ s: 'English', m: '', x: '100' }, { s: 'Maths', m: '', x: '100' }, { s: 'Science', m: '', x: '100' }, { s: 'Social Science', m: '', x: '100' }, { s: 'Hindi', m: '', x: '100' }], used = false;
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.rows?.length) rows = s.rows; if (s?.scale) $('mk-scale').value = s.scale; $('mk-best').checked = !!s?.best; } catch {}
+  const grade = (p: number) => p > 90 ? 'A1' : p > 80 ? 'A2' : p > 70 ? 'B1' : p > 60 ? 'B2' : p > 50 ? 'C1' : p > 40 ? 'C2' : p >= 33 ? 'D' : 'E';
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  function drawRows() {
+    $('mk-rows').innerHTML = rows.map((r, i) => `<div class="mk-row" data-i="${i}">
+      <label>Subject<input class="field" data-f="s" value="${esc(r.s)}" /></label>
+      <label>Marks<input class="field" data-f="m" type="number" min="0" step="any" inputmode="decimal" value="${esc(r.m)}" /></label>
+      <label>Out of<input class="field" data-f="x" type="number" min="1" step="any" inputmode="decimal" value="${esc(r.x)}" /></label>
+      <span style="display:flex;gap:4px;align-items:end"><span class="g" data-g></span><button type="button" aria-label="Remove ${esc(r.s)}" ${rows.length === 1 ? 'disabled' : ''}>✕</button></span></div>`).join('');
+    calc();
+  }
+  function calc() {
+    const cbse = $('mk-scale').value === 'cbse';
+    const done = rows.map((r, i) => ({ ...r, i, mm: +r.m, xx: +r.x })).filter((r) => r.m !== '' && r.xx > 0);
+    $('mk-rows').querySelectorAll<HTMLElement>('.mk-row').forEach((el) => {
+      const r = rows[+el.dataset.i!], p = r.m !== '' && +r.x > 0 ? (+r.m / +r.x) * 100 : NaN, g = el.querySelector<HTMLElement>('[data-g]')!;
+      g.textContent = isNaN(p) ? '' : cbse ? grade(p) : `${Math.round(p)}%`; g.style.color = !isNaN(p) && p < 33 ? 'var(--danger)' : '';
+      el.querySelector<HTMLInputElement>('[data-f=m]')!.style.borderColor = +r.m > +r.x ? 'var(--danger)' : '';
+    });
+    const out = $('mk-out');
+    if (!done.length) { out.innerHTML = '<p style="font-weight:800">Enter your marks to see total, percentage and grade.</p>'; return; }
+    if (done.some((r) => r.mm > r.xx)) { out.innerHTML = '<p style="font-weight:800;color:var(--danger)">Some marks are more than the maximum. Check the red boxes.</p>'; return; }
+    let use = done;
+    if ($('mk-best').checked && done.length > 5) use = [...done].sort((a, b) => b.mm / b.xx - a.mm / a.xx).slice(0, 5);
+    const got = use.reduce((s, r) => s + r.mm, 0), max = use.reduce((s, r) => s + r.xx, 0), pct = (got / max) * 100;
+    const fails = done.filter((r) => (r.mm / r.xx) * 100 < 33);
+    out.innerHTML = `<div class="tx-cards">
+        <div class="tx-card win"><h3>Percentage</h3><div class="amt">${pct.toFixed(2)}%</div><small>${got} out of ${max}${use.length < done.length ? ' · best 5' : ''}</small></div>
+        <div class="tx-card"><h3>${cbse ? 'Overall grade' : 'Subjects'}</h3><div class="amt">${cbse ? grade(pct) : use.length}</div><small>${fails.length ? `${fails.length} below 33%` : 'All subjects passed'}</small></div>
+      </div>
+      <table class="tx-break"><thead><tr><th>Subject</th><th>%</th>${cbse ? '<th>Grade</th>' : ''}</tr></thead><tbody>
+        ${done.map((r) => { const p = (r.mm / r.xx) * 100; return `<tr${use.includes(r) ? '' : ' style="opacity:.5"'}><td>${esc(r.s || 'Subject')}</td><td>${p.toFixed(1)}%</td>${cbse ? `<td>${grade(p)}</td>` : ''}</tr>`; }).join('')}
+      </tbody></table>
+      ${fails.length ? `<p class="tx-note" style="color:var(--danger)">Below 33% in: ${fails.map((r) => esc(r.s || 'a subject')).join(', ')}.</p>` : ''}`;
+    if (!used) { recordUse('marks-and-grade-calculator'); used = true; }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ rows, scale: $('mk-scale').value, best: $('mk-best').checked })); } catch {} }
+  $('mk-rows').addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement, row = t.closest<HTMLElement>('.mk-row'); if (!row || !t.dataset.f) return;
+    (rows[+row.dataset.i!] as any)[t.dataset.f] = t.value; calc(); save();
+  });
+  $('mk-rows').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('button'); if (!b || rows.length === 1) return; rows.splice(+b.closest<HTMLElement>('.mk-row')!.dataset.i!, 1); drawRows(); save(); });
+  $('mk-add').addEventListener('click', () => { rows.push({ s: '', m: '', x: rows[rows.length - 1]?.x || '100' }); drawRows(); save(); });
+  ['mk-scale', 'mk-best'].forEach((i) => $(i).addEventListener('input', () => { calc(); save(); }));
+  used = true; drawRows(); used = false;
+</script>

@@ -1,0 +1,153 @@
+<section class="work plate" aria-label="Passport photo maker">
+  <div class="im-grid">
+    <div class="im-row">
+      <fieldset class="pp-modes">
+        <legend class="sr">What photo do you have?</legend>
+        <label class="pp-mode"><input type="radio" name="pp-mode" value="any" checked /><span><b>Any photo</b><small>We clear the background</small></span></label>
+        <label class="pp-mode"><input type="radio" name="pp-mode" value="ready" /><span><b>Passport photo ready</b><small>Just resize and print</small></span></label>
+      </fieldset>
+      <label class="im-drop" id="pp-drop" for="pp-in"><img src="../icons/passport.svg" alt="" width="56" height="56" /><b id="pp-drop-t">Add any photo of your face</b><span class="muted" id="pp-drop-s">Background turns white, face centred</span></label>
+      <input id="pp-in" class="sr" type="file" accept="image/jpeg,image/png,image/webp" />
+      <div class="im-2">
+        <label>Photo size<select class="field" id="pp-size">
+          <option value="35x45">India passport and visa: 3.5 × 4.5 cm</option>
+          <option value="51x51">US visa: 2 × 2 in</option>
+          <option value="25x30">Stamp size: 2.5 × 3 cm</option>
+        </select></label>
+        <label>Print sheet<select class="field" id="pp-sheet">
+          <option value="4x6">4 × 6 in (photo-shop print)</option>
+          <option value="a4">A4 page</option>
+        </select></label>
+      </div>
+      <label class="im-check"><input type="checkbox" id="pp-lines" checked /> Add light cut lines</label>
+      <p class="im-tip" id="pp-tip">Pick a photo where you look straight at the camera, face fully visible, mouth closed, no glasses glare. Even light on your face matters more than the background. Check the edges around your hair before you print, and drag or zoom to adjust.</p>
+      <p class="im-msg" id="pp-msg" role="status"></p>
+    </div>
+    <div class="im-row">
+      <div class="im-stage" id="pp-stage" hidden>
+        <canvas id="pp-cv" width="560" tabindex="0" aria-label="Crop area. Drag or use arrow keys to move the photo."></canvas>
+        <div class="im-zoom"><span>Zoom</span><input type="range" id="pp-zoom" aria-label="Zoom" /></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+          <button class="btn" type="button" id="pp-sheet-go">Download print sheet</button>
+          <button class="btn ghost" type="button" id="pp-one">Download single photo</button>
+        </div>
+      </div>
+      <div class="im-res" id="pp-res" hidden aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+<style is:global>
+  .pp-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;border:0;padding:0;margin:0 0 4px}
+  .pp-mode{position:relative;display:block;cursor:pointer}
+  .pp-mode input{position:absolute;opacity:0;inset:0}
+  .pp-mode span{display:grid;gap:2px;height:100%;padding:12px 14px;border:2.5px solid #DADCFB;border-radius:var(--r-md);background:#fff}
+  .pp-mode b{font-weight:800;font-size:15px}
+  .pp-mode small{font-weight:700;font-size:13px;color:var(--ink-muted)}
+  .pp-mode input:checked + span{border-color:var(--peri-700);background:#F1F2FF;box-shadow:0 0 0 3px rgba(140,147,255,.25)}
+  .pp-mode input:focus-visible + span{outline:3px solid var(--peri-700);outline-offset:2px}
+</style>
+<script>
+  import { loadImage, render, cropper, kb } from '../../scripts/imaging';
+  import { whiteBackground, type Cutout } from '../../scripts/cutout';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const DPI = 300, MM = DPI / 25.4;
+  let img: HTMLImageElement | null = null, getCrop: ReturnType<typeof cropper> | null = null;
+  let cut: Cutout | null = null, busy = 0;
+  // Share of the photo's height taken by the head (crown to chin), and the gap above it, per photo size.
+  const FRAME: Record<string, { head: number; above: number }> = { '35x45': { head: 0.64, above: 0.1 }, '51x51': { head: 0.58, above: 0.12 }, '25x30': { head: 0.62, above: 0.1 } };
+  const msg = $('pp-msg');
+  const say = (t: string, err = false) => { msg.textContent = t; msg.className = 'im-msg' + (err ? ' err' : ''); };
+  const size = () => { const [a, b] = $<HTMLSelectElement>('pp-size').value.split('x').map(Number); return { wmm: a, hmm: b }; };
+  const anyMode = () => document.querySelector<HTMLInputElement>('input[name=pp-mode]:checked')?.value !== 'ready';
+  const source = () => (cut && anyMode() ? cut.canvas : img!);
+  function start() {
+    if (!img) return;
+    const { wmm, hmm } = size();
+    getCrop = cropper($<HTMLCanvasElement>('pp-cv'), $('pp-zoom'), source(), wmm / hmm);
+    const hd = cut && anyMode() ? cut.head : null;
+    if (hd) {
+      const f = FRAME[$<HTMLSelectElement>('pp-size').value], cropH = (hd.chin - hd.top) / f.head;
+      getCrop.frame(hd.cx, hd.top - f.above * cropH + cropH / 2, cropH);
+    }
+    $('pp-stage').hidden = false;
+  }
+  async function clean() {
+    if (!img || cut || !anyMode()) { start(); return; }
+    const run = ++busy, btns = [$('pp-sheet-go'), $('pp-one')] as HTMLButtonElement[];
+    btns.forEach((b) => (b.disabled = true));
+    say('Clearing the background… first time takes a few seconds');
+    try {
+      const c = await whiteBackground(img);
+      if (run !== busy) return;
+      cut = c;
+      say(c.head ? 'Background cleared and face centred. Check the edges.' : 'Background cleared. Drag to centre your face.');
+    } catch (e) {
+      if (run !== busy) return;
+      say((e as Error).message === 'noperson'
+        ? 'Couldn’t find a person in this photo. Crop it by hand.'
+        : 'Couldn’t clear the background on this device. Crop it by hand, or pick “Passport photo ready”.', true);
+    } finally {
+      if (run === busy) btns.forEach((b) => (b.disabled = false));
+    }
+    start();
+  }
+  async function pick(f?: File) {
+    if (!f) return;
+    try { img = await loadImage(f); cut = null; say(''); start(); clean(); } catch (e) { say((e as Error).message, true); }
+  }
+  const TEXT = {
+    any: ['Add any photo of your face', 'Background turns white, face centred', 'Pick a photo where you look straight at the camera, face fully visible, mouth closed, no glasses glare. Even light on your face matters more than the background. Check the edges around your hair before you print, and drag or zoom to adjust.'],
+    ready: ['Add your passport photo', 'We keep it exactly as it is', 'Use a photo that already has a plain light background. Drag or zoom if it needs trimming, then download one photo or a print sheet.'],
+  };
+  document.querySelectorAll<HTMLInputElement>('input[name=pp-mode]').forEach((r) => r.addEventListener('change', () => {
+    const t = TEXT[anyMode() ? 'any' : 'ready'];
+    $('pp-drop-t').textContent = t[0]; $('pp-drop-s').textContent = t[1]; $('pp-tip').textContent = t[2];
+    say(''); busy++; [$('pp-sheet-go'), $('pp-one')].forEach((b) => ((b as HTMLButtonElement).disabled = false));
+    clean();
+  }));
+  const inp = $('pp-in'); inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('pp-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+  $('pp-size').addEventListener('change', start);
+
+  function photo() {
+    const { wmm, hmm } = size(), { sx, sy, sw, sh } = getCrop!();
+    return render(source(), sx, sy, sw, sh, wmm * MM, hmm * MM);
+  }
+  const jpg = (c: HTMLCanvasElement) => new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.92));
+  function show(c: HTMLCanvasElement, blob: Blob, text: string) {
+    const res = $('pp-res'); res.hidden = false; res.className = 'im-res';
+    res.innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="Preview"><div class="facts"><span>${text}</span><span>${kb(blob.size)}</span></div><p style="font-weight:700">Print at 100% scale (“actual size”), not “fit to page”.</p>`;
+  }
+  $('pp-one').addEventListener('click', async () => {
+    if (!img || !getCrop) return;
+    const c = photo(), b = await jpg(c); show(c, b, `${c.width} × ${c.height} px at 300 DPI`);
+    recordUse('passport-photo-maker');
+    if (!(await saveFile('passport-photo.jpg', b))) say('Download was cancelled.', true);
+  });
+  $('pp-sheet-go').addEventListener('click', async () => {
+    if (!img || !getCrop) return;
+    const p = photo();
+    const a4 = $<HTMLSelectElement>('pp-sheet').value === 'a4';
+    const SW = Math.round((a4 ? 210 : 101.6) * MM), SH = Math.round((a4 ? 297 : 152.4) * MM);
+    const gap = Math.round(3 * MM), margin = Math.round((a4 ? 8 : 4) * MM);
+    const cols = Math.max(1, Math.floor((SW - 2 * margin + gap) / (p.width + gap)));
+    const rows = Math.max(1, Math.floor((SH - 2 * margin + gap) / (p.height + gap)));
+    const c = document.createElement('canvas'); c.width = SW; c.height = SH;
+    const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, SW, SH);
+    const ox = Math.round((SW - (cols * p.width + (cols - 1) * gap)) / 2), oy = Math.round((SH - (rows * p.height + (rows - 1) * gap)) / 2);
+    for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+      const x = ox + k * (p.width + gap), y = oy + r * (p.height + gap);
+      g.drawImage(p, x, y);
+      if ($('pp-lines').checked) { g.strokeStyle = '#C9CCE6'; g.lineWidth = 2; g.strokeRect(x - 1, y - 1, p.width + 2, p.height + 2); }
+    }
+    const b = await jpg(c);
+    show(c, b, `${cols * rows} photos on ${a4 ? 'an A4 page' : 'a 4 × 6 in sheet'}`);
+    recordUse('passport-photo-maker');
+    if (!(await saveFile(a4 ? 'passport-photos-A4.jpg' : 'passport-photos-4x6.jpg', b))) say('Download was cancelled.', true);
+  });
+</script>

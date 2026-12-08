@@ -1,0 +1,132 @@
+<section class="work plate" aria-label="Merge PDF">
+  <style is:global>
+    .drop{display:grid;place-items:center;gap:10px;text-align:center;padding:34px 16px;border:3px dashed #B9D7FF;border-radius:var(--r-md);background:#F5F9FF;cursor:pointer;transition:background .15s,border-color .15s}
+    .drop.over{background:#DCEBFF;border-color:#2459C4}
+    .drop b{font:800 20px var(--display)}
+    .files{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:10px}
+    .files li{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 12px;border-radius:var(--r-sm);background:var(--peri-100)}
+    .files .n{width:30px;height:30px;border-radius:50%;background:#fff;display:grid;place-items:center;font-weight:800}
+    .files .nm{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .files small{display:block;font-weight:700;color:var(--ink-muted)}
+    .files .act{display:flex;gap:4px}
+    .files .act button{width:40px;height:40px;border:0;border-radius:50%;background:#fff;cursor:pointer;font:800 16px var(--body);color:var(--ink)}
+    .files .act button:disabled{opacity:.35}
+    .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:18px}
+    .msg{margin-top:14px;font-weight:800}
+    .msg.err{color:var(--danger)}
+    .done{margin-top:18px;padding:18px;border-radius:var(--r-md);background:#DDF9E7;display:grid;gap:10px}
+    .done b{font:800 20px var(--display)}
+    @media(max-width:600px){.bar .btn.go{position:sticky;bottom:12px;width:100%}}
+  </style>
+  <label class="drop" id="mp-drop" for="mp-in">
+    <img src="../icons/merge.svg" alt="" width="64" height="64" />
+    <b>Add your PDFs</b>
+    <span class="muted">Tap to choose, or drop files here</span>
+  </label>
+  <input id="mp-in" class="sr" type="file" accept="application/pdf,.pdf" multiple />
+  <ul class="files" id="mp-list" aria-live="polite"></ul>
+  <p class="msg" id="mp-msg" role="status"></p>
+  <div class="bar" id="mp-bar" hidden>
+    <span class="muted" id="mp-sum"></span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn ghost small" type="button" id="mp-clear">Clear all</button>
+      <button class="btn go" type="button" id="mp-go">Merge PDFs</button>
+    </div>
+  </div>
+  <div class="done" id="mp-done" hidden>
+    <b>Done! Your merged PDF is ready.</b>
+    <span id="mp-out"></span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="mp-dl">Download again</button><button class="btn ghost" type="button" id="mp-new">Merge more</button></div>
+  </div>
+</section>
+<script>
+  import { PDFDocument } from 'pdf-lib';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+
+  type Item = { file: File; pages: number | null; err?: string };
+  let items: Item[] = [];
+  let result: Blob | null = null;
+  const $ = (id: string) => document.getElementById(id)!;
+  const inp = $('mp-in') as HTMLInputElement;
+  const list = $('mp-list'), msg = $('mp-msg'), bar = $('mp-bar'), go = $('mp-go') as HTMLButtonElement;
+  const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+  const say = (t: string, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
+
+  async function add(files: FileList | File[]) {
+    $('mp-done').hidden = true;
+    const pdfs = [...files].filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+    const skipped = files.length - pdfs.length;
+    for (const file of pdfs) {
+      const it: Item = { file, pages: null };
+      items.push(it);
+      try {
+        const doc = await PDFDocument.load(await file.arrayBuffer());
+        it.pages = doc.getPageCount();
+      } catch (e) {
+        it.err = /encrypt/i.test(String(e)) ? 'Locked with a password. Unlock it first.' : 'Can’t read this PDF. It may be damaged.';
+      }
+      draw();
+    }
+    say(skipped ? `${skipped} file${skipped > 1 ? 's were' : ' was'} skipped. Only PDFs can be merged.` : '', !!skipped);
+    draw();
+  }
+
+  function draw() {
+    list.innerHTML = items.map((it, i) => `<li>
+      <span class="n">${i + 1}</span>
+      <span><span class="nm">${esc(it.file.name)}</span><small style="${it.err ? 'color:var(--danger)' : ''}">${it.err ? esc(it.err) : `${it.pages ?? '…'} page${it.pages === 1 ? '' : 's'} · ${prettySize(it.file.size)}`}</small></span>
+      <span class="act">
+        <button type="button" data-up="${i}" aria-label="Move ${esc(it.file.name)} up" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <button type="button" data-down="${i}" aria-label="Move ${esc(it.file.name)} down" ${i === items.length - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" data-rm="${i}" aria-label="Remove ${esc(it.file.name)}">✕</button>
+      </span></li>`).join('');
+    const good = items.filter((i) => !i.err);
+    bar.hidden = items.length === 0;
+    const pages = good.reduce((s, i) => s + (i.pages || 0), 0);
+    $('mp-sum').textContent = `${good.length} PDF${good.length === 1 ? '' : 's'} · ${pages} pages`;
+    go.disabled = good.length < 2 || good.some((i) => i.pages === null);
+    go.textContent = good.length < 2 ? 'Add at least 2 PDFs' : `Merge ${good.length} PDFs`;
+  }
+
+  list.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b) return;
+    const up = b.dataset.up, down = b.dataset.down, rm = b.dataset.rm;
+    if (up) { const i = +up; [items[i - 1], items[i]] = [items[i], items[i - 1]]; }
+    if (down) { const i = +down; [items[i + 1], items[i]] = [items[i], items[i + 1]]; }
+    if (rm) items.splice(+rm, 1);
+    draw();
+  });
+
+  inp.addEventListener('change', () => { if (inp.files) add(inp.files); inp.value = ''; });
+  const drop = $('mp-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); if ((e as DragEvent).dataTransfer?.files) add((e as DragEvent).dataTransfer!.files); });
+
+  go.addEventListener('click', async () => {
+    const good = items.filter((i) => !i.err);
+    go.disabled = true; go.textContent = 'Merging…'; say('');
+    try {
+      const out = await PDFDocument.create();
+      for (const [n, it] of good.entries()) {
+        say(`Adding file ${n + 1} of ${good.length}…`);
+        const src = await PDFDocument.load(await it.file.arrayBuffer());
+        (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
+      }
+      const bytes = await out.save();
+      result = new Blob([bytes], { type: 'application/pdf' });
+      recordUse('merge-pdf');
+      $('mp-out').textContent = `merged.pdf · ${out.getPageCount()} pages · ${prettySize(result.size)}`;
+      $('mp-done').hidden = false; say('');
+      const ok = await saveFile('merged.pdf', result);
+      if (!ok) say('Download was cancelled. Tap “Download again”.', true);
+    } catch {
+      say('Something went wrong while merging. Try again, or remove the last file you added.', true);
+    } finally { draw(); }
+  });
+  $('mp-dl').addEventListener('click', async () => { if (result && !(await saveFile('merged.pdf', result))) say('Download was cancelled.', true); });
+  $('mp-new').addEventListener('click', () => { items = []; result = null; $('mp-done').hidden = true; draw(); });
+  $('mp-clear').addEventListener('click', () => { items = []; say(''); draw(); });
+</script>

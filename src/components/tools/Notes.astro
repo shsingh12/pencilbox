@@ -1,0 +1,122 @@
+<section class="work plate" aria-label="Notes">
+  <style is:global>
+    .nt{display:grid;gap:14px}
+    @media(min-width:900px){.nt{grid-template-columns:260px 1fr}}
+    .nt-side{display:grid;gap:8px;align-content:start}
+    .nt-list{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:420px;overflow:auto}
+    .nt-list button{all:unset;box-sizing:border-box;display:block;width:100%;padding:10px 12px;border-radius:var(--r-sm);background:rgba(255,255,255,.7);cursor:pointer}
+    .nt-list button[aria-current=true]{background:#fff;box-shadow:inset 0 0 0 2.5px var(--peri-700)}
+    .nt-list b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .nt-list small{font-weight:700;color:var(--ink-muted)}
+    .nt-main{display:grid;gap:8px;align-content:start}
+    .nt-title{font:800 22px var(--display);border:0;background:transparent;padding:4px 2px;color:var(--ink);width:100%}
+    .nt-title:focus{outline:none;border-bottom:2px solid var(--peri-700)}
+    .nt-bar{display:flex;gap:4px;flex-wrap:wrap}
+    .nt-bar button{min-width:40px;height:38px;padding:0 10px;border:0;border-radius:10px;background:#fff;font:800 15px var(--body);color:var(--ink);cursor:pointer}
+    .nt-body{min-height:320px;padding:16px;border-radius:var(--r-md);background:#fff;line-height:1.6;outline:none;overflow-wrap:anywhere}
+    .nt-body:empty::before{content:attr(data-ph);color:#9B99BD}
+    .nt-body h2{font-size:21px;margin:.4em 0}.nt-body ul,.nt-body ol{padding-left:1.4em}
+  </style>
+  <div class="nt">
+    <div class="nt-side">
+      <button class="btn small" type="button" id="nt-new">+ New note</button>
+      <input class="field" id="nt-q" type="search" placeholder="Search notes" aria-label="Search notes" />
+      <ul class="nt-list" id="nt-list"></ul>
+    </div>
+    <div class="nt-main">
+      <input class="nt-title" id="nt-title" placeholder="Title" aria-label="Note title" maxlength="120" />
+      <div class="nt-bar" role="toolbar" aria-label="Formatting">
+        <button type="button" data-cmd="bold" aria-label="Bold"><b>B</b></button>
+        <button type="button" data-cmd="italic" aria-label="Italic"><i>I</i></button>
+        <button type="button" data-cmd="underline" aria-label="Underline"><u>U</u></button>
+        <button type="button" data-cmd="h2" aria-label="Heading">H</button>
+        <button type="button" data-cmd="insertUnorderedList" aria-label="Bullet list">• List</button>
+        <button type="button" data-cmd="insertOrderedList" aria-label="Numbered list">1. List</button>
+        <button type="button" data-cmd="removeFormat" aria-label="Clear formatting">Clear</button>
+      </div>
+      <div class="nt-body" id="nt-body" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Note" data-ph="Start writing… it saves as you type."></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <span class="muted" id="nt-meta" style="font-weight:700;font-size:14px"></span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn ghost small" type="button" id="nt-copy">Copy</button>
+          <button class="btn ghost small" type="button" id="nt-txt">Download .txt</button>
+          <button class="btn ghost small" type="button" id="nt-del">Delete</button>
+        </div>
+      </div>
+      <p class="tx-note">Notes stay in this browser on this device only. Clearing your browser data deletes them, so download anything important.</p>
+    </div>
+  </div>
+</section>
+<script>
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  type Note = { id: string; title: string; html: string; at: number };
+  const KEY = 'pb.notes';
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const body = $('nt-body'), title = $<HTMLInputElement>('nt-title');
+  let notes: Note[] = [], cur: Note | null = null, used = false, t = 0;
+  // Keep only simple formatting when loading or pasting, so stored notes can never carry scripts.
+  const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'H2', 'H3', 'UL', 'OL', 'LI', 'P', 'DIV', 'BR']);
+  function clean(html: string) {
+    const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html'), root = doc.body.firstElementChild!;
+    const walk = (n: Element) => [...n.children].forEach((c) => {
+      walk(c);
+      if (!ALLOWED.has(c.tagName)) c.replaceWith(...c.childNodes);
+      else [...c.attributes].forEach((a) => c.removeAttribute(a.name));
+    });
+    root.querySelectorAll('script,style,template,iframe,object,svg,math').forEach((x) => x.remove());
+    walk(root); return root.innerHTML;
+  }
+  const load = () => { try { notes = (JSON.parse(localStorage.getItem(KEY) || '[]') as Note[]).map((n) => ({ ...n, html: clean(n.html) })); } catch { notes = []; } };
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(notes)); return true; } catch { return false; } };
+  const plain = (n: Note) => { const d = document.createElement('div'); d.innerHTML = n.html.replace(/<(br|\/p|\/div|\/li|\/h2|\/h3)>/gi, '\n$&'); return d.textContent!.replace(/\n{3,}/g, '\n\n').trim(); };
+  const label = (n: Note) => n.title.trim() || plain(n).split('\n')[0].slice(0, 60) || 'Untitled note';
+  const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  function list() {
+    const q = ($<HTMLInputElement>('nt-q').value || '').toLowerCase();
+    const show = notes.filter((n) => !q || (n.title + ' ' + plain(n)).toLowerCase().includes(q)).sort((a, b) => b.at - a.at);
+    $('nt-list').innerHTML = show.map((n) => `<li><button type="button" data-id="${n.id}" aria-current="${n === cur}"><b></b><small>${when(n.at)}</small></button></li>`).join('') || '<li class="muted" style="font-weight:700;padding:8px">No notes found.</li>';
+    show.forEach((n) => { $('nt-list').querySelector(`[data-id="${n.id}"] b`)!.textContent = label(n); });
+  }
+  function open(n: Note) { cur = n; title.value = n.title; body.innerHTML = n.html; meta(); list(); }
+  function meta() {
+    const w = plain(cur!).split(/\s+/).filter(Boolean).length;
+    $('nt-meta').textContent = `${w} word${w === 1 ? '' : 's'} · saved ${when(cur!.at)}`;
+  }
+  function create() { const n: Note = { id: Math.random().toString(36).slice(2, 10), title: '', html: '', at: Date.now() }; notes.push(n); persist(); open(n); body.focus(); }
+  function save() {
+    if (!cur) return;
+    cur.title = title.value; cur.html = clean(body.innerHTML); cur.at = Date.now();
+    if (!persist()) $('nt-meta').textContent = 'Couldn’t save: this browser’s storage is full or blocked.'; else meta();
+    list(); if (!used && plain(cur).length > 3) { recordUse('notes-editor'); used = true; }
+  }
+  const later = () => { clearTimeout(t); t = window.setTimeout(save, 400); };
+  body.addEventListener('input', later); title.addEventListener('input', later);
+  body.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const html = e.clipboardData?.getData('text/html'), text = e.clipboardData?.getData('text/plain') || '';
+    document.execCommand('insertHTML', false, html ? clean(html) : text.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!).replace(/\n/g, '<br>'));
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-cmd]').forEach((b) => {
+    b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the text selected
+    b.addEventListener('click', () => {
+      const c = b.dataset.cmd!;
+      if (c === 'h2') document.execCommand('formatBlock', false, document.queryCommandValue('formatBlock').toLowerCase() === 'h2' ? 'div' : 'h2');
+      else document.execCommand(c);
+      body.focus(); later();
+    });
+  });
+  $('nt-list').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-id]'); if (b) { save(); open(notes.find((n) => n.id === b.dataset.id)!); } });
+  $('nt-new').addEventListener('click', () => { save(); create(); });
+  $('nt-q').addEventListener('input', list);
+  $('nt-del').addEventListener('click', () => {
+    if (!cur || !confirm(`Delete “${label(cur)}”? This can’t be undone.`)) return;
+    notes = notes.filter((n) => n !== cur); persist();
+    const next = notes.sort((a, b) => b.at - a.at)[0]; if (next) open(next); else create();
+  });
+  $('nt-copy').addEventListener('click', async () => { if (!cur) return; save(); try { await navigator.clipboard.writeText(plain(cur)); $('nt-meta').textContent = 'Copied.'; } catch {} });
+  $('nt-txt').addEventListener('click', () => { if (!cur) return; save(); saveFile(label(cur).replace(/[^\p{L}\p{N} ._-]+/gu, '').slice(0, 50) + '.txt', new Blob([(cur.title ? cur.title + '\n\n' : '') + plain(cur)], { type: 'text/plain;charset=utf-8' })); });
+  window.addEventListener('pagehide', save);
+  load();
+  if (notes.length) open(notes.sort((a, b) => b.at - a.at)[0]); else create();
+</script>

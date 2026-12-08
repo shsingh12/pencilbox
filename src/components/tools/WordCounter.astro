@@ -1,0 +1,64 @@
+<section class="work plate" aria-label="Word counter">
+  <style is:global>
+    .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+    @media(min-width:640px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+    .stat{padding:14px;border-radius:var(--r-md);background:var(--peri-100)}
+    .stat b{display:block;font:800 clamp(28px,5vw,38px)/1 var(--display)}
+    .stat span{font-weight:800;font-size:14px}
+    .stat.big{background:#EEE7FF}
+    .wc-area{width:100%;min-height:260px;resize:vertical;padding:16px;border:2px solid transparent;border-radius:var(--r-md);background:#FBFBFF;box-shadow:var(--sh-field);font:600 17px/1.6 var(--body);color:var(--ink)}
+    .wc-area:focus{outline:none;border-color:var(--peri-700)}
+    .wc-more{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-weight:800;font-size:15px}
+    .wc-bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}
+    .wc-msg{font-weight:800;color:var(--ok);align-self:center;margin-right:auto}
+  </style>
+  <div class="stats" aria-live="polite">
+    <div class="stat big"><b id="wc-w">0</b><span>Words</span></div>
+    <div class="stat"><b id="wc-c">0</b><span>Characters</span></div>
+    <div class="stat"><b id="wc-s">0</b><span>Sentences</span></div>
+    <div class="stat"><b id="wc-r">0 min</b><span>Reading time</span></div>
+  </div>
+  <label class="sr" for="wc-t">Your text</label>
+  <textarea id="wc-t" class="wc-area" placeholder="Type or paste your text here…"></textarea>
+  <div class="wc-more">
+    <span>Without spaces: <span id="wc-ns">0</span></span>
+    <span>Paragraphs: <span id="wc-p">0</span></span>
+    <span>Speaking time: <span id="wc-sp">0 min</span></span>
+  </div>
+  <div class="wc-bar">
+    <span class="wc-msg" id="wc-msg" role="status"></span>
+    <button class="btn ghost small" type="button" id="wc-clear">Clear</button>
+    <button class="btn small" type="button" id="wc-copy">Copy text</button>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const t = document.getElementById('wc-t') as HTMLTextAreaElement;
+  const set = (id: string, v: string | number) => { document.getElementById(id)!.textContent = String(v); };
+  const mins = (words: number, wpm: number) => (words === 0 ? '0 min' : words < wpm ? '< 1 min' : `${Math.round(words / wpm)} min`);
+  const fmt = new Intl.NumberFormat('en-IN');
+  let counted = false;
+  function count() {
+    const v = t.value;
+    const words = (v.trim().match(/\S+/g) || []).length;
+    const sentences = (v.match(/[^.!?।]+[.!?।]+(\s|$)/g) || []).length + (/[^.!?।\s]\s*$/.test(v.trim()) && v.trim() ? 1 : 0);
+    set('wc-w', fmt.format(words));
+    set('wc-c', fmt.format([...v].length));
+    set('wc-ns', fmt.format([...v.replace(/\s/g, '')].length));
+    set('wc-s', fmt.format(words ? sentences : 0));
+    set('wc-p', fmt.format(v.split(/\n\s*\n/).filter((p) => p.trim()).length));
+    set('wc-r', mins(words, 200));
+    set('wc-sp', mins(words, 130));
+    if (words && !counted) { recordUse('word-counter'); counted = true; }
+    try { sessionStorage.setItem('pb.wc', v); } catch {}
+  }
+  try { t.value = sessionStorage.getItem('pb.wc') || ''; } catch {}
+  t.addEventListener('input', count); count();
+  const msg = document.getElementById('wc-msg')!;
+  document.getElementById('wc-clear')!.addEventListener('click', () => { t.value = ''; count(); t.focus(); msg.textContent = ''; });
+  document.getElementById('wc-copy')!.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(t.value); msg.textContent = 'Copied!'; }
+    catch { t.select(); msg.textContent = 'Press Ctrl+C to copy'; }
+    setTimeout(() => (msg.textContent = ''), 2500);
+  });
+</script>

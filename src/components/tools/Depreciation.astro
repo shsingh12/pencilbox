@@ -1,0 +1,72 @@
+<section class="work plate" aria-label="Depreciation calculator">
+  <div class="tx">
+    <div class="tx-in">
+      <div class="chips" role="tablist" aria-label="Method">
+        <button class="chip" type="button" role="tab" data-dm="slm" aria-selected="true">Straight line (SLM)</button>
+        <button class="chip" type="button" role="tab" data-dm="wdv" aria-selected="false">Written down value (WDV)</button>
+      </div>
+      <label>Cost of the asset (₹)<input class="field" id="dp-c" type="number" min="0" step="1000" inputmode="numeric" value="500000" /></label>
+      <div class="two">
+        <label>Scrap / residual value (₹)<input class="field" id="dp-r" type="number" min="0" step="1000" inputmode="numeric" value="50000" /></label>
+        <label>Useful life (years)<input class="field" id="dp-n" type="number" min="1" max="60" inputmode="numeric" value="5" /></label>
+      </div>
+      <div id="dp-wdv" hidden style="display:grid;gap:10px">
+        <label>WDV rate (% a year)<input class="field" id="dp-rate" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="Worked out from life and scrap value" /></label>
+        <div class="chips" role="group" aria-label="Income Tax block rates" style="flex-wrap:wrap">
+          <button class="chip" type="button" data-rate="">From life</button>
+          <button class="chip" type="button" data-rate="15">15% Machinery, cars</button>
+          <button class="chip" type="button" data-rate="40">40% Computers</button>
+          <button class="chip" type="button" data-rate="10">10% Furniture</button>
+          <button class="chip" type="button" data-rate="5">5% Residential buildings</button>
+        </div>
+        <label style="display:flex;gap:10px;align-items:center;font-size:14px;font-weight:800"><input type="checkbox" id="dp-half" style="width:22px;height:22px;accent-color:var(--peri-700)" /> Used less than 180 days in the first year (half rate in year 1)</label>
+      </div>
+      <p class="tx-note" id="dp-help">SLM: the same amount every year. Common in company accounts and textbooks.</p>
+    </div>
+    <div class="tx-out" id="dp-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { inr } from '../../scripts/tax';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let mode = 'slm', used = true;
+  function draw() {
+    const out = $('dp-out'), C = +$('dp-c').value, R = Math.max(0, +$('dp-r').value || 0), n = Math.min(60, Math.round(+$('dp-n').value));
+    if (!(C > 0) || !(n >= 1)) { out.innerHTML = '<p style="font-weight:800">Enter the cost and useful life.</p>'; return; }
+    if (R >= C) { out.innerHTML = '<p style="font-weight:800;color:var(--danger)">Scrap value must be less than the cost.</p>'; return; }
+    let rows = '', open = C, total = 0, first = 0, headline = '', sub = '';
+    if (mode === 'slm') {
+      const d = (C - R) / n, rate = (d / C) * 100;
+      for (let y = 1; y <= n; y++) { const dep = y === n ? open - R : d; rows += `<tr><td>${y}</td><td>${inr(open)}</td><td>${inr(dep)}</td><td>${inr(open - dep)}</td></tr>`; open -= dep; total += dep; }
+      first = d; headline = inr(d) + ' a year'; sub = `${rate.toFixed(2)}% of cost every year`;
+    } else {
+      const typed = $('dp-rate').value.trim(), auto = (1 - Math.pow(Math.max(R, 1) / C, 1 / n)) * 100;
+      const rate = typed === '' ? auto : Math.min(100, Math.max(0, +typed)), half = $('dp-half').checked, years = typed === '' ? n : Math.max(n, 1);
+      for (let y = 1; y <= years; y++) {
+        let dep = open * (rate / 100) * (y === 1 && half ? 0.5 : 1);
+        if (typed === '' && y === years) dep = Math.max(0, open - R); // land exactly on scrap value
+        rows += `<tr><td>${y}</td><td>${inr(open)}</td><td>${inr(dep)}</td><td>${inr(open - dep)}</td></tr>`;
+        if (y === 1) first = dep; open -= dep; total += dep;
+      }
+      headline = `${rate.toFixed(2)}% a year`; sub = typed === '' ? 'Worked out so the value falls to your scrap value by the end of its life' : `Year 1 depreciation ${inr(first)}${half ? ' (half rate)' : ''}`;
+    }
+    out.innerHTML = `<div class="tx-card win"><h3>${mode === 'slm' ? 'Depreciation' : 'WDV rate'}</h3><div class="amt">${headline}</div><small>${sub}</small></div>
+      <div class="tx-cards">
+        <div class="tx-card"><h3>Total over ${n} years</h3><div class="amt" style="font-size:24px">${inr(total)}</div></div>
+        <div class="tx-card"><h3>Book value at the end</h3><div class="amt" style="font-size:24px">${inr(open)}</div></div>
+      </div>
+      <div class="emi-tbl"><table class="tx-break"><thead><tr><th>Year</th><th>Opening</th><th>Depreciation</th><th>Closing</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="tx-note">${mode === 'wdv' ? 'For Income Tax, depreciation is worked out on the whole block of assets, not one asset. Use this to plan and to check textbook answers.' : 'Shown rounded to the nearest rupee.'}</p>`;
+    if (!used) { recordUse('depreciation-calculator'); used = true; }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-dm]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.dm!; document.querySelectorAll('[data-dm]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    $('dp-wdv').hidden = mode !== 'wdv';
+    $('dp-help').textContent = mode === 'slm' ? 'SLM: the same amount every year. Common in company accounts and textbooks.' : 'WDV: a fixed % of the value left each year, so more in early years. Used for Income Tax.';
+    draw();
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-rate]').forEach((b) => b.addEventListener('click', () => { $('dp-rate').value = b.dataset.rate!; draw(); }));
+  ['dp-c', 'dp-r', 'dp-n', 'dp-rate', 'dp-half'].forEach((i) => $(i).addEventListener('input', draw));
+  draw(); used = false;
+</script>

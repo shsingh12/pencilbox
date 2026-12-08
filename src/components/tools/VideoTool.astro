@@ -1,0 +1,176 @@
+---
+const { slug } = Astro.props as { slug: string };
+const mode = slug === 'trim-video' ? 'trim' : 'compress';
+const trim = mode === 'trim';
+---
+<section class="work plate" aria-label={trim ? 'Trim video' : 'Compress video'} data-vmode={mode} id="vt">
+  <style is:global>
+    .vt{display:grid;gap:18px}
+    @media(min-width:960px){.vt{grid-template-columns:1.4fr 1fr;align-items:start}}
+    .vt video{width:100%;max-height:60vh;background:#000;border-radius:var(--r-md);display:block}
+    .vt-rng{position:relative;height:56px;margin-top:6px}
+    .vt-track{position:absolute;left:0;right:0;top:22px;height:12px;border-radius:6px;background:#DDE0FF}
+    .vt-sel{position:absolute;top:22px;height:12px;background:var(--peri-700,#4A50D6);border-radius:6px}
+    .vt-rng input{position:absolute;left:0;width:100%;top:14px;margin:0;-webkit-appearance:none;appearance:none;background:none;pointer-events:none;height:28px}
+    .vt-rng input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:24px;height:28px;border-radius:8px;background:#fff;border:3px solid #1E1F4B;cursor:ew-resize}
+    .vt-rng input::-moz-range-thumb{pointer-events:auto;width:20px;height:24px;border-radius:8px;background:#fff;border:3px solid #1E1F4B;cursor:ew-resize}
+    .vt-times{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:800;font-size:14px}
+    .vt-opts{display:grid;gap:12px}
+    .vt-opts label{display:grid;gap:4px;font-size:13px;font-weight:800}
+    .vt-opts label.ck{display:flex;gap:10px;align-items:center;font-size:14px}
+    .vt-opts input[type=checkbox]{width:22px;height:22px;accent-color:var(--peri-700)}
+    .vt-bar{height:12px;border-radius:6px;background:#DDE0FF;overflow:hidden}
+    .vt-bar i{display:block;height:100%;width:0;background:var(--peri-700,#4A50D6);transition:width .2s}
+    .vt-pre{display:flex;flex-wrap:wrap;gap:6px}
+    .vt-pre .chip{background:#fff}
+    .vt-pre .chip[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
+  </style>
+  <div id="vt-empty" class="im-grid" style="grid-template-columns:1fr">
+    <label class="im-drop" id="vt-drop" for="vt-in"><img src={`../icons/${trim ? 'trimvideo' : 'videocompress'}.svg`} alt="" width="56" height="56" /><b>Add a video</b><span class="muted">MP4, MOV or WebM. Stays on your device.</span></label>
+    <input id="vt-in" class="sr" type="file" accept="video/*,.mov,.mkv" />
+    <p class="im-msg" id="vt-msg0" role="status"></p>
+  </div>
+  <div class="vt" id="vt-main" hidden>
+    <div>
+      <video id="vt-v" controls playsinline preload="metadata"></video>
+      {trim && (
+        <div>
+          <div class="vt-rng"><div class="vt-track"></div><div class="vt-sel" id="vt-sel"></div>
+            <input type="range" id="vt-a" min="0" max="1000" value="0" aria-label="Start" /><input type="range" id="vt-b" min="0" max="1000" value="1000" aria-label="End" />
+          </div>
+          <div class="vt-times"><span>Start <b id="vt-at">0:00.0</b></span><span>Length <b id="vt-len">0:00.0</b></span><span>End <b id="vt-bt">0:00.0</b></span></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button class="btn small ghost" type="button" id="vt-seta">Start here</button>
+            <button class="btn small ghost" type="button" id="vt-setb">End here</button>
+            <button class="btn small ghost" type="button" id="vt-play">▶ Play selection</button>
+          </div>
+        </div>
+      )}
+    </div>
+    <div class="vt-opts">
+      <p class="tx-note" id="vt-info"></p>
+      {!trim && (
+        <>
+          <p style="font-weight:800;font-size:13px">Make it</p>
+          <div class="vt-pre" id="vt-pre" role="group" aria-label="Size">
+            <button class="chip" type="button" data-pre="small">Smallest</button>
+            <button class="chip" type="button" data-pre="bal" aria-pressed="true">Balanced</button>
+            <button class="chip" type="button" data-pre="high">Better quality</button>
+            <button class="chip" type="button" data-pre="mb">Under a size</button>
+          </div>
+          <label id="vt-mbw" hidden>Target size (MB)<input class="field" id="vt-mb" type="number" min="1" step="1" inputmode="numeric" value="25" /></label>
+          <label>Resolution<select class="field" id="vt-res"><option value="0">Keep original</option><option value="1080">1080p</option><option value="720" selected>720p</option><option value="480">480p</option><option value="360">360p</option></select></label>
+          <p class="tx-note" id="vt-est"></p>
+        </>
+      )}
+      {trim && <label class="ck"><input type="checkbox" id="vt-re" /> Cut exactly to the frame (slower, re-encodes)</label>}
+      <label class="ck"><input type="checkbox" id="vt-mute" /> Remove sound</label>
+      <button class="btn" type="button" id="vt-go">{trim ? 'Trim video' : 'Compress video'}</button>
+      <div class="vt-bar" id="vt-barw" hidden><i id="vt-bar"></i></div>
+      <p class="im-msg" id="vt-msg" role="status"></p>
+      <div id="vt-done" hidden style="display:grid;gap:8px">
+        <button class="btn" type="button" id="vt-dl">Download</button>
+      </div>
+      <button class="btn small ghost" type="button" id="vt-new" style="justify-self:start">Use another video</button>
+    </div>
+  </div>
+</section>
+<script>
+  import { supported, probe, convert, clock, type Info } from '../../scripts/videoops';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const root = document.getElementById('vt')!, mode = root.dataset.vmode as 'trim' | 'compress', slug = mode === 'trim' ? 'trim-video' : 'compress-video';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const v = $<HTMLVideoElement>('vt-v');
+  let file: File | null = null, info: Info | null = null, a = 0, b = 0, out: { blob: Blob; name: string } | null = null, busy = false, cancel: { cancel?: () => void } = {};
+  const say = (s: string, err = false, id = 'vt-msg') => { const m = $(id); m.textContent = s; m.className = 'im-msg' + (err ? ' err' : ''); };
+  if (!supported()) say('Your browser can’t process video here. Use Chrome or Edge, or Safari 17 or later.', true, 'vt-msg0');
+
+  async function open(f: File) {
+    if (!f.type.startsWith('video/') && !/\.(mp4|mov|webm|mkv|m4v)$/i.test(f.name)) { say('That isn’t a video file.', true, 'vt-msg0'); return; }
+    say('Reading video…', false, 'vt-msg0');
+    try { info = await probe(f); } catch (e) { say((e as Error).message?.startsWith('No video') ? 'No video found in this file.' : 'Couldn’t read this video. Try an MP4.', true, 'vt-msg0'); return; }
+    file = f; out = null; $('vt-done').hidden = true; say(''); say('', false, 'vt-msg0');
+    if (v.src) URL.revokeObjectURL(v.src); v.src = URL.createObjectURL(f);
+    $('vt-empty').hidden = true; $('vt-main').hidden = false;
+    a = 0; b = info.duration;
+    $('vt-info').textContent = `${f.name} · ${prettySize(f.size)} · ${info.width}×${info.height} · ${clock(info.duration)}`;
+    if (mode === 'trim') sync(); else estimate();
+  }
+  $('vt-in').addEventListener('change', (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (f) open(f); (e.target as HTMLInputElement).value = ''; });
+  const drop = $('vt-drop');
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); const f = (e as DragEvent).dataTransfer?.files?.[0]; if (f) open(f); });
+  $('vt-new').addEventListener('click', () => { if (busy) cancel.cancel?.(); $('vt-in').click(); });
+
+  // ---- trim range ----
+  function sync() {
+    if (!info) return; const D = info.duration;
+    ($('vt-a') as HTMLInputElement).value = String(Math.round((a / D) * 1000)); ($('vt-b') as HTMLInputElement).value = String(Math.round((b / D) * 1000));
+    $('vt-sel').style.left = (a / D) * 100 + '%'; $('vt-sel').style.width = ((b - a) / D) * 100 + '%';
+    $('vt-at').textContent = clock(a); $('vt-bt').textContent = clock(b); $('vt-len').textContent = clock(b - a);
+  }
+  if (mode === 'trim') {
+    $('vt-a').addEventListener('input', () => { a = Math.min((+$('vt-a').value / 1000) * info!.duration, b - 0.2); v.currentTime = a; sync(); });
+    $('vt-b').addEventListener('input', () => { b = Math.max((+$('vt-b').value / 1000) * info!.duration, a + 0.2); v.currentTime = b; sync(); });
+    $('vt-seta').addEventListener('click', () => { a = Math.min(v.currentTime, b - 0.2); sync(); });
+    $('vt-setb').addEventListener('click', () => { b = Math.max(v.currentTime, a + 0.2); sync(); });
+    $('vt-play').addEventListener('click', () => { v.currentTime = a; v.play(); });
+    v.addEventListener('timeupdate', () => { if (!v.paused && v.currentTime >= b) v.pause(); });
+  }
+  // ---- compress presets ----
+  let pre = 'bal';
+  const RATE: Record<string, number> = { small: 0.06, bal: 0.1, high: 0.16 }; // bits per pixel per frame, at 30 fps
+  function target() {
+    if (!info) return { bitrate: 0, maxH: 0 };
+    const maxH = +($('vt-res') as unknown as HTMLSelectElement).value, s = maxH && Math.min(info.width, info.height) > maxH ? maxH / Math.min(info.width, info.height) : 1;
+    const px = info.width * s * info.height * s, audio = $('vt-mute').checked || !info.hasAudio ? 0 : 96_000;
+    let bitrate = pre === 'mb' ? Math.max(150_000, ((+$('vt-mb').value || 25) * 8_000_000 * 0.96) / info.duration - audio) : px * 30 * RATE[pre];
+    // never aim higher than the original: that would make the file bigger
+    const src = (file!.size * 8) / info.duration - audio;
+    if (pre !== 'mb') bitrate = Math.min(bitrate, src * (pre === 'small' ? 0.45 : pre === 'bal' ? 0.6 : 0.75));
+    bitrate = Math.max(120_000, Math.min(bitrate, 12_000_000));
+    return { bitrate: Math.round(bitrate), maxH };
+  }
+  function estimate() {
+    if (!info || mode !== 'compress') return;
+    const { bitrate } = target(), audio = $('vt-mute').checked || !info.hasAudio ? 0 : 96_000, est = ((bitrate + audio) * info.duration) / 8;
+    $('vt-est').textContent = `Expected size: about ${prettySize(est)} (now ${prettySize(file!.size)}).${est >= file!.size * 0.95 ? ' That’s not smaller. Pick a lower resolution or “Smallest”.' : ''}`;
+  }
+  if (mode === 'compress') {
+    document.querySelectorAll<HTMLButtonElement>('[data-pre]').forEach((x) => x.addEventListener('click', () => {
+      pre = x.dataset.pre!; document.querySelectorAll('[data-pre]').forEach((y) => y.setAttribute('aria-pressed', String(y === x))); $('vt-mbw').hidden = pre !== 'mb'; estimate();
+    }));
+    ['vt-res', 'vt-mb', 'vt-mute'].forEach((i) => $(i).addEventListener('input', estimate));
+    $('vt-res').addEventListener('change', estimate);
+  }
+  // ---- run ----
+  $('vt-go').addEventListener('click', async () => {
+    if (!file || !info) return;
+    if (busy) { cancel.cancel?.(); return; }
+    busy = true; out = null; $('vt-done').hidden = true; $('vt-barw').hidden = false; $('vt-bar').style.width = '0';
+    const go = $<HTMLButtonElement>('vt-go'), label = go.textContent!; go.textContent = 'Cancel';
+    say('Working… keep this tab open.');
+    const t0 = performance.now();
+    try {
+      const o = mode === 'trim'
+        ? { start: a, end: b, mute: $('vt-mute').checked, reencode: $('vt-re').checked }
+        : { mute: $('vt-mute').checked, bitrate: target().bitrate, maxHeight: target().maxH || undefined, reencode: true };
+      cancel = {};
+      const r = await convert(file, o, (p) => { $('vt-bar').style.width = Math.round(p * 100) + '%'; say(`Working… ${Math.round(p * 100)}%`); }, cancel);
+      const base = file.name.replace(/\.[^.]+$/, '');
+      out = { blob: r.blob, name: `${base}-${mode === 'trim' ? 'trimmed' : 'compressed'}.${r.ext}` };
+      const secs = ((performance.now() - t0) / 1000).toFixed(0);
+      say(mode === 'trim' ? `Done in ${secs}s: ${clock(b - a)} long, ${prettySize(r.blob.size)}.` : `Done in ${secs}s: ${prettySize(file.size)} → ${prettySize(r.blob.size)} (${Math.round((1 - r.blob.size / file.size) * 100)}% smaller), ${r.width}×${r.height}.`);
+      if (mode === 'compress' && r.blob.size >= file.size) say(`Done, but the result (${prettySize(r.blob.size)}) isn’t smaller. Your video is already well compressed; try a lower resolution.`, true);
+      $('vt-done').hidden = false; v.src = URL.createObjectURL(r.blob);
+      recordUse(slug);
+    } catch (e) {
+      const m = (e as Error)?.message || '';
+      say(/cancel/i.test(m) || (e as any)?.name === 'ConversionCanceledError' ? 'Cancelled.' : m && m.length < 140 ? m : 'Couldn’t process this video here. Try Chrome or Edge on a computer.', true);
+    }
+    busy = false; go.textContent = label; $('vt-barw').hidden = true;
+  });
+  $('vt-dl').addEventListener('click', () => out && saveFile(out.name, out.blob));
+</script>

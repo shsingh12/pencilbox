@@ -1,0 +1,60 @@
+<section class="work plate" aria-label="PF EPF calculator">
+  <div class="tx">
+    <div class="tx-in">
+      <div class="two">
+        <label>Your age now<input class="field" id="pf-age" type="number" min="16" max="57" inputmode="numeric" placeholder="e.g. 26" /></label>
+        <label>Retire at<input class="field" id="pf-ret" type="number" min="40" max="60" value="58" inputmode="numeric" /></label>
+      </div>
+      <label>Basic salary + DA (₹/month)<input class="field" id="pf-b" type="number" min="0" inputmode="numeric" placeholder="e.g. 30000" /></label>
+      <div class="two">
+        <label>PF balance today (₹)<input class="field" id="pf-bal" type="number" min="0" inputmode="numeric" placeholder="0" /></label>
+        <label>Yearly salary hike (%)<input class="field" id="pf-hike" type="number" min="0" max="30" step="0.5" value="6" inputmode="decimal" /></label>
+      </div>
+      <div class="two">
+        <label>Employer pays PF on<select class="field" id="pf-mode"><option value="full">Full basic</option><option value="cap">Basic up to ₹25,000</option></select></label>
+        <label>Interest rate (% a year)<input class="field" id="pf-r" type="number" min="0" max="15" step="0.05" value="8.25" inputmode="decimal" /></label>
+      </div>
+      <p class="tx-note">You put in 12% of basic. Your employer also puts in 12%, but 8.33% of up to ₹25,000 (max ₹2,083 a month) goes to your pension (EPS), not your PF. The ₹25,000 wage ceiling applies from 17 September 2026. 8.25% is the rate declared for FY 2025-26; future rates may change.</p>
+    </div>
+    <div class="tx-out" id="pf-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { inr } from '../../scripts/tax';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const KEY = 'pb.epf', ids = ['pf-age', 'pf-ret', 'pf-b', 'pf-bal', 'pf-hike', 'pf-mode', 'pf-r'];
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); ids.forEach((i) => { if (s[i] != null) $(i).value = s[i]; }); } catch {}
+  const CEIL = 25000;
+  let used = false;
+  function draw() {
+    const out = $('pf-out'), age = +$('pf-age').value, ret = +$('pf-ret').value || 58, basic0 = +$('pf-b').value;
+    if (!age || !basic0 || age >= ret) { out.innerHTML = `<p style="font-weight:800">${age >= ret && age ? 'Retirement age should be after your age now.' : 'Enter your age and basic salary.'}</p>`; return; }
+    const r = (+$('pf-r').value || 0) / 100 / 12, hike = (+$('pf-hike').value || 0) / 100, full = $('pf-mode').value === 'full';
+    let bal = +$('pf-bal').value || 0, basic = basic0, you = 0, emp = 0, eps = 0, interest = 0, rows = '';
+    for (let y = 0; y < ret - age; y++) {
+      let yInt = 0;
+      for (let m = 0; m < 12; m++) {
+        const base = full ? basic : Math.min(basic, CEIL);
+        const me = 0.12 * Math.min(basic, full ? basic : CEIL), toEps = 0.0833 * Math.min(base, CEIL), er = 0.12 * base - toEps;
+        yInt += bal * r; bal += me + er; you += me; emp += er; eps += toEps;
+      }
+      bal += yInt; interest += yInt; // EPF interest is worked out monthly but credited once a year
+      if (y < 40) rows += `<tr><td>${age + y + 1}</td><td>${inr(basic)}</td><td>${inr(bal)}</td></tr>`;
+      basic *= 1 + hike;
+    }
+    out.innerHTML = `<div class="tx-card win"><h3>PF at ${ret}</h3><div class="amt">${inr(bal)}</div><small>in ${ret - age} years, at ${$('pf-r').value}% a year</small></div>
+      <div class="tx-cards">
+        <div class="tx-card"><h3>You put in</h3><div class="amt" style="font-size:22px">${inr(you)}</div></div>
+        <div class="tx-card"><h3>Employer put in</h3><div class="amt" style="font-size:22px">${inr(emp)}</div></div>
+        <div class="tx-card"><h3>Interest earned</h3><div class="amt" style="font-size:22px">${inr(interest)}</div></div>
+        <div class="tx-card"><h3>To pension (EPS)</h3><div class="amt" style="font-size:22px">${inr(eps)}</div><small>paid later as monthly pension</small></div>
+      </div>
+      <div class="emi-tbl"><table class="tx-break"><thead><tr><th>Age</th><th>Basic / month</th><th>PF balance</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="tx-note">An estimate in future rupees; it doesn’t adjust for inflation. PF interest up to a limit is tax-free; check current rules for very large contributions.</p>`;
+    try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(ids.map((i) => [i, $(i).value])))); } catch {}
+    if (!used) { recordUse('pf-epf-calculator'); used = true; }
+  }
+  ids.forEach((i) => $(i).addEventListener('input', draw));
+  used = true; draw(); used = false;
+</script>

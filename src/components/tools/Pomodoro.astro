@@ -1,0 +1,108 @@
+<section class="work plate pom" aria-label="Pomodoro timer">
+  <style is:global>
+    .pom{display:grid;gap:20px;justify-items:center;text-align:center}
+    .pm-modes{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+    .pm-modes .chip{background:var(--peri-100)}
+    .pm-modes .chip[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
+    .pm-dial{position:relative;width:min(300px,78vw);aspect-ratio:1}
+    .pm-dial svg{position:absolute;inset:0;width:100%;height:100%;rotate:-90deg}
+    .pm-dial .t{position:absolute;inset:0;display:grid;place-content:center;gap:4px}
+    .pm-dial .t b{font:800 clamp(52px,14vw,72px)/1 var(--display);font-variant-numeric:tabular-nums}
+    .pm-dial .t span{font-weight:800;color:var(--ink-muted)}
+    .pm-ctl{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+    .pm-ctl .btn{min-width:140px}
+    .pm-dots{display:flex;gap:8px;align-items:center;font-weight:800}
+    .pm-dots i{width:14px;height:14px;border-radius:50%;background:var(--peri-100);display:inline-block}
+    .pm-dots i.on{background:var(--ok)}
+    .pm-set{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;font-size:14px}
+    .pm-set label{display:grid;gap:4px;font-size:13px}
+    .pm-set .field{width:96px;min-height:42px;padding:8px 10px;text-align:center}
+    .pom.brk .pm-ring{stroke:#18804A}
+  </style>
+  <div class="pm-modes" role="group" aria-label="Timer">
+    <button class="chip" type="button" data-m="focus" aria-pressed="true">Focus</button>
+    <button class="chip" type="button" data-m="short" aria-pressed="false">Short break</button>
+    <button class="chip" type="button" data-m="long" aria-pressed="false">Long break</button>
+  </div>
+  <div class="pm-dial">
+    <svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="#EEF0FF" stroke-width="10"/><circle class="pm-ring" id="pm-ring" cx="60" cy="60" r="52" fill="none" stroke="#4B45C9" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/></svg>
+    <div class="t"><b id="pm-time" role="timer" aria-live="off">25:00</b><span id="pm-label">Focus</span></div>
+  </div>
+  <div class="pm-ctl"><button class="btn" type="button" id="pm-go">Start</button><button class="btn ghost" type="button" id="pm-reset">Reset</button><button class="btn ghost" type="button" id="pm-skip">Skip</button></div>
+  <div class="pm-dots" aria-live="polite"><span id="pm-count">0 focus sessions today</span><span id="pm-d"></span></div>
+  <details style="width:100%;max-width:420px">
+    <summary style="font-weight:800;cursor:pointer;min-height:40px">Change times</summary>
+    <div class="pm-set" style="margin-top:10px">
+      <label>Focus (min)<input class="field" id="pm-f" type="number" min="1" max="120" value="25"></label>
+      <label>Short break<input class="field" id="pm-s" type="number" min="1" max="60" value="5"></label>
+      <label>Long break<input class="field" id="pm-l" type="number" min="1" max="60" value="15"></label>
+    </div>
+  </details>
+  <p id="pm-sr" class="sr" aria-live="assertive"></p>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  type Mode = 'focus' | 'short' | 'long';
+  const KEY = 'pb.pomo';
+  const $ = (id: string) => document.getElementById(id)!;
+  const LABEL: Record<Mode, string> = { focus: 'Focus', short: 'Short break', long: 'Long break' };
+  let mins: Record<Mode, number> = { focus: 25, short: 5, long: 15 };
+  let done = 0, day = new Date().toDateString();
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (s.mins) mins = s.mins; if (s.day === day) done = s.done || 0; } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ mins, done, day })); } catch {} };
+  (['f', 's', 'l'] as const).forEach((k, i) => ((document.getElementById(`pm-${k}`) as HTMLInputElement).value = String(mins[(['focus', 'short', 'long'] as Mode[])[i]])));
+  let mode: Mode = 'focus', endAt = 0, left = mins.focus * 60_000, timer = 0;
+  const C = 2 * Math.PI * 52;
+  const fmt = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+  let audio: AudioContext | null = null;
+  function chime() {
+    try {
+      audio ||= new AudioContext();
+      [0, 0.22, 0.44].forEach((t, i) => {
+        const o = audio!.createOscillator(), g = audio!.createGain();
+        o.frequency.value = [660, 880, 990][i]; o.type = 'sine';
+        g.gain.setValueAtTime(0.0001, audio!.currentTime + t); g.gain.exponentialRampToValueAtTime(0.3, audio!.currentTime + t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, audio!.currentTime + t + 0.35);
+        o.connect(g).connect(audio!.destination); o.start(audio!.currentTime + t); o.stop(audio!.currentTime + t + 0.4);
+      });
+    } catch {}
+  }
+  function paint() {
+    const ms = timer ? endAt - Date.now() : left;
+    $('pm-time').textContent = fmt(ms);
+    ($('pm-ring') as unknown as SVGCircleElement).style.strokeDashoffset = String(C * (1 - ms / (mins[mode] * 60_000)));
+    document.title = timer ? `${fmt(ms)} · ${LABEL[mode]} — Pencil Box` : 'Pomodoro Timer | Pencil Box';
+    $('pm-count').textContent = `${done} focus session${done === 1 ? '' : 's'} today`;
+    $('pm-d').innerHTML = Array.from({ length: 4 }, (_, i) => `<i class="${i < done % 4 || (done && done % 4 === 0) ? 'on' : ''}"></i>`).join('');
+  }
+  function setMode(m: Mode) {
+    stop(); mode = m; left = mins[m] * 60_000;
+    $('pm-label').textContent = LABEL[m];
+    document.querySelector('.pom')!.classList.toggle('brk', m !== 'focus');
+    document.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.m === m)));
+    paint();
+  }
+  function stop() { if (timer) { left = endAt - Date.now(); clearInterval(timer); timer = 0; } $('pm-go').textContent = 'Start'; }
+  function finish(skipped = false) {
+    clearInterval(timer); timer = 0; if (!skipped) chime();
+    if (mode === 'focus' && !skipped) { done++; save(); recordUse('pomodoro-timer'); }
+    const next: Mode = mode === 'focus' ? (!skipped && done > 0 && done % 4 === 0 ? 'long' : 'short') : 'focus';
+    $('pm-sr').textContent = skipped ? '' : mode === 'focus' ? 'Focus session done. Time for a break.' : 'Break over. Back to focus.';
+    setMode(next);
+  }
+  $('pm-go').addEventListener('click', () => {
+    if (timer) { stop(); paint(); return; }
+    if (!audio) { try { audio = new AudioContext(); } catch {} } // unlock sound on the first tap
+    endAt = Date.now() + left; $('pm-go').textContent = 'Pause';
+    timer = window.setInterval(() => { if (endAt - Date.now() <= 0) finish(); else paint(); }, 250);
+    paint();
+  });
+  $('pm-reset').addEventListener('click', () => setMode(mode));
+  $('pm-skip').addEventListener('click', () => { stop(); finish(true); });
+  document.querySelectorAll<HTMLElement>('[data-m]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.m as Mode)));
+  (['f', 's', 'l'] as const).forEach((k, i) => $(`pm-${k}`).addEventListener('change', (e) => {
+    const v = Math.min(120, Math.max(1, Math.round(Number((e.target as HTMLInputElement).value) || 1)));
+    (e.target as HTMLInputElement).value = String(v);
+    mins[(['focus', 'short', 'long'] as Mode[])[i]] = v; save(); if (!timer) setMode(mode);
+  }));
+  paint();
+</script>

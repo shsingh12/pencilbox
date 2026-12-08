@@ -1,0 +1,31 @@
+{
+  "name": "pencil-box-web",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && node scripts/relative-paths.mjs",
+    "preview": "astro preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@neslinesli93/qpdf-wasm": "^0.3.1",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "astro": "^5.18.2",
+    "docx": "^9.16.2",
+    "docx-preview": "^0.4.1",
+    "fflate": "^0.8.4",
+    "html2canvas": "^1.4.1",
+    "jsqr": "^1.4.0",
+    "mediabunny": "^1.66.5",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38",
+    "qrcode-generator": "^2.0.4",
+    "tesseract.js": "^5.1.1"
+  },
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,83 @@
+<section class="work plate" aria-label="Case converter">
+  <style is:global>
+    .cc{display:grid;gap:12px}
+    .cc textarea{min-height:200px;resize:vertical;font:600 16px/1.55 var(--body)}
+    .cc-btns{display:flex;flex-wrap:wrap;gap:8px}
+    .cc-btns .chip{background:#fff}
+    .cc-btns .chip[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
+    .cc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+    .cc-count{font-size:13px;font-weight:800;color:var(--ink-muted)}
+  </style>
+  <div class="cc">
+    <label class="sr" for="cc-t">Your text</label>
+    <textarea class="field" id="cc-t" placeholder="Paste or type your text here" spellcheck="false"></textarea>
+    <div class="cc-btns" role="group" aria-label="Change case to">
+      {[['sentence', 'Sentence case'], ['lower', 'lowercase'], ['upper', 'UPPERCASE'], ['title', 'Title Case'], ['cap', 'Capitalise Each Word'],
+        ['toggle', 'tOGGLE cASE'], ['camel', 'camelCase'], ['snake', 'snake_case'], ['kebab', 'kebab-case'], ['clean', 'Fix spaces']].map(([v, l]) =>
+        <button class="chip" type="button" data-cc={v} aria-pressed="false">{l}</button>)}
+    </div>
+    <div class="cc-bar">
+      <span class="cc-count" id="cc-n" aria-live="polite">0 characters · 0 words</span>
+      <span style="display:flex;gap:8px">
+        <button class="btn small ghost" type="button" id="cc-undo" disabled>Undo</button>
+        <button class="btn small" type="button" id="cc-copy" disabled>Copy text</button>
+      </span>
+    </div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const t = document.getElementById('cc-t') as HTMLTextAreaElement;
+  const undo = document.getElementById('cc-undo') as HTMLButtonElement, copy = document.getElementById('cc-copy') as HTMLButtonElement;
+  const SMALL = new Set('a an the and but or nor for so yet as at by in of off on per to up via vs with from into onto over'.split(' '));
+  const words = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+  // Short forms like GST, UPI and NASA stay in capitals, unless the whole text is in capitals (then nothing is a short form)
+  let shouty = false;
+  const setShouty = (s: string) => { const L = s.match(/\p{L}/gu) || [], U = s.match(/\p{Lu}/gu) || []; shouty = L.length > 0 && U.length / L.length > 0.6; };
+  const keepAcronym = (w: string) => !shouty && w.length > 1 && w.length <= 6 && w === w.toUpperCase() && /\p{Lu}/u.test(w) && !SMALL.has(w.toLowerCase());
+  const conv: Record<string, (s: string) => string> = {
+    lower: (s) => s.toLowerCase(),
+    upper: (s) => s.toUpperCase(),
+    sentence: (s) => s.replace(/[\p{L}\p{N}'’]+/gu, (w) => (keepAcronym(w) ? w : w.toLowerCase()))
+      .replace(/(^\s*|[.!?]\s+|\n\s*)(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/\bi\b/g, 'I'),
+    cap: (s) => s.replace(/[\p{L}\p{N}'’]+/gu, (w) => keepAcronym(w) ? w : cap(w.toLowerCase())),
+    title: (s) => s.split('\n').map((line) => {
+      const parts = line.split(/(\s+)/); const idx = parts.map((p, i) => (/\S/.test(p) ? i : -1)).filter((i) => i >= 0);
+      return parts.map((p, i) => {
+        if (!/\S/.test(p)) return p;
+        if (keepAcronym(p.replace(/[^\p{L}]/gu, ''))) return p;
+        const lo = p.toLowerCase(), bare = lo.replace(/[^\p{L}]/gu, '');
+        const edge = i === idx[0] || i === idx[idx.length - 1] || /[:.!?]$/.test(parts[idx[idx.indexOf(i) - 1]] || '');
+        return !edge && SMALL.has(bare) ? lo : lo.replace(/\p{L}/u, (c) => c.toUpperCase());
+      }).join('');
+    }).join('\n'),
+    toggle: (s) => [...s].map((c) => (c === c.toUpperCase() ? c.toLowerCase() : c.toUpperCase())).join(''),
+    camel: (s) => s.split('\n').map((l) => words(l).map((w, i) => (i ? cap(w.toLowerCase()) : w.toLowerCase())).join('')).join('\n'),
+    snake: (s) => s.split('\n').map((l) => words(l).map((w) => w.toLowerCase()).join('_')).join('\n'),
+    kebab: (s) => s.split('\n').map((l) => words(l).map((w) => w.toLowerCase()).join('-')).join('\n'),
+    clean: (s) => s.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').replace(/ ([,.!?;:])/g, '$1').trim(),
+  };
+  let history: string[] = [], used = false;
+  function count() {
+    const v = t.value, w = (v.match(/[\p{L}\p{N}'’-]+/gu) || []).length;
+    document.getElementById('cc-n')!.textContent = `${v.length.toLocaleString('en-IN')} characters · ${w.toLocaleString('en-IN')} words`;
+    copy.disabled = !v; undo.disabled = !history.length;
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-cc]').forEach((b) => b.addEventListener('click', () => {
+    if (!t.value) { t.focus(); return; }
+    setShouty(t.value);
+    const out = conv[b.dataset.cc!](t.value);
+    if (out !== t.value) { history.push(t.value); history = history.slice(-20); t.value = out; }
+    document.querySelectorAll('[data-cc]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    count();
+    if (!used) { recordUse('case-converter'); used = true; }
+  }));
+  t.addEventListener('input', () => { document.querySelectorAll('[data-cc]').forEach((x) => x.setAttribute('aria-pressed', 'false')); count(); });
+  undo.addEventListener('click', () => { const v = history.pop(); if (v != null) t.value = v; count(); });
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); }
+    copy.textContent = 'Copied ✓'; setTimeout(() => (copy.textContent = 'Copy text'), 1500);
+  });
+  count();
+</script>

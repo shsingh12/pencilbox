@@ -1,0 +1,172 @@
+<section class="work plate" aria-label="Citation and bibliography generator">
+  <style is:global>
+    .ct{display:grid;gap:22px}
+    @media(min-width:960px){.ct{grid-template-columns:1fr 1fr;align-items:start}}
+    .ct-form{display:grid;gap:12px}
+    .ct-form label{display:grid;gap:4px;font-size:13px;font-weight:800}
+    .ct-three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .ct-prev{padding:16px;border-radius:var(--r-md);background:#fff;display:grid;gap:8px}
+    .ct-ref{font:500 16px/1.6 Georgia,'Times New Roman',serif;color:#1E1F4B;padding-left:2em;text-indent:-2em;word-break:break-word}
+    .ct-in{font-size:13px;font-weight:800;color:var(--ink-muted)}
+    .ct-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+    .ct-list li{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start;padding:12px;border-radius:var(--r-sm);background:rgba(255,255,255,.8)}
+    .ct-list li .acts{display:flex;gap:4px}
+    .ct-list li .acts button{border:0;border-radius:10px;background:var(--peri-100);min-width:36px;height:36px;font-weight:800;cursor:pointer;padding:0 8px}
+    .ct-list.num{counter-reset:ref}
+    .ct-list.num .ct-ref{padding-left:2.4em;text-indent:-2.4em}
+    .ct-list.num .ct-ref::before{counter-increment:ref;content:"[" counter(ref) "] ";font-weight:700}
+  </style>
+  <div class="ct">
+    <div class="ct-form">
+      <div class="chips" role="group" aria-label="Citation style" style="flex-wrap:wrap">
+        {[['apa', 'APA 7'], ['mla', 'MLA 9'], ['harvard', 'Harvard'], ['ieee', 'IEEE'], ['chicago', 'Chicago']].map(([v, l]) => <button class="chip" type="button" data-style={v} aria-pressed="false">{l}</button>)}
+      </div>
+      <div class="chips" role="tablist" aria-label="Source type" style="flex-wrap:wrap">
+        {[['book', '📕 Book'], ['journal', '📄 Journal article'], ['website', '🌐 Website'], ['news', '📰 Newspaper'], ['video', '▶️ Video']].map(([v, l]) => <button class="chip" type="button" role="tab" data-kind={v} aria-selected="false">{l}</button>)}
+      </div>
+      <label>Author(s), one per line<textarea class="field" id="ct-authors" rows="2" placeholder={'Ramesh Kumar Sharma\nPriya Rao'}></textarea></label>
+      <p class="tx-note" style="margin-top:-6px">“First Last” or “Last, First”. Organisations like RBI or NCERT are spotted automatically; wrap others in braces: {'{Tata Steel}'}.</p>
+      <label><span id="ct-tl">Title</span><input class="field" id="ct-title" /></label>
+      <label data-for="journal website news video"><span id="ct-cl">Journal</span><input class="field" id="ct-container" /></label>
+      <div class="two" data-for="book">
+        <label>Publisher<input class="field" id="ct-publisher" placeholder="e.g. Oxford University Press" /></label>
+        <label>City (Harvard, IEEE, Chicago)<input class="field" id="ct-place" placeholder="e.g. New Delhi" /></label>
+      </div>
+      <div class="ct-three">
+        <label>Year<input class="field" id="ct-year" inputmode="numeric" maxlength="4" placeholder="2024" /></label>
+        <label data-for="journal website news video">Month<select class="field" id="ct-month"><option value="">—</option>{['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => <option value={String(i + 1)}>{m}</option>)}</select></label>
+        <label data-for="website news video">Day<input class="field" id="ct-day" inputmode="numeric" maxlength="2" /></label>
+        <label data-for="book">Edition<input class="field" id="ct-edition" inputmode="numeric" placeholder="e.g. 3" /></label>
+      </div>
+      <div class="ct-three" data-for="journal">
+        <label>Volume<input class="field" id="ct-volume" /></label>
+        <label>Issue<input class="field" id="ct-issue" /></label>
+        <label>Pages<input class="field" id="ct-pages" placeholder="45-67" /></label>
+      </div>
+      <label data-for="journal book">DOI (if any)<input class="field" id="ct-doi" placeholder="10.1234/abcd" /></label>
+      <label data-for="book journal website news video">Link (URL)<input class="field" id="ct-url" inputmode="url" placeholder="https://" /></label>
+      <label data-for="website news video">Date you opened it<input class="field" id="ct-accessed" type="date" /></label>
+    </div>
+    <div style="display:grid;gap:14px">
+      <div class="ct-prev" aria-live="polite">
+        <span class="ct-in">Reference</span>
+        <div class="ct-ref" id="ct-out"></div>
+        <span class="ct-in" id="ct-intext"></span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" type="button" id="ct-add">Add to list</button>
+          <button class="btn ghost small" type="button" id="ct-copy1">Copy</button>
+          <button class="btn ghost small" type="button" id="ct-clear">Clear form</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <h3 style="font-size:17px" id="ct-lh">Your list</h3>
+        <span style="display:flex;gap:8px">
+          <button class="btn small ghost" type="button" id="ct-copyall" disabled>Copy all</button>
+          <button class="btn small" type="button" id="ct-docx" disabled>Download Word</button>
+        </span>
+      </div>
+      <ol class="ct-list" id="ct-list"></ol>
+      <p class="tx-note">Your list stays saved on this device. Copy pastes into Word or Google Docs with italics kept. APA uses sentence case for article and book titles, so type them that way.</p>
+    </div>
+  </div>
+</section>
+<script>
+  import { format, inText, toPlain, sortKey, type Src, type Kind, type Style } from '../../scripts/cite';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const FIELDS = ['authors', 'title', 'container', 'publisher', 'place', 'year', 'month', 'day', 'volume', 'issue', 'pages', 'edition', 'url', 'doi', 'accessed'] as const;
+  const KEY = 'pb.cite';
+  type Saved = { style: Style; items: Src[] };
+  let st: Saved = { style: 'apa', items: [] }, kind: Kind = 'book', editing = -1, used = false;
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.items) st = s; } catch { /* none */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* full */ } };
+  const LABEL: Record<Kind, [string, string]> = {
+    book: ['Book title', ''], journal: ['Article title', 'Journal name'], website: ['Page title', 'Website name'], news: ['Article title', 'Newspaper'], video: ['Video title', 'Platform (e.g. YouTube)'],
+  };
+  const today = () => new Date().toISOString().slice(0, 10);
+  function read(): Src {
+    const o = { kind } as Src;
+    FIELDS.forEach((f) => ((o as any)[f] = ($(`ct-${f}`) as HTMLInputElement).value.trim()));
+    return o;
+  }
+  function fill(s: Src) { setKind(s.kind); FIELDS.forEach((f) => (($(`ct-${f}`) as HTMLInputElement).value = (s as any)[f] || '')); preview(); }
+  function setKind(k: Kind) {
+    kind = k;
+    document.querySelectorAll('[data-kind]').forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.kind === k)));
+    document.querySelectorAll<HTMLElement>('[data-for]').forEach((el) => (el.hidden = !el.dataset.for!.split(' ').includes(k)));
+    $('ct-tl').textContent = LABEL[k][0]; $('ct-cl').textContent = LABEL[k][1];
+    if (k === 'video' && !$('ct-container').value) $('ct-container').value = 'YouTube';
+    if ((k === 'website' || k === 'news' || k === 'video') && !$('ct-accessed').value) $('ct-accessed').value = today();
+  }
+  function preview() {
+    const s = read();
+    if (!s.title) { $('ct-out').innerHTML = '<span style="color:var(--ink-muted);font-family:var(--body);font-size:14px">Fill in a title to see your reference.</span>'; $('ct-intext').textContent = ''; return; }
+    $('ct-out').innerHTML = format(st.style, s);
+    const n = editing >= 0 ? editing + 1 : st.items.length + 1;
+    $('ct-intext').textContent = `In your text: ${inText(st.style, s, n)}`;
+  }
+  function ordered() {
+    const list = st.items.map((s, i) => ({ s, i }));
+    return st.style === 'ieee' ? list : list.sort((a, b) => sortKey(a.s).localeCompare(sortKey(b.s)));
+  }
+  function drawList() {
+    const ol = $('ct-list'); ol.innerHTML = ''; ol.classList.toggle('num', st.style === 'ieee');
+    ordered().forEach(({ s, i }) => {
+      const li = document.createElement('li');
+      li.innerHTML = `<div class="ct-ref">${format(st.style, s)}</div><div class="acts"><button type="button" data-e="${i}" aria-label="Edit">✎</button><button type="button" data-d="${i}" aria-label="Delete">✕</button></div>`;
+      ol.append(li);
+    });
+    ol.querySelectorAll<HTMLButtonElement>('[data-e]').forEach((b) => b.addEventListener('click', () => { editing = +b.dataset.e!; fill(st.items[editing]); $('ct-add').textContent = 'Save changes'; $('ct-title').focus(); }));
+    ol.querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) => b.addEventListener('click', () => { st.items.splice(+b.dataset.d!, 1); if (editing === +b.dataset.d!) { editing = -1; $('ct-add').textContent = 'Add to list'; } save(); drawList(); }));
+    $('ct-lh').textContent = st.items.length ? `Your list (${st.items.length})` : 'Your list';
+    if (!st.items.length) ol.innerHTML = '<li style="display:block" class="tx-note">Add sources and they’ll appear here, sorted and formatted.</li>';
+    $<HTMLButtonElement>('ct-copyall').disabled = $<HTMLButtonElement>('ct-docx').disabled = !st.items.length;
+  }
+  async function copyRich(html: string, text: string, btn: HTMLElement) {
+    const label = btn.textContent;
+    try {
+      if ('ClipboardItem' in window) await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([text], { type: 'text/plain' }) })]);
+      else await navigator.clipboard.writeText(text);
+      btn.textContent = 'Copied ✓';
+    } catch { try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied ✓'; } catch { btn.textContent = 'Couldn’t copy'; } }
+    setTimeout(() => (btn.textContent = label), 1500);
+  }
+  function allHtml() {
+    const rows = ordered().map(({ s }, k) => (st.style === 'ieee' ? `[${k + 1}] ` : '') + format(st.style, s));
+    return { html: rows.map((r) => `<p style="margin-left:0.5in;text-indent:-0.5in;font-family:'Times New Roman';font-size:12pt">${r}</p>`).join(''), text: rows.map(toPlain).join('\n\n') };
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-style]').forEach((b) => b.addEventListener('click', () => {
+    st.style = b.dataset.style as Style; save();
+    document.querySelectorAll('[data-style]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    preview(); drawList();
+  }));
+  document.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => { setKind(b.dataset.kind as Kind); preview(); }));
+  FIELDS.forEach((f) => $(`ct-${f}`).addEventListener('input', preview));
+  $('ct-add').addEventListener('click', () => {
+    const s = read();
+    if (!s.title) { $('ct-title').focus(); return; }
+    if (editing >= 0) st.items[editing] = s; else st.items.push(s);
+    editing = -1; $('ct-add').textContent = 'Add to list'; save(); drawList();
+    FIELDS.forEach((f) => { if (f !== 'accessed') ($(`ct-${f}`) as HTMLInputElement).value = ''; });
+    setKind(kind); preview();
+    if (!used) { recordUse('citation-bibliography-generator'); used = true; }
+  });
+  $('ct-clear').addEventListener('click', () => { FIELDS.forEach((f) => (($(`ct-${f}`) as HTMLInputElement).value = '')); editing = -1; $('ct-add').textContent = 'Add to list'; setKind(kind); preview(); });
+  $('ct-copy1').addEventListener('click', () => { const s = read(); if (s.title) copyRich(format(st.style, s), toPlain(format(st.style, s)), $('ct-copy1')); });
+  $('ct-copyall').addEventListener('click', () => { const a = allHtml(); copyRich(a.html, a.text, $('ct-copyall')); });
+  $('ct-docx').addEventListener('click', async () => {
+    const { Document, Packer, Paragraph, TextRun, HeadingLevel } = await import('docx');
+    const runs = (h: string) => h.split(/(<i>.*?<\/i>)/).filter(Boolean).map((p) => new TextRun({ text: toPlain(p), italics: p.startsWith('<i>'), font: 'Times New Roman', size: 24 }));
+    const heading = { apa: 'References', mla: 'Works Cited', harvard: 'Reference list', ieee: 'References', chicago: 'Bibliography' }[st.style];
+    const doc = new Document({ sections: [{ children: [
+      new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: 'center' as any, children: [new TextRun({ text: heading, font: 'Times New Roman', size: 28, bold: true, color: '000000' })] }),
+      ...ordered().map(({ s }, k) => new Paragraph({ spacing: { line: st.style === 'ieee' ? 276 : 480, after: 120 }, indent: { left: 720, hanging: 720 },
+        children: [...(st.style === 'ieee' ? [new TextRun({ text: `[${k + 1}]\t`, font: 'Times New Roman', size: 24 })] : []), ...runs(format(st.style, s))] })),
+    ] }] });
+    await saveFile(`${heading.replace(/\s+/g, '-')}.docx`, await Packer.toBlob(doc));
+    recordUse('citation-bibliography-generator'); used = true;
+  });
+  document.querySelector(`[data-style="${st.style}"]`)?.setAttribute('aria-pressed', 'true');
+  setKind('book'); preview(); drawList();
+</script>

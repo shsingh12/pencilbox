@@ -1,0 +1,75 @@
+<section class="work plate" aria-label="Compress image to exact KB">
+  <div class="im-grid">
+    <div class="im-row">
+      <label class="im-drop" id="ck-drop" for="ck-in"><img src="../icons/resize.svg" alt="" width="56" height="56" /><b>Add an image</b><span class="muted">JPG, PNG or WebP</span></label>
+      <input id="ck-in" class="sr" type="file" accept="image/jpeg,image/png,image/webp" />
+      <div id="ck-file" class="im-tip" hidden></div>
+      <div>
+        <p style="font-weight:800;margin-bottom:6px">Target size</p>
+        <div class="chips" role="group" aria-label="Target size" style="flex-wrap:wrap">
+          {[20, 50, 100, 200, 500].map((k) => <button class="chip" type="button" data-kb={k} aria-pressed={k === 50 ? 'true' : 'false'} style="background:var(--peri-100)">Under {k} KB</button>)}
+        </div>
+        <div class="im-2" style="margin-top:8px">
+          <label>Or type a limit (KB)<input class="field" id="ck-max" type="number" min="5" max="10000" value="50" inputmode="numeric" /></label>
+          <label>Minimum (optional)<input class="field" id="ck-min" type="number" min="0" max="9999" value="" placeholder="e.g. 20" inputmode="numeric" /></label>
+        </div>
+      </div>
+      <label class="im-check"><input type="checkbox" id="ck-keep" /> Keep the same width and height</label>
+      <button class="btn" type="button" id="ck-go" disabled>Compress image</button>
+      <p class="im-msg" id="ck-msg" role="status"></p>
+    </div>
+    <div class="im-res" id="ck-res" hidden aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { loadImage, render, fitJpeg, kb } from '../../scripts/imaging';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let img: HTMLImageElement | null = null, file: File | null = null, out: Blob | null = null, outName = '';
+  const msg = $('ck-msg'), go = $<HTMLButtonElement>('ck-go'), max = $('ck-max'), min = $('ck-min');
+  const say = (t: string, err = false) => { msg.textContent = t; msg.className = 'im-msg' + (err ? ' err' : ''); };
+  document.querySelectorAll<HTMLButtonElement>('[data-kb]').forEach((b) => b.addEventListener('click', () => {
+    max.value = b.dataset.kb!; document.querySelectorAll('[data-kb]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  max.addEventListener('input', () => document.querySelectorAll<HTMLElement>('[data-kb]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.kb === max.value))));
+  async function pick(f?: File) {
+    if (!f) return;
+    $('ck-res').hidden = true;
+    try {
+      img = await loadImage(f); file = f; say('');
+      const box = $('ck-file'); box.hidden = false;
+      box.textContent = `${f.name} · ${img.naturalWidth} × ${img.naturalHeight} px · ${kb(f.size)}`;
+      go.disabled = false;
+    } catch (e) { say((e as Error).message, true); }
+  }
+  const inp = $('ck-in'); inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('ck-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+  go.addEventListener('click', async () => {
+    if (!img || !file) return;
+    const MAX = +max.value, MIN = min.value === '' ? 0 : +min.value;
+    if (!(MAX >= 5)) return say('Pick a limit of at least 5 KB.', true);
+    if (MIN >= MAX) return say('Minimum must be smaller than the limit.', true);
+    go.disabled = true; say('Compressing…');
+    // Very large photos are scaled to at most 2400 px on the long side first: portals never need more.
+    const big = Math.max(img.naturalWidth, img.naturalHeight), s = $('ck-keep').checked ? 1 : Math.min(1, 2400 / big);
+    const c = render(img, 0, 0, img.naturalWidth, img.naturalHeight, img.naturalWidth * s, img.naturalHeight * s);
+    const fit = await fitJpeg(c, MIN, MAX, !$('ck-keep').checked);
+    go.disabled = false; say('');
+    const res = $('ck-res'); res.hidden = false; res.className = 'im-res' + (fit.ok ? '' : ' bad');
+    const url = URL.createObjectURL(fit.blob);
+    outName = file.name.replace(/\.[^.]+$/, '') + `-${MAX}kb.jpg`; out = fit.ok ? fit.blob : null;
+    res.innerHTML = `<img src="${url}" alt="Compressed image preview">
+      <div class="facts"><span>${kb(file.size)} → ${kb(fit.blob.size)}</span><span>${fit.width} × ${fit.height} px</span></div>
+      <p style="font-weight:700">${fit.ok ? (fit.width < img.naturalWidth * s - 1 ? 'We also made it a little smaller in pixels to reach the limit.' : 'Same picture, smaller file.') + (fit.padded ? ' Invisible padding added to reach your minimum.' : '') : 'Can’t reach this limit with the same width and height. Untick “Keep the same width and height”, or pick a bigger limit.'}</p>
+      ${fit.ok ? '<button class="btn" type="button" id="ck-dl">Download again</button>' : ''}`;
+    if (fit.ok) {
+      recordUse('compress-image-to-exact-kb');
+      $('ck-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+      if (!(await saveFile(outName, fit.blob))) say('Download was cancelled. Tap “Download again”.', true);
+    }
+  });
+</script>

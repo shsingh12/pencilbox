@@ -1,0 +1,55 @@
+<section class="work plate" aria-label="Age calculator">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Date of birth<input class="field" id="ag-dob" type="date" min="1900-01-01" /></label>
+      <label>Age as on<input class="field" id="ag-on" type="date" /></label>
+      <div class="chips" role="group" aria-label="Quick dates" style="flex-wrap:wrap">
+        <button class="chip" type="button" id="ag-today">Today</button>
+        <button class="chip" type="button" data-md="01-01">1 January this year</button>
+        <button class="chip" type="button" data-md="08-01">1 August this year</button>
+      </div>
+      <p class="tx-note">Exam forms often ask your age “as on” a cut-off date, like 1 January or 1 August. Check the exact date in your exam notice.</p>
+    </div>
+    <div class="tx-out" id="ag-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const parse = (s: string) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const dim = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
+  const n = (x: number) => x.toLocaleString('en-IN');
+  const pl = (x: number, w: string) => `${n(x)} ${w}${x === 1 ? '' : 's'}`;
+  let used = false;
+  $('ag-on').value = iso(new Date());
+  function draw() {
+    const out = $('ag-out');
+    if (!$('ag-dob').value || !$('ag-on').value) { out.innerHTML = '<p style="font-weight:800">Pick your date of birth.</p>'; return; }
+    const b = parse($('ag-dob').value), o = parse($('ag-on').value);
+    if (o < b) { out.innerHTML = '<p style="font-weight:800;color:var(--danger)">The “as on” date is before the date of birth.</p>'; return; }
+    let y = o.getFullYear() - b.getFullYear(), m = o.getMonth() - b.getMonth(), d = o.getDate() - b.getDate();
+    if (d < 0) { m--; d += dim(o.getFullYear(), o.getMonth() - 1); }
+    if (m < 0) { y--; m += 12; }
+    const days = Math.round((Date.UTC(o.getFullYear(), o.getMonth(), o.getDate()) - Date.UTC(b.getFullYear(), b.getMonth(), b.getDate())) / 864e5);
+    // Next birthday after the "as on" date (29 Feb birthdays count on 28 Feb in other years).
+    const bd = (yr: number) => new Date(yr, b.getMonth(), Math.min(b.getDate(), dim(yr, b.getMonth())));
+    let next = bd(o.getFullYear()); if (next <= o) next = bd(o.getFullYear() + 1);
+    const toNext = Math.round((next.getTime() - o.getTime()) / 864e5);
+    const bday = bd(o.getFullYear()).getTime() === o.getTime();
+    const born = b.toLocaleDateString('en-IN', { weekday: 'long' });
+    out.innerHTML = `<div class="tx-card win"><h3>Age</h3><div class="amt">${pl(y, 'year')}</div><small>${pl(m, 'month')} and ${pl(d, 'day')}</small></div>
+      <table class="tx-break"><tbody>
+        <tr><td>In months</td><td>${pl(y * 12 + m, 'month')}</td></tr>
+        <tr><td>In weeks</td><td>${pl(Math.floor(days / 7), 'week')}</td></tr>
+        <tr><td>In days</td><td>${pl(days, 'day')}</td></tr>
+        <tr><td>Born on a</td><td>${born}</td></tr>
+        <tr><td>Next birthday</td><td>${bday ? 'Today! Happy birthday 🎉' : `in ${pl(toNext, 'day')} (turns ${y + 1})`}</td></tr>
+      </tbody></table>`;
+    if (!used) { recordUse('age-calculator'); used = true; }
+  }
+  ['ag-dob', 'ag-on'].forEach((i) => $(i).addEventListener('input', draw));
+  $('ag-today').addEventListener('click', () => { $('ag-on').value = iso(new Date()); draw(); });
+  document.querySelectorAll<HTMLButtonElement>('[data-md]').forEach((b) => b.addEventListener('click', () => { $('ag-on').value = `${new Date().getFullYear()}-${b.dataset.md}`; draw(); }));
+  draw();
+</script>

@@ -1,0 +1,108 @@
+<section class="work plate" aria-label="Speech to text">
+  <style is:global>
+    .st{display:grid;gap:12px}
+    .st-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+    .st-mic{width:76px;height:76px;border-radius:50%;border:0;background:var(--sun);font-size:30px;cursor:pointer;box-shadow:0 6px 0 rgba(43,40,140,.18);flex:none}
+    .st-mic[aria-pressed=true]{background:#FF6B5B;color:#fff;animation:stpulse 1.4s infinite}
+    @keyframes stpulse{0%{box-shadow:0 0 0 0 rgba(255,107,91,.5)}70%{box-shadow:0 0 0 18px rgba(255,107,91,0)}100%{box-shadow:0 0 0 0 rgba(255,107,91,0)}}
+    .st-box{min-height:260px;resize:vertical;font:500 18px/1.65 'Nirmala UI',var(--body)}
+    .st-live{min-height:28px;font-size:16px;font-weight:600;color:var(--ink-muted);font-style:italic}
+    .st-warn{padding:10px 14px;border-radius:var(--r-md);background:#FFF4DE;color:#6A3F00;font-size:13.5px;font-weight:700;line-height:1.5}
+  </style>
+  <div class="st">
+    <div class="st-bar">
+      <div style="display:flex;gap:14px;align-items:center">
+        <button class="st-mic" type="button" id="st-mic" aria-pressed="false" aria-label="Start listening">🎤</button>
+        <div><b id="st-state" style="font-size:17px">Tap the mic and start speaking</b><p class="tx-note" id="st-time"></p></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:800">Language
+        <select class="field" id="st-lang" style="width:auto">
+          <option value="en-IN">English (India)</option><option value="hi-IN">हिन्दी Hindi</option><option value="mr-IN">मराठी Marathi</option><option value="bn-IN">বাংলা Bengali</option>
+          <option value="gu-IN">ગુજરાતી Gujarati</option><option value="ta-IN">தமிழ் Tamil</option><option value="te-IN">తెలుగు Telugu</option><option value="kn-IN">ಕನ್ನಡ Kannada</option>
+          <option value="ml-IN">മലയാളം Malayalam</option><option value="pa-IN">ਪੰਜਾਬੀ Punjabi</option><option value="ur-IN">اردو Urdu</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option>
+        </select>
+      </label>
+    </div>
+    <p class="st-live" id="st-live" aria-live="polite"></p>
+    <label class="sr" for="st-t">Your text</label>
+    <textarea class="field st-box" id="st-t" placeholder="Your words appear here. You can edit them any time."></textarea>
+    <div class="st-bar">
+      <span class="tx-note" id="st-n"></span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn small ghost" type="button" id="st-clear">Clear</button>
+        <button class="btn small ghost" type="button" id="st-txt">Download .txt</button>
+        <button class="btn small" type="button" id="st-copy">Copy text</button>
+      </div>
+    </div>
+    <details><summary>Say punctuation out loud</summary>
+      <p class="tx-note" style="margin-top:6px">English: “comma”, “full stop”, “question mark”, “new line”, “new paragraph”. Hindi: “पूर्ण विराम” for ।, “अल्पविराम” for a comma, “नई लाइन” for a new line.</p>
+    </details>
+    <p class="st-warn" id="st-warn">Your browser’s speech service does the listening. In Chrome and Edge, your voice is sent to Google or Microsoft to be turned into text. Don’t dictate passwords or private details.</p>
+  </div>
+</section>
+<script>
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const t = $<HTMLTextAreaElement>('st-t'), mic = $('st-mic'), lang = $<HTMLSelectElement>('st-lang');
+  const SR: any = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  const KEY = 'pb.speech';
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (s.text) t.value = s.text; if (s.lang) lang.value = s.lang; } catch { /* none */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ text: t.value, lang: lang.value })); } catch { /* full */ } };
+  const count = () => { const n = (t.value.match(/\S+/g) || []).length; $('st-n').textContent = n ? `${n.toLocaleString('en-IN')} words` : ''; };
+  let rec: any = null, on = false, started = 0, timer = 0, used = false;
+  if (!SR) {
+    $('st-state').textContent = 'This browser can’t turn speech into text';
+    $('st-time').textContent = 'Use Chrome or Edge on a computer or Android phone, or Safari on iPhone.';
+    mic.setAttribute('disabled', ''); mic.style.opacity = '.4';
+  }
+  if (/safari/i.test(navigator.userAgent) && !/chrome|crios|android/i.test(navigator.userAgent)) $('st-warn').textContent = 'Safari does the listening. Your voice may be processed on your device or sent to Apple. Don’t dictate passwords or private details.';
+  const CMD: [RegExp, string][] = [
+    [/\s*\b(full stop|period)\b/gi, '.'], [/\s*\bcomma\b/gi, ','], [/\s*\bquestion mark\b/gi, '?'], [/\s*\bexclamation (mark|point)\b/gi, '!'],
+    [/\s*\bnew paragraph\b\s*/gi, '\n\n'], [/\s*\bnew line\b\s*/gi, '\n'],
+    [/\s*पूर्ण विराम/g, '।'], [/\s*अल्पविराम/g, ','], [/\s*प्रश्नवाचक चिह्न/g, '?'], [/\s*नई लाइन\s*/g, '\n'],
+  ];
+  function tidy(s: string) {
+    let x = s; for (const [r, v] of CMD) x = x.replace(r, v);
+    return x.replace(/([.?!।]\s+|\n\s*)([a-z])/g, (_, a, b) => a + b.toUpperCase());
+  }
+  function append(s: string) {
+    const before = t.value, needsSpace = before && !/[\s\n]$/.test(before) && !/^[.,?!।\n]/.test(s);
+    let add = tidy(s.trim());
+    if (!before.trim() || /[.?!।]\s*$/.test(before) || /\n$/.test(before)) add = add.charAt(0).toUpperCase() + add.slice(1);
+    t.value = before + (needsSpace ? ' ' : '') + add; t.scrollTop = t.scrollHeight; count(); save();
+  }
+  function start() {
+    rec = new SR(); rec.lang = lang.value; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = (e: any) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) { const r = e.results[i]; if (r.isFinal) append(r[0].transcript); else interim += r[0].transcript; }
+      $('st-live').textContent = interim;
+    };
+    rec.onerror = (e: any) => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      on = false; ui();
+      $('st-state').textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Microphone blocked. Allow it in your browser’s site settings.' : e.error === 'network' ? 'No internet. Speech typing needs a connection in this browser.' : 'Listening stopped. Tap the mic to try again.';
+    };
+    rec.onend = () => { if (on) { try { rec.start(); } catch { /* already started */ } } else { $('st-live').textContent = ''; } }; // browsers stop after a pause, so keep going
+    try { rec.start(); } catch { /* ignore */ }
+  }
+  function ui() {
+    mic.setAttribute('aria-pressed', String(on)); mic.setAttribute('aria-label', on ? 'Stop listening' : 'Start listening');
+    $('st-state').textContent = on ? 'Listening… speak now' : 'Tap the mic and start speaking';
+    clearInterval(timer);
+    if (on) { started = Date.now(); timer = window.setInterval(() => { const s = Math.floor((Date.now() - started) / 1000); $('st-time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, 500); }
+    else $('st-time').textContent = '';
+  }
+  mic.addEventListener('click', () => {
+    if (!SR) return;
+    on = !on; ui();
+    if (on) { start(); if (!used) { recordUse('speech-to-text'); used = true; } } else { try { rec?.stop(); } catch { /* ignore */ } }
+  });
+  lang.addEventListener('change', () => { save(); if (on) { try { rec.abort(); } catch { /* ignore */ } start(); } });
+  t.addEventListener('input', () => { count(); save(); });
+  $('st-clear').addEventListener('click', () => { if (!t.value || confirm('Clear all text?')) { t.value = ''; count(); save(); } });
+  $('st-copy').addEventListener('click', async () => { const b = $('st-copy'); try { await navigator.clipboard.writeText(t.value); b.textContent = 'Copied ✓'; } catch { t.select(); b.textContent = 'Press Ctrl+C'; } setTimeout(() => (b.textContent = 'Copy text'), 1500); });
+  $('st-txt').addEventListener('click', () => t.value && saveFile('speech-to-text.txt', new Blob([t.value], { type: 'text/plain;charset=utf-8' })));
+  count();
+</script>

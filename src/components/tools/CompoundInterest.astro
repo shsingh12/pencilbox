@@ -1,0 +1,62 @@
+<section class="work plate" aria-label="Compound interest calculator">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Amount you put in (₹)<input class="field" id="ci-p" type="number" min="0" step="1000" inputmode="numeric" value="100000" /></label>
+      <div class="two">
+        <label>Interest rate (% a year)<input class="field" id="ci-r" type="number" min="0" max="50" step="0.05" inputmode="decimal" value="7" /></label>
+        <label>Interest added<select class="field" id="ci-n">
+          <option value="1">Yearly</option><option value="2">Half-yearly</option><option value="4" selected>Quarterly (most FDs)</option><option value="12">Monthly</option><option value="365">Daily</option>
+        </select></label>
+      </div>
+      <div class="two">
+        <label>Years<input class="field" id="ci-y" type="number" min="0" max="60" inputmode="numeric" value="5" /></label>
+        <label>+ Months<input class="field" id="ci-m" type="number" min="0" max="11" inputmode="numeric" value="0" /></label>
+      </div>
+      <details>
+        <summary>Add money every month (optional)</summary>
+        <label style="margin-top:10px">Monthly top-up (₹)<input class="field" id="ci-add" type="number" min="0" step="500" inputmode="numeric" value="0" /></label>
+      </details>
+      <p class="tx-note">Bank FDs in India usually add interest every quarter. Check your bank’s current rate; senior citizens often get about 0.5% more.</p>
+    </div>
+    <div class="tx-out" id="ci-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { inr } from '../../scripts/tax';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const NAME: Record<number, string> = { 1: 'yearly', 2: 'half-yearly', 4: 'quarterly', 12: 'monthly', 365: 'daily' };
+  let used = true;
+  function draw() {
+    const out = $('ci-out');
+    const P = +$('ci-p').value || 0, R = +$('ci-r').value, n = +$<HTMLSelectElement>('ci-n').value, add = Math.max(0, +$('ci-add').value || 0);
+    const months = Math.min(720, Math.max(0, Math.round(+$('ci-y').value || 0) * 12 + Math.min(11, Math.max(0, Math.round(+$('ci-m').value || 0)))));
+    if ((P <= 0 && add <= 0) || !(months > 0) || $('ci-r').value === '' || R < 0) { out.innerHTML = '<p style="font-weight:800">Enter an amount, rate and time.</p>'; return; }
+    const r = R / 100;
+    // Growth per month that matches the chosen compounding exactly: (1 + r/n)^(n/12)
+    const g = Math.pow(1 + r / n, n / 12);
+    let val = P, put = P, rows = '';
+    for (let m = 1; m <= months; m++) {
+      val = val * g + add; put += add; // top-ups go in at the end of each month
+      if (m % 12 === 0 || m === months) rows += `<tr><td>${m % 12 === 0 ? m / 12 : (m / 12).toFixed(1)}</td><td>${inr(put)}</td><td>${inr(val - put)}</td><td>${inr(val)}</td></tr>`;
+    }
+    const interest = val - put, t = months / 12;
+    const simple = P * r * t + add * r * (months * (months - 1)) / 24; // same deposits, simple interest
+    const eff = (Math.pow(1 + r / n, n) - 1) * 100;
+    const ip = val > 0 ? Math.round((interest / val) * 100) : 0;
+    const dbl = r > 0 ? Math.log(2) / Math.log(1 + eff / 100) : 0;
+    out.innerHTML = `<div class="tx-card win"><h3>You’ll have</h3><div class="amt">${inr(val)}</div><small>after ${months >= 12 ? Math.floor(months / 12) + ' yr' : ''} ${months % 12 ? (months % 12) + ' mo' : ''} at ${R}%, added ${NAME[n]}</small></div>
+      <div class="tx-cards">
+        <div class="tx-card"><h3>You put in</h3><div class="amt" style="font-size:24px">${inr(put)}</div></div>
+        <div class="tx-card"><h3>Interest earned</h3><div class="amt" style="font-size:24px">${inr(interest)}</div><small>Simple interest: ${inr(simple)}</small></div>
+      </div>
+      <div class="emi-bar" role="img" aria-label="${100 - ip}% your money, ${ip}% interest"><i style="width:${100 - ip}%"></i><b style="width:${ip}%"></b></div>
+      <div class="emi-key"><span>Your money ${100 - ip}%</span><span>Interest ${ip}%</span></div>
+      <p class="tx-note">Effective yearly rate: ${eff.toFixed(2)}%.${dbl ? ` Money doubles in about ${dbl.toFixed(1)} years.` : ''}</p>
+      <div class="emi-tbl"><table class="tx-break"><thead><tr><th>Year</th><th>Put in</th><th>Interest</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="tx-note">Before tax. FD interest is taxed at your slab rate, and banks deduct TDS above a yearly limit.</p>`;
+    if (!used) { recordUse('compound-interest'); used = true; }
+  }
+  ['ci-p', 'ci-r', 'ci-n', 'ci-y', 'ci-m', 'ci-add'].forEach((i) => $(i).addEventListener('input', draw));
+  draw(); used = false;
+</script>

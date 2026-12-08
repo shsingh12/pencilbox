@@ -1,0 +1,80 @@
+<section class="work plate calc" aria-label="Attendance calculator">
+  <style is:global>
+    .calc{display:grid;gap:22px}
+    @media(min-width:860px){.calc{grid-template-columns:1fr 1.1fr;align-items:start}}
+    .calc .inputs{display:grid;gap:16px}
+    .calc .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .calc .hint{font-size:13px;color:var(--ink-muted);font-weight:700;margin-top:4px}
+    .presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .presets button{min-height:40px;padding:0 14px;border:0;border-radius:var(--pill);background:var(--peri-100);font:800 14px var(--body);color:var(--ink);cursor:pointer}
+    .presets button[aria-pressed=true]{background:var(--ink);color:#fff}
+    .result{border-radius:var(--r-md);padding:22px;background:var(--peri-100);display:grid;gap:12px;min-height:240px;align-content:start}
+    .result .pct{font:800 clamp(52px,9vw,76px)/1 var(--display)}
+    .result .verdict{font:800 21px/1.25 var(--display)}
+    .meter{height:16px;border-radius:var(--pill);background:#fff;position:relative;overflow:hidden}
+    .meter i{position:absolute;inset:0 auto 0 0;border-radius:var(--pill);background:var(--ok);transition:width .3s}
+    .meter b{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--ink)}
+    .result.low{background:#FFE4EA}.result.low .meter i{background:var(--danger)}
+    .result.ok{background:#DDF9E7}
+    .result .err{color:var(--danger);font-weight:800}
+  </style>
+  <div class="inputs">
+    <div class="row2">
+      <div><label for="at-held">Classes held</label><input id="at-held" class="field" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 60" /></div>
+      <div><label for="at-att">Classes attended</label><input id="at-att" class="field" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 42" /></div>
+    </div>
+    <div>
+      <label for="at-tgt">Minimum needed (%)</label>
+      <input id="at-tgt" class="field" type="number" inputmode="decimal" min="1" max="100" step="1" value="75" />
+      <div class="presets" role="group" aria-label="Common minimums">
+        {[65, 70, 75, 80, 85].map((p) => <button type="button" data-p={p} aria-pressed={p === 75 ? 'true' : 'false'}>{p}%</button>)}
+      </div>
+      <p class="hint">Most Indian colleges need 75%. Check your college rules.</p>
+    </div>
+  </div>
+  <div class="result" id="at-res" aria-live="polite">
+    <p class="muted" style="font-weight:800">Enter your classes to see where you stand.</p>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const held = $('at-held'), att = $('at-att'), tgt = $('at-tgt'), res = document.getElementById('at-res')!;
+  let counted = false;
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 'es'}`;
+
+  function calc() {
+    const H = Number(held.value), A = Number(att.value), T = Number(tgt.value) / 100;
+    if (held.value === '' || att.value === '') { res.className = 'result'; res.innerHTML = '<p class="muted" style="font-weight:800">Enter your classes to see where you stand.</p>'; return; }
+    const bad = !Number.isInteger(H) || !Number.isInteger(A) || H < 0 || A < 0 ? 'Use whole numbers, 0 or more.'
+      : A > H ? 'Attended can’t be more than classes held.'
+      : H === 0 ? 'Classes held must be at least 1.'
+      : !(T > 0 && T <= 1) ? 'Minimum must be between 1 and 100%.' : '';
+    if (bad) { res.className = 'result'; res.innerHTML = `<p class="err">${bad}</p>`; return; }
+    const pct = (A / H) * 100;
+    let verdict: string, cls: string;
+    if (A / H >= T) {
+      const skip = Math.floor(A / T - H + 1e-9);
+      cls = 'ok';
+      verdict = skip > 0 ? `You can skip ${plural(skip, 'class')} and still stay at ${tgt.value}%.` : `You’re right at the line. Don’t skip the next class.`;
+    } else if (T >= 1) {
+      cls = 'low'; verdict = 'You can’t reach 100% after missing a class.';
+    } else {
+      const need = Math.ceil((T * H - A) / (1 - T) - 1e-9);
+      cls = 'low'; verdict = `Attend the next ${plural(need, 'class')} in a row to reach ${tgt.value}%.`;
+    }
+    res.className = `result ${cls}`;
+    res.innerHTML = `<div class="pct">${pct.toFixed(1)}%</div>
+      <div class="meter" role="img" aria-label="${pct.toFixed(1)}% against a ${tgt.value}% minimum"><i style="width:${Math.min(pct, 100)}%"></i><b style="left:calc(${Math.min(T * 100, 100)}% - 1px)"></b></div>
+      <p class="verdict">${verdict}</p>
+      <p class="muted" style="font-weight:700">${A} of ${H} classes attended · minimum ${tgt.value}%</p>`;
+    if (!counted) { recordUse('attendance-calculator-75-rule'); counted = true; }
+  }
+  [held, att, tgt].forEach((el) => el.addEventListener('input', calc));
+  document.querySelectorAll<HTMLButtonElement>('.presets button').forEach((b) => b.addEventListener('click', () => {
+    tgt.value = b.dataset.p!;
+    document.querySelectorAll('.presets button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    calc();
+  }));
+  tgt.addEventListener('input', () => document.querySelectorAll<HTMLButtonElement>('.presets button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.p === tgt.value))));
+</script>

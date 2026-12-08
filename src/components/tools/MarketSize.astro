@@ -1,0 +1,104 @@
+<section class="work plate" aria-label="Market size calculator">
+  <style is:global>
+    .ms-viz{background:#fff;border-radius:var(--r-md);padding:12px;display:grid;place-items:center}
+    .ms-viz svg{width:100%;max-width:420px;height:auto}
+    .ms-rows{display:grid;gap:8px}
+    .ms-row{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:baseline;padding:12px 14px;border-radius:var(--r-md);background:#fff;border-left:8px solid var(--c)}
+    .ms-row b{font:800 20px var(--display)}
+    .ms-row span{font-size:13px;font-weight:800;color:var(--ink-muted);grid-column:1/-1}
+    .ms-row em{font-style:normal;font-size:13px;font-weight:800}
+    .ms-pitch{white-space:pre-wrap;font:500 14px/1.55 var(--body);background:rgba(255,255,255,.75);padding:12px 14px;border-radius:var(--r-md)}
+  </style>
+  <div class="tx">
+    <div class="tx-in">
+      <div class="chips" role="tablist" aria-label="Method">
+        <button class="chip" type="button" role="tab" data-mm="top" aria-selected="true">Top-down</button>
+        <button class="chip" type="button" role="tab" data-mm="bottom" aria-selected="false">Bottom-up</button>
+      </div>
+      <p class="tx-note" id="ms-help"></p>
+      <label>What are you sizing?<input class="field" id="ms-what" value="Online tuition for Class 9–12 students" /></label>
+      <div data-m="top" style="display:grid;gap:12px">
+        <label>Total people or businesses in the market<input class="field" id="ms-pop" type="number" min="0" inputmode="numeric" value="40000000" /></label>
+        <div class="two">
+          <label>% who have the need<input class="field" id="ms-need" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="25" /></label>
+          <label>Spend per customer a year (₹)<input class="field" id="ms-spend" type="number" min="0" step="100" inputmode="numeric" value="12000" /></label>
+        </div>
+        <div class="two">
+          <label>SAM: % you can serve<input class="field" id="ms-sam" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="30" /></label>
+          <label>SOM: % of SAM you can win<input class="field" id="ms-som" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="2" /></label>
+        </div>
+      </div>
+      <div data-m="bottom" hidden style="display:grid;gap:12px">
+        <div class="two">
+          <label>Price per purchase (₹)<input class="field" id="ms-price" type="number" min="0" step="10" inputmode="numeric" value="999" /></label>
+          <label>Purchases per customer a year<input class="field" id="ms-freq" type="number" min="0" step="1" inputmode="decimal" value="12" /></label>
+        </div>
+        <label>All possible customers (TAM)<input class="field" id="ms-tamc" type="number" min="0" inputmode="numeric" value="10000000" /></label>
+        <label>Customers you can reach: your cities, channels, segment (SAM)<input class="field" id="ms-samc" type="number" min="0" inputmode="numeric" value="2000000" /></label>
+        <label>Customers you expect to win in 3–5 years (SOM)<input class="field" id="ms-somc" type="number" min="0" inputmode="numeric" value="50000" /></label>
+      </div>
+      <label>USD rate (optional, ₹ per $)<input class="field" id="ms-usd" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Enter today’s rate to also see $" /></label>
+    </div>
+    <div class="tx-out" id="ms-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let mode = 'top', used = true;
+  const n = (id: string) => Math.max(0, +$(id).value || 0);
+  const big = (v: number) => {
+    if (v >= 1e12) return `₹${(v / 1e12).toLocaleString('en-IN', { maximumFractionDigits: 2 })} lakh crore`;
+    if (v >= 1e7) return `₹${Math.round(v / 1e7).toLocaleString('en-IN')} crore`;
+    if (v >= 1e5) return `₹${(v / 1e5).toLocaleString('en-IN', { maximumFractionDigits: 1 })} lakh`;
+    return '₹' + Math.round(v).toLocaleString('en-IN');
+  };
+  const cnt = (v: number) => (v >= 1e7 ? (v / 1e7).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + ' crore' : v >= 1e5 ? (v / 1e5).toLocaleString('en-IN', { maximumFractionDigits: 1 }) + ' lakh' : Math.round(v).toLocaleString('en-IN'));
+  const usd = (v: number) => { const r = +$('ms-usd').value; if (!(r > 0)) return ''; const d = v / r; return ` ≈ $${d >= 1e9 ? (d / 1e9).toFixed(2) + 'B' : d >= 1e6 ? (d / 1e6).toFixed(1) + 'M' : Math.round(d).toLocaleString('en-US')}`; };
+  function draw() {
+    const out = $('ms-out'), what = $('ms-what').value.trim() || 'this market';
+    let tam = 0, sam = 0, som = 0, tc = 0, sc = 0, oc = 0, how: string[] = [];
+    if (mode === 'top') {
+      const pop = n('ms-pop'), need = n('ms-need') / 100, spend = n('ms-spend'), sp = Math.min(1, n('ms-sam') / 100), op = Math.min(1, n('ms-som') / 100);
+      tc = pop * need; sc = tc * sp; oc = sc * op; tam = tc * spend; sam = tam * sp; som = sam * op;
+      how = [`TAM: ${cnt(pop)} × ${n('ms-need')}% with the need × ₹${spend.toLocaleString('en-IN')} a year`, `SAM: ${n('ms-sam')}% of TAM we can serve`, `SOM: ${n('ms-som')}% of SAM we can win`];
+    } else {
+      const yr = n('ms-price') * n('ms-freq'); tc = n('ms-tamc'); sc = Math.min(tc, n('ms-samc')); oc = Math.min(sc, n('ms-somc'));
+      tam = tc * yr; sam = sc * yr; som = oc * yr;
+      how = [`Each customer spends ₹${n('ms-price').toLocaleString('en-IN')} × ${n('ms-freq')} times a year = ₹${yr.toLocaleString('en-IN')}`, `TAM: ${cnt(tc)} possible customers`, `SAM: ${cnt(sc)} customers we can reach`, `SOM: ${cnt(oc)} customers we expect to win`];
+    }
+    if (!(tam > 0)) { out.innerHTML = '<p style="font-weight:800">Fill in the numbers to see your market size.</p>'; return; }
+    const r1 = 150, r2 = Math.max(18, r1 * Math.sqrt(sam / tam)), r3 = Math.max(8, r1 * Math.sqrt(som / tam));
+    const svg = `<svg viewBox="0 0 400 320" role="img" aria-label="TAM ${big(tam)}, SAM ${big(sam)}, SOM ${big(som)}">
+      <circle cx="200" cy="160" r="${r1}" fill="#DDE0FF"/><circle cx="200" cy="${160 + r1 - r2}" r="${r2}" fill="#A9AEFF"/><circle cx="200" cy="${160 + r1 - r3}" r="${r3}" fill="#4A50D6"/>
+      <text x="200" y="${160 - r1 + 26}" text-anchor="middle" font-weight="800" font-size="15" fill="#1E1F4B">TAM</text>
+      ${r2 - r3 > 30 ? `<text x="200" y="${160 + r1 - 2 * r2 + 22}" text-anchor="middle" font-weight="800" font-size="13" fill="#1E1F4B">SAM</text>` : ''}
+      ${r3 > 18 ? `<text x="200" y="${160 + r1 - r3 + 5}" text-anchor="middle" font-weight="800" font-size="12" fill="#fff">SOM</text>` : ''}</svg>`;
+    const row = (c: string, k: string, label: string, v: number, people: number, pct: string) => `<div class="ms-row" style="--c:${c}"><em>${k}</em><b>${big(v)}<small style="font:700 13px var(--body);color:var(--ink-muted)">${usd(v)}</small></b><span>${label} · ${cnt(people)} customers${pct}</span></div>`;
+    const pitch = `Market size: ${what}\n\n• TAM ${big(tam)} a year${usd(tam)}\n• SAM ${big(sam)}${usd(sam)}\n• SOM ${big(som)}${usd(som)}\n\nHow we got here:\n${how.map((h) => '– ' + h).join('\n')}`;
+    out.innerHTML = `<div class="ms-viz">${svg}</div>
+      <div class="ms-rows">
+        ${row('#DDE0FF', 'TAM', 'Total market: everyone who could buy', tam, tc, '')}
+        ${row('#A9AEFF', 'SAM', 'The part you can actually serve', sam, sc, ` · ${((sam / tam) * 100).toFixed(1)}% of TAM`)}
+        ${row('#4A50D6', 'SOM', 'What you can realistically win', som, oc, ` · ${((som / tam) * 100).toFixed(2)}% of TAM`)}
+      </div>
+      <h3 style="font-size:15px">For your pitch deck</h3>
+      <div class="ms-pitch" id="ms-pitch"></div>
+      <button class="btn small" type="button" id="ms-copy" style="justify-self:start">Copy</button>
+      <p class="tx-note">Investors trust bottom-up numbers more. Write down where each number comes from (Census, industry report, your own survey).</p>`;
+    $('ms-pitch').textContent = pitch;
+    $('ms-copy').addEventListener('click', async () => { const b = $('ms-copy'); try { await navigator.clipboard.writeText(pitch); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Couldn’t copy'; } setTimeout(() => (b.textContent = 'Copy'), 1500); });
+    if (!used) { recordUse('market-size-calculator'); used = true; }
+  }
+  const HELP: Record<string, string> = {
+    top: 'Top-down: start from the whole market and narrow it down. Quick, good for a first estimate.',
+    bottom: 'Bottom-up: start from your price and real customers you can reach. More believable to investors.',
+  };
+  document.querySelectorAll<HTMLButtonElement>('[data-mm]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.mm!; document.querySelectorAll('[data-mm]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    document.querySelectorAll<HTMLElement>('[data-m]').forEach((el) => (el.hidden = el.dataset.m !== mode));
+    $('ms-help').textContent = HELP[mode]; draw();
+  }));
+  document.querySelectorAll('.tx-in input').forEach((i) => i.addEventListener('input', draw));
+  $('ms-help').textContent = HELP.top; draw(); used = false;
+</script>

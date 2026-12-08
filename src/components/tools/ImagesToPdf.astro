@@ -1,0 +1,135 @@
+---
+const { slug = 'images-to-pdf' } = Astro.props;
+---
+<section class="work plate" aria-label="Images to PDF" data-slug={slug} id="ip-root">
+  <style is:global>
+    .thumbs{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+    .thumbs li{position:relative;display:grid;gap:6px;padding:8px;border-radius:var(--r-sm);background:var(--peri-100)}
+    .thumbs img{width:100%;aspect-ratio:3/4;object-fit:contain;background:#fff;border-radius:8px}
+    .thumbs .n{position:absolute;top:12px;left:12px;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px}
+    .thumbs .act{display:flex;justify-content:center;gap:4px}
+    .thumbs .act button{width:36px;height:36px;border:0;border-radius:50%;background:#fff;cursor:pointer;font:800 15px var(--body);color:var(--ink)}
+    .thumbs .act button:disabled{opacity:.35}
+    .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+    .opts label{display:grid;gap:4px;font-size:13px}
+    @media(max-width:600px){.opts{grid-template-columns:1fr 1fr}}
+  </style>
+  <label class="drop" id="ip-drop" for="ip-in">
+    <img src="../icons/imagestopdf.svg" alt="" width="64" height="64" />
+    <b>Add photos or scans</b>
+    <span class="muted">Pick many at once from your gallery</span>
+  </label>
+  <input id="ip-in" class="sr" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+  <ul class="thumbs" id="ip-list" aria-live="polite"></ul>
+  <p class="msg" id="ip-msg" role="status"></p>
+  <div id="ip-opts" hidden>
+    <div class="opts">
+      <label>Page size<select class="field" id="ip-size"><option value="a4">A4</option><option value="letter">US Letter</option><option value="fit">Same as photo</option></select></label>
+      <label>Margin<select class="field" id="ip-margin"><option value="0">None</option><option value="20" selected>Small</option><option value="40">Large</option></select></label>
+      <label>File size<select class="field" id="ip-q"><option value="small">Smaller</option><option value="full">Best quality</option></select></label>
+    </div>
+    <div class="bar">
+      <span class="muted" id="ip-sum"></span>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn ghost small" type="button" id="ip-clear">Clear all</button>
+        <button class="btn go" type="button" id="ip-go">Make PDF</button>
+      </div>
+    </div>
+  </div>
+  <div class="done" id="ip-done" hidden>
+    <b>Done! Your PDF is ready.</b>
+    <span id="ip-out"></span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="ip-dl">Download again</button><button class="btn ghost" type="button" id="ip-new">Start again</button></div>
+  </div>
+</section>
+<script>
+  import { PDFDocument } from 'pdf-lib';
+  import { loadImage } from '../../scripts/imaging';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+
+  const root = document.getElementById('ip-root')!, SLUG = root.dataset.slug!;
+  type Item = { file: File; img: HTMLImageElement; url: string };
+  let items: Item[] = [], result: Blob | null = null;
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const msg = $('ip-msg'), list = $('ip-list'), go = $<HTMLButtonElement>('ip-go');
+  const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+  const say = (t: string, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
+
+  async function add(files: FileList | File[]) {
+    $('ip-done').hidden = true;
+    let bad = 0, last = '';
+    for (const file of [...files]) {
+      try { const img = await loadImage(file); items.push({ file, img, url: img.src }); draw(); }
+      catch (e) { bad++; last = (e as Error).message; }
+    }
+    say(bad ? `${bad} file${bad > 1 ? 's' : ''} skipped. ${last}` : '', !!bad);
+    draw();
+  }
+  function draw() {
+    list.innerHTML = items.map((it, i) => `<li>
+      <span class="n">${i + 1}</span><img src="${it.url}" alt="${esc(it.file.name)}">
+      <span class="act">
+        <button type="button" data-up="${i}" aria-label="Move earlier" ${i === 0 ? 'disabled' : ''}>←</button>
+        <button type="button" data-rm="${i}" aria-label="Remove ${esc(it.file.name)}">✕</button>
+        <button type="button" data-down="${i}" aria-label="Move later" ${i === items.length - 1 ? 'disabled' : ''}>→</button>
+      </span></li>`).join('');
+    $('ip-opts').hidden = !items.length;
+    $('ip-sum').textContent = `${items.length} page${items.length === 1 ? '' : 's'}`;
+    go.textContent = `Make PDF (${items.length} page${items.length === 1 ? '' : 's'})`;
+  }
+  list.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('button'); if (!b) return;
+    const { up, down, rm } = b.dataset;
+    if (up) { const i = +up; [items[i - 1], items[i]] = [items[i], items[i - 1]]; }
+    if (down) { const i = +down; [items[i + 1], items[i]] = [items[i], items[i + 1]]; }
+    if (rm) items.splice(+rm, 1);
+    draw();
+  });
+  const inp = $<HTMLInputElement>('ip-in');
+  inp.addEventListener('change', () => { if (inp.files) add(inp.files); inp.value = ''; });
+  const drop = $('ip-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); const f = (e as DragEvent).dataTransfer?.files; if (f) add(f); });
+
+  const PT = 72 / 25.4; // points per mm
+  const SIZES: Record<string, [number, number]> = { a4: [210 * PT, 297 * PT], letter: [612, 792] };
+  const jpeg = (c: HTMLCanvasElement, q: number) => new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/jpeg', q));
+
+  go.addEventListener('click', async () => {
+    if (!items.length) return;
+    go.disabled = true; say('');
+    try {
+      const pdf = await PDFDocument.create();
+      const sizeSel = $<HTMLSelectElement>('ip-size').value, margin = +$<HTMLSelectElement>('ip-margin').value;
+      const small = $<HTMLSelectElement>('ip-q').value === 'small';
+      for (const [n, it] of items.entries()) {
+        go.textContent = `Adding page ${n + 1} of ${items.length}…`;
+        const w0 = it.img.naturalWidth, h0 = it.img.naturalHeight;
+        // Re-draw through a canvas: applies phone rotation, turns PNG/WebP into JPEG, and caps the size.
+        const cap = small ? 1800 : 3500, k = Math.min(1, cap / Math.max(w0, h0));
+        const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+        const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(it.img, 0, 0, c.width, c.height);
+        const emb = await pdf.embedJpg(await (await jpeg(c, small ? 0.75 : 0.92)).arrayBuffer());
+        let pw: number, ph: number;
+        if (sizeSel === 'fit') { pw = c.width * 72 / 150 + 2 * margin; ph = c.height * 72 / 150 + 2 * margin; }
+        else { [pw, ph] = SIZES[sizeSel]; if (c.width > c.height) [pw, ph] = [ph, pw]; } // landscape photo → landscape page
+        const page = pdf.addPage([pw, ph]);
+        const s = Math.min((pw - 2 * margin) / c.width, (ph - 2 * margin) / c.height);
+        const dw = c.width * s, dh = c.height * s;
+        page.drawImage(emb, { x: (pw - dw) / 2, y: (ph - dh) / 2, width: dw, height: dh });
+      }
+      result = new Blob([await pdf.save()], { type: 'application/pdf' });
+      recordUse(SLUG);
+      $('ip-out').textContent = `photos.pdf · ${items.length} page${items.length === 1 ? '' : 's'} · ${prettySize(result.size)}`;
+      $('ip-done').hidden = false;
+      if (!(await saveFile('photos.pdf', result))) say('Download was cancelled. Tap “Download again”.', true);
+    } catch {
+      say('Something went wrong while making the PDF. Try fewer photos at a time.', true);
+    } finally { go.disabled = false; draw(); }
+  });
+  $('ip-dl').addEventListener('click', async () => { if (result && !(await saveFile('photos.pdf', result))) say('Download was cancelled.', true); });
+  $('ip-new').addEventListener('click', () => { items = []; result = null; $('ip-done').hidden = true; draw(); });
+  $('ip-clear').addEventListener('click', () => { items = []; say(''); draw(); });
+</script>

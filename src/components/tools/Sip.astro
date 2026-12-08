@@ -1,0 +1,56 @@
+<section class="work plate" aria-label="SIP calculator">
+  <div class="tx">
+    <div class="tx-in">
+      <div class="chips" role="tablist" aria-label="Investment type">
+        <button class="chip" type="button" role="tab" data-m="sip" aria-selected="true">Monthly SIP</button>
+        <button class="chip" type="button" role="tab" data-m="lump" aria-selected="false">One-time (lump sum)</button>
+      </div>
+      <label><span id="sp-al">Monthly investment (₹)</span><input class="field" id="sp-a" type="number" min="100" step="500" inputmode="numeric" value="5000" /></label>
+      <div class="two">
+        <label>Expected return (% a year)<input class="field" id="sp-r" type="number" min="0" max="30" step="0.5" value="12" inputmode="decimal" /></label>
+        <label>Years<input class="field" id="sp-y" type="number" min="1" max="50" value="10" inputmode="numeric" /></label>
+      </div>
+      <label id="sp-stw">Increase SIP every year by (%)<input class="field" id="sp-st" type="number" min="0" max="50" value="0" inputmode="decimal" /></label>
+      <p class="tx-note">Mutual fund returns aren’t fixed or guaranteed. Over long periods, equity funds have often returned 10–12% a year, debt funds less, and some years are negative. Use this to plan, not to predict.</p>
+    </div>
+    <div class="tx-out" id="sp-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { inr } from '../../scripts/tax';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let mode = 'sip', used = false;
+  function draw() {
+    const out = $('sp-out'), A = +$('sp-a').value, R = +$('sp-r').value, Y = Math.min(50, Math.round(+$('sp-y').value)), st = (+$('sp-st').value || 0) / 100;
+    if (!(A > 0) || !(Y >= 1) || $('sp-r').value === '') { out.innerHTML = '<p style="font-weight:800">Enter an amount, return and years.</p>'; return; }
+    const r = R / 100 / 12;
+    let val = mode === 'lump' ? A : 0, put = mode === 'lump' ? A : 0, sip = A, rows = '';
+    for (let y = 1; y <= Y; y++) {
+      for (let m = 0; m < 12; m++) {
+        if (mode === 'sip') { val += sip; put += sip; } // invested at the start of each month
+        val *= 1 + r;
+      }
+      rows += `<tr><td>${y}</td><td>${inr(put)}</td><td>${inr(val)}</td></tr>`;
+      if (mode === 'sip') sip *= 1 + st;
+    }
+    const gain = val - put, gp = Math.round((gain / val) * 100);
+    out.innerHTML = `<div class="tx-card win"><h3>Value after ${Y} years</h3><div class="amt">${inr(val)}</div><small>at ${R}% a year${mode === 'sip' && st ? `, SIP rising ${st * 100}% a year` : ''}</small></div>
+      <div class="tx-cards">
+        <div class="tx-card"><h3>You invest</h3><div class="amt" style="font-size:24px">${inr(put)}</div></div>
+        <div class="tx-card"><h3>Estimated gains</h3><div class="amt" style="font-size:24px">${inr(gain)}</div></div>
+      </div>
+      <div class="emi-bar" role="img" aria-label="${100 - gp}% invested, ${gp}% gains"><i style="width:${100 - gp}%"></i><b style="width:${gp}%"></b></div>
+      <div class="emi-key"><span>Invested ${100 - gp}%</span><span>Gains ${gp}%</span></div>
+      <div class="emi-tbl"><table class="tx-break"><thead><tr><th>Year</th><th>Invested</th><th>Value</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="tx-note">Before tax. Gains on equity funds held over a year are taxed above a yearly limit; check current rules.</p>`;
+    if (!used) { recordUse('sip-calculator'); used = true; }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-m]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.m!; document.querySelectorAll('[data-m]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    $('sp-al').textContent = mode === 'sip' ? 'Monthly investment (₹)' : 'One-time investment (₹)'; $('sp-stw').hidden = mode !== 'sip';
+    $('sp-a').value = mode === 'sip' ? '5000' : '100000'; draw();
+  }));
+  ['sp-a', 'sp-r', 'sp-y', 'sp-st'].forEach((i) => $(i).addEventListener('input', () => { draw(); }));
+  used = true; draw(); used = false;
+</script>

@@ -1,0 +1,60 @@
+---
+import Base from '../layouts/Base.astro';
+import { GROUPS, CATS, siteTools, toolsInCat, iconFor, slugify } from '../data/site';
+---
+<Base title="All tools A–Z — Pencil Box" description="Every Pencil Box tool in one list. Filter by stream (Science, Commerce, Arts, Management) or by compartment (PDF, photos, study, money and more).">
+  <main class="wrap" style="padding-top:24px">
+    <style is:global>
+      .filters{position:sticky;top:68px;z-index:5;background:rgba(140,147,255,.94);padding:10px 0 4px;margin:0 -4px}
+      .count{font-weight:800;margin:10px 0 18px}
+      .cat{margin-top:18px}
+      .cat h2{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+      .cat h2 img{width:40px;height:40px}
+      .cat .plate{padding:20px 16px}
+      @media(min-width:640px){.cat .plate{padding:24px 26px}}
+      .tile[hidden],.cat[hidden]{display:none}
+      .empty{padding:24px;text-align:center;font-weight:800}
+    </style>
+    <h1>All tools</h1>
+    <div class="filters">
+      <div class="chips" aria-label="Filter by group">
+        <button class="chip" aria-pressed="true" data-g="">All</button>
+        {GROUPS.map((g) => <button class="chip" aria-pressed="false" data-g={g.name}>{g.name}</button>)}
+      </div>
+    </div>
+    <p class="count" id="count" aria-live="polite">{siteTools.length} tools</p>
+    {CATS.map((c) => (
+      <section class="cat" id={slugify(c)} data-cat={c}>
+        <h2><img src={`icons/cat-${slugify(c)}.svg`} alt="" width="40" height="40" />{c}</h2>
+        <div class="plate"><div class="tiles">
+          {toolsInCat(c).sort((a, b) => a.short.localeCompare(b.short)).map((t) => (
+            <a class="tile" href={`tools/${t.slug}.html`} data-g={[t.group, ...t.also].join('|')}><img src={iconFor(t)} alt="" width="64" height="64" loading="lazy" /><span>{t.short}</span></a>
+          ))}
+        </div></div>
+      </section>
+    ))}
+    <p class="empty" id="empty" hidden>No tools here yet.</p>
+  </main>
+  <script>
+    const chips = [...document.querySelectorAll('.chip[data-g]')] as HTMLButtonElement[];
+    const names: Record<string, string> = { everyone: 'Everyone', science: 'Science', commerce: 'Commerce', arts: 'Arts', management: 'Management', others: 'Others' };
+    const apply = (g: string) => {
+      chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.g === g)));
+      let n = 0;
+      document.querySelectorAll<HTMLElement>('.cat').forEach((sec) => {
+        let shown = 0;
+        sec.querySelectorAll<HTMLElement>('.tile').forEach((t) => {
+          const on = !g || (t.dataset.g || '').split('|').includes(g);
+          t.hidden = !on; if (on) shown++;
+        });
+        sec.hidden = shown === 0; n += shown;
+      });
+      document.getElementById('count')!.textContent = `${n} tools${g ? ` for ${g}` : ''}`;
+      document.getElementById('empty')!.hidden = n > 0;
+    };
+    chips.forEach((c) => c.addEventListener('click', () => apply(c.dataset.g || '')));
+    // #science etc. filters by group; #pdf-and-documents etc. jumps to a compartment.
+    const h = location.hash.slice(1);
+    if (names[h]) apply(names[h]);
+  </script>
+</Base>

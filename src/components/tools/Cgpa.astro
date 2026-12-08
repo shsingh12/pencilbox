@@ -1,0 +1,129 @@
+<section class="work plate" aria-label="CGPA and SGPA calculator">
+  <style is:global>
+    .cg-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+    .cg-tabs .chip{background:var(--peri-100)}
+    .cg-tabs .chip[aria-selected=true]{background:var(--ink);color:#fff;box-shadow:none}
+    .cg-grid{display:grid;gap:22px}
+    @media(min-width:900px){.cg-grid{grid-template-columns:1.3fr 1fr;align-items:start}}
+    .cg-rows{display:grid;gap:10px}
+    .cg-row{display:grid;grid-template-columns:minmax(0,1.4fr) 84px minmax(0,1fr) 40px;gap:8px;align-items:end}
+    .cg-row label{font-size:12px}
+    .cg-row .field{min-height:44px;padding:8px 12px}
+    .cg-row select.field{appearance:auto}
+    .cg-row .rm{width:40px;height:44px;border:0;border-radius:12px;background:var(--peri-100);font:800 16px var(--body);cursor:pointer;color:var(--ink)}
+    .cg-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .cg-scale{margin-top:16px;font-size:14px;font-weight:700;color:var(--ink-muted)}
+    .cg-res{border-radius:var(--r-md);padding:22px;background:#DDF9E7;display:grid;gap:10px;align-content:start;min-height:220px}
+    .cg-res .big{font:800 clamp(56px,10vw,80px)/1 var(--display)}
+    .cg-res .lbl{font-weight:800}
+    .cg-res .conv{display:grid;gap:4px;font-weight:700;font-size:15px;padding-top:10px;border-top:2px solid rgba(24,128,74,.18)}
+    .cg-res .err{color:var(--danger);font-weight:800}
+    @media(max-width:520px){.cg-row{grid-template-columns:minmax(0,1fr) 70px minmax(0,1fr) 40px;gap:6px}}
+  </style>
+  <div class="cg-tabs" role="tablist" aria-label="Calculate">
+    <button class="chip" role="tab" aria-selected="true" id="cg-t-s" data-tab="s">SGPA (one semester)</button>
+    <button class="chip" role="tab" aria-selected="false" id="cg-t-c" data-tab="c">CGPA (all semesters)</button>
+  </div>
+  <div class="cg-grid">
+    <div>
+      <div id="cg-s">
+        <div class="cg-rows" id="cg-subj"></div>
+        <div class="cg-actions"><button class="btn ghost small" type="button" id="cg-add-s">+ Add subject</button></div>
+        <p class="cg-scale">Grade points on the common 10-point scale: O 10 · A+ 9 · A 8 · B+ 7 · B 6 · C 5 · P 4 · F 0. If your university uses other points, pick “Enter points”.</p>
+      </div>
+      <div id="cg-c" hidden>
+        <div class="cg-rows" id="cg-sem"></div>
+        <div class="cg-actions"><button class="btn ghost small" type="button" id="cg-add-c">+ Add semester</button></div>
+        <p class="cg-scale">Credits make it exact. Leave credits the same for every semester if you don’t know them: that gives a simple average.</p>
+      </div>
+    </div>
+    <div class="cg-res" id="cg-res" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const GRADES: [string, number | null][] = [['O', 10], ['A+', 9], ['A', 8], ['B+', 7], ['B', 6], ['C', 5], ['P', 4], ['F', 0], ['Enter points', null]];
+  const KEY = 'pb.cgpa';
+  type Subj = { n: string; c: string; g: string; p: string };
+  type Sem = { n: string; c: string; s: string };
+  let st: { tab: 's' | 'c'; subj: Subj[]; sem: Sem[] } = { tab: 's', subj: [], sem: [] };
+  try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+  if (!st.subj.length) st.subj = Array.from({ length: 5 }, () => ({ n: '', c: '4', g: 'A', p: '' }));
+  if (!st.sem.length) st.sem = Array.from({ length: 2 }, () => ({ n: '', c: '22', s: '' }));
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+  const $ = (id: string) => document.getElementById(id)!;
+  let counted = true; // becomes false after the first real edit, so opening the page isn't counted as a use
+
+  function drawRows() {
+    $('cg-subj').innerHTML = st.subj.map((r, i) => `<div class="cg-row" data-i="${i}">
+      <div><label for="sn${i}">Subject ${i + 1}</label><input id="sn${i}" class="field" data-k="n" value="${esc(r.n)}" placeholder="Optional"></div>
+      <div><label for="sc${i}">Credits</label><input id="sc${i}" class="field" data-k="c" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(r.c)}"></div>
+      <div><label for="sg${i}">Grade</label>${r.g === 'Enter points'
+        ? `<input id="sg${i}" class="field" data-k="p" type="number" inputmode="decimal" min="0" max="10" step="0.1" value="${esc(r.p)}" placeholder="Points">`
+        : `<select id="sg${i}" class="field" data-k="g">${GRADES.map(([g]) => `<option ${g === r.g ? 'selected' : ''}>${g}</option>`).join('')}</select>`}</div>
+      <button class="rm" type="button" data-rm="${i}" aria-label="Remove subject ${i + 1}">✕</button></div>`).join('');
+    $('cg-sem').innerHTML = st.sem.map((r, i) => `<div class="cg-row" data-i="${i}">
+      <div><label>Semester</label><input class="field" value="Semester ${i + 1}" disabled></div>
+      <div><label for="cc${i}">Credits</label><input id="cc${i}" class="field" data-k="c" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(r.c)}"></div>
+      <div><label for="cs${i}">SGPA</label><input id="cs${i}" class="field" data-k="s" type="number" inputmode="decimal" min="0" max="10" step="0.01" value="${esc(r.s)}" placeholder="e.g. 8.2"></div>
+      <button class="rm" type="button" data-rm="${i}" aria-label="Remove semester ${i + 1}">✕</button></div>`).join('');
+  }
+
+  function result() {
+    const res = $('cg-res');
+    let sum = 0, cr = 0, bad = '', fails = 0;
+    if (st.tab === 's') {
+      for (const r of st.subj) {
+        const c = parseFloat(r.c);
+        const p = r.g === 'Enter points' ? parseFloat(r.p) : GRADES.find(([g]) => g === r.g)![1]!;
+        if (r.g === 'Enter points' && r.p === '') continue;
+        if (!(c >= 0) || !(p >= 0 && p <= 10)) { bad = 'Check credits and grade points: points must be 0 to 10.'; break; }
+        sum += c * p; cr += c; if (p === 0 && c > 0) fails++;
+      }
+    } else {
+      for (const r of st.sem) {
+        if (r.s === '') continue;
+        const c = parseFloat(r.c), s = parseFloat(r.s);
+        if (!(c > 0) || !(s >= 0 && s <= 10)) { bad = 'Check each semester: credits above 0 and SGPA from 0 to 10.'; break; }
+        sum += c * s; cr += c;
+      }
+    }
+    if (bad) { res.innerHTML = `<p class="err">${bad}</p>`; return; }
+    if (!cr) { res.innerHTML = `<p class="lbl">${st.tab === 's' ? 'Add your subjects to see your SGPA.' : 'Add each semester’s SGPA to see your CGPA.'}</p>`; return; }
+    const g = sum / cr;
+    res.innerHTML = `<p class="lbl">Your ${st.tab === 's' ? 'SGPA' : 'CGPA'}</p><div class="big">${g.toFixed(2)}</div>
+      <p class="lbl">${cr} credits counted${fails ? ` · ${fails} subject${fails > 1 ? 's' : ''} with F` : ''}</p>
+      <div class="conv"><span>As % (CGPA × 9.5, CBSE and many universities): <b>${(g * 9.5).toFixed(1)}%</b></span>
+      <span>As % ((CGPA − 0.75) × 10, AICTE): <b>${Math.max(0, (g - 0.75) * 10).toFixed(1)}%</b></span>
+      <span style="font-size:13px;color:var(--ink-muted)">Use the formula your university prints on the marksheet.</span></div>`;
+    if (!counted) { recordUse('cgpa-sgpa-calculator'); counted = true; }
+  }
+
+  function tab(t: 's' | 'c') {
+    st.tab = t; save();
+    $('cg-s').hidden = t !== 's'; $('cg-c').hidden = t !== 'c';
+    $('cg-t-s').setAttribute('aria-selected', String(t === 's')); $('cg-t-c').setAttribute('aria-selected', String(t === 'c'));
+    result();
+  }
+  function wire(listId: string, arr: () => any[]) {
+    const el = $(listId);
+    el.addEventListener('input', (e) => {
+      const t = e.target as HTMLInputElement; const row = t.closest('.cg-row') as HTMLElement | null;
+      if (!row || !t.dataset.k) return;
+      arr()[+row.dataset.i!][t.dataset.k] = t.value;
+      if (t.dataset.k === 'g' && t.value === 'Enter points') { drawRows(); (document.getElementById(`sg${row.dataset.i}`) as HTMLInputElement)?.focus(); }
+      if (counted === true && !(window as any).__cgEdited) { (window as any).__cgEdited = 1; counted = false; }
+      save(); result();
+    });
+    el.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest('[data-rm]') as HTMLElement | null; if (!b) return;
+      arr().splice(+b.dataset.rm!, 1); drawRows(); save(); result();
+    });
+  }
+  wire('cg-subj', () => st.subj); wire('cg-sem', () => st.sem);
+  $('cg-add-s').addEventListener('click', () => { st.subj.push({ n: '', c: '4', g: 'A', p: '' }); drawRows(); save(); (document.getElementById(`sn${st.subj.length - 1}`) as HTMLInputElement).focus(); });
+  $('cg-add-c').addEventListener('click', () => { st.sem.push({ n: '', c: st.sem.at(-1)?.c || '22', s: '' }); drawRows(); save(); (document.getElementById(`cs${st.sem.length - 1}`) as HTMLInputElement).focus(); });
+  $('cg-t-s').addEventListener('click', () => tab('s')); $('cg-t-c').addEventListener('click', () => tab('c'));
+  drawRows(); tab(st.tab);
+</script>

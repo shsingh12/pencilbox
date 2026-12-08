@@ -1,0 +1,179 @@
+<section class="work plate" aria-label="Resume builder">
+  <style is:global>
+    .rb{display:grid;gap:22px}
+    @media(min-width:1000px){.rb{grid-template-columns:1fr 1fr;align-items:start}}
+    .rb form{display:grid;gap:14px}
+    .rb fieldset{border:0;margin:0;padding:16px;border-radius:var(--r-md);background:rgba(255,255,255,.7);display:grid;gap:10px}
+    .rb legend{font:800 18px var(--display);padding:0;margin-bottom:6px;float:left;width:100%}
+    .rb .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media(max-width:520px){.rb .two{grid-template-columns:1fr}}
+    .rb label{display:grid;gap:4px;font-size:13px}
+    .rb .field{min-height:44px;padding:9px 12px}
+    .rb textarea.field{min-height:84px;resize:vertical;font:600 15px/1.45 var(--body)}
+    .rb .item{position:relative;display:grid;gap:10px;padding:12px;border-radius:var(--r-sm);background:var(--peri-100)}
+    .rb .item .rm{position:absolute;top:6px;right:6px;width:34px;height:34px;border:0;border-radius:50%;background:#fff;cursor:pointer;font-weight:800;color:var(--ink)}
+    .rb .hint{font-size:13px;font-weight:700;color:var(--ink-muted)}
+    .rb .pv-wrap{position:sticky;top:84px;display:grid;gap:12px}
+    .rb .paper{background:#fff;border-radius:10px;box-shadow:0 10px 28px rgba(43,40,140,.22);aspect-ratio:210/297;overflow:hidden;position:relative}
+    .rb .paper-in{position:absolute;left:0;top:0;width:595px;transform-origin:0 0;padding:40px 46px;font:11px/1.45 Helvetica,Arial,sans-serif;color:#111}
+    .rb .paper h1{font:700 22px Helvetica,Arial,sans-serif;margin:0 0 2px}
+    .rb .paper .hl{font-size:12px;color:#333;margin-bottom:4px}
+    .rb .paper .ct{font-size:10px;color:#444}
+    .rb .paper h2{font:700 11.5px Helvetica,Arial,sans-serif;margin:14px 0 4px;padding-bottom:3px;border-bottom:1px solid #222}
+    .rb .paper .row{display:flex;justify-content:space-between;gap:10px;font-weight:700}
+    .rb .paper .sub{color:#444;font-size:10.5px}
+    .rb .paper ul{margin:3px 0 6px;padding-left:14px}
+    .rb .paper .ph{color:#9a9aaa}
+    .rb .pv-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .rb .msg{font-weight:800}.rb .msg.err{color:var(--danger)}
+  </style>
+  <div class="rb">
+    <form id="rb-f" autocomplete="on" onsubmit="return false">
+      <fieldset><legend>You</legend>
+        <div class="two"><label>Full name<input class="field" name="name" autocomplete="name" placeholder="Aarav Sharma" /></label>
+        <label>Role you want<input class="field" name="title" placeholder="Data Analyst" /></label></div>
+        <div class="two"><label>Phone<input class="field" name="phone" type="tel" autocomplete="tel" placeholder="+91 98xxxxxx10" /></label>
+        <label>Email<input class="field" name="email" type="email" autocomplete="email" placeholder="aarav@email.com" /></label></div>
+        <div class="two"><label>City<input class="field" name="city" placeholder="Pune" /></label>
+        <label>LinkedIn or portfolio<input class="field" name="link" placeholder="linkedin.com/in/aarav" /></label></div>
+        <label>Summary (2–3 lines)<textarea class="field" name="summary" placeholder="What you do, what you’re good at, and what you want next."></textarea></label>
+      </fieldset>
+      <fieldset><legend>Education</legend><div id="rb-edu" style="display:grid;gap:10px"></div><button class="btn ghost small" type="button" data-add="edu">+ Add education</button></fieldset>
+      <fieldset><legend>Experience and internships</legend><div id="rb-exp" style="display:grid;gap:10px"></div><button class="btn ghost small" type="button" data-add="exp">+ Add experience</button>
+        <p class="hint">One point per line. Start with a verb and add a number where you can: “Cut report time by 40%”.</p></fieldset>
+      <fieldset><legend>Projects</legend><div id="rb-proj" style="display:grid;gap:10px"></div><button class="btn ghost small" type="button" data-add="proj">+ Add project</button></fieldset>
+      <fieldset><legend>Skills and more</legend>
+        <label>Skills (comma separated)<input class="field" name="skills" placeholder="Excel, SQL, Python, Power BI, Communication" /></label>
+        <label>Achievements and certificates (one per line)<textarea class="field" name="extra" placeholder="Google Data Analytics Certificate, 2025"></textarea></label>
+      </fieldset>
+    </form>
+    <div class="pv-wrap">
+      <div class="paper" id="rb-paper"><div class="paper-in" id="rb-pv"></div></div>
+      <div class="pv-bar"><button class="btn" type="button" id="rb-dl">Download PDF</button><button class="btn ghost small" type="button" id="rb-clear">Start over</button><span class="msg" id="rb-msg" role="status"></span></div>
+      <p class="hint">Saved on this device as you type. Plain one-column layout that applicant tracking systems can read.</p>
+    </div>
+  </div>
+</section>
+<script>
+  import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  type Edu = { deg: string; inst: string; yr: string; score: string };
+  type Exp = { role: string; org: string; when: string; pts: string };
+  type Proj = { name: string; pts: string };
+  const KEY = 'pb.resume';
+  const blank = { name: '', title: '', phone: '', email: '', city: '', link: '', summary: '', skills: '', extra: '', edu: [{ deg: '', inst: '', yr: '', score: '' }] as Edu[], exp: [{ role: '', org: '', when: '', pts: '' }] as Exp[], proj: [] as Proj[] };
+  let st: typeof blank = structuredClone(blank);
+  try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+  const $ = (id: string) => document.getElementById(id)!;
+  const form = $('rb-f') as HTMLFormElement;
+  const FIELDS = {
+    edu: [['deg', 'Degree or class', 'B.Tech, Computer Science'], ['inst', 'College or school', 'VIT Pune'], ['yr', 'Years', '2021 – 2025'], ['score', 'CGPA or %', 'CGPA 8.4']],
+    exp: [['role', 'Role', 'Data Analyst Intern'], ['org', 'Company', 'Acme Retail'], ['when', 'Dates', 'Jun – Aug 2024'], ['pts', 'What you did (one per line)', 'Built a sales dashboard used by 12 store managers']],
+    proj: [['name', 'Project name', 'Campus food-order app'], ['pts', 'What it does and your part (one per line)', 'Built the ordering flow in React; 300+ students used it']],
+  } as const;
+  const lines = (s: string) => s.split('\n').map((x) => x.trim().replace(/^[-•*]\s*/, '')).filter(Boolean);
+
+  function drawLists() {
+    (['edu', 'exp', 'proj'] as const).forEach((k) => {
+      $(`rb-${k}`).innerHTML = (st[k] as any[]).map((it, i) => `<div class="item" data-k="${k}" data-i="${i}">
+        <button class="rm" type="button" data-rm aria-label="Remove">✕</button>
+        ${FIELDS[k].map(([f, l, ph]) => f === 'pts'
+          ? `<label>${l}<textarea class="field" data-f="${f}" placeholder="${esc(ph)}">${esc(it[f] || '')}</textarea></label>`
+          : `<label>${l}<input class="field" data-f="${f}" value="${esc(it[f] || '')}" placeholder="${esc(ph)}"></label>`).join('')}</div>`).join('');
+    });
+  }
+  function preview() {
+    const P = (v: string, ph: string) => (v ? esc(v) : `<span class="ph">${esc(ph)}</span>`);
+    const contact = [st.phone, st.email, st.city, st.link].filter(Boolean).map(esc).join(' · ') || '<span class="ph">Phone · Email · City · LinkedIn</span>';
+    const sec = (t: string, body: string) => (body ? `<h2>${t}</h2>${body}` : '');
+    const ul = (s: string) => { const l = lines(s); return l.length ? `<ul>${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''; };
+    $('rb-pv').innerHTML = `<h1>${P(st.name, 'Your Name')}</h1><div class="hl">${P(st.title, 'Role you want')}</div><div class="ct">${contact}</div>
+      ${sec('Summary', st.summary ? `<p style="margin:0">${esc(st.summary)}</p>` : '')}
+      ${sec('Education', st.edu.filter((e) => e.deg || e.inst).map((e) => `<div class="row"><span>${esc(e.deg)}</span><span>${esc(e.yr)}</span></div><div class="sub">${esc([e.inst, e.score].filter(Boolean).join(' · '))}</div>`).join(''))}
+      ${sec('Experience', st.exp.filter((e) => e.role || e.org).map((e) => `<div class="row"><span>${esc([e.role, e.org].filter(Boolean).join(', '))}</span><span>${esc(e.when)}</span></div>${ul(e.pts)}`).join(''))}
+      ${sec('Projects', st.proj.filter((p) => p.name).map((p) => `<div class="row"><span>${esc(p.name)}</span></div>${ul(p.pts)}`).join(''))}
+      ${sec('Skills', st.skills ? `<p style="margin:0">${esc(st.skills)}</p>` : '')}
+      ${sec('Achievements and certificates', ul(st.extra))}`;
+    const w = $('rb-paper').clientWidth;
+    ($('rb-pv') as HTMLElement).style.transform = `scale(${w / 595})`;
+  }
+  function fillForm() { for (const k of ['name', 'title', 'phone', 'email', 'city', 'link', 'summary', 'skills', 'extra'] as const) (form.elements.namedItem(k) as HTMLInputElement).value = st[k]; }
+  form.addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement;
+    const item = t.closest('.item') as HTMLElement | null;
+    if (item && t.dataset.f) (st[item.dataset.k as 'edu'] as any[])[+item.dataset.i!][t.dataset.f] = t.value;
+    else if (t.name) (st as any)[t.name] = t.value;
+    save(); preview();
+  });
+  form.addEventListener('click', (e) => {
+    const b = e.target as HTMLElement;
+    if (b.dataset.add) { const k = b.dataset.add as 'edu' | 'exp' | 'proj'; (st[k] as any[]).push(Object.fromEntries(FIELDS[k].map(([f]) => [f, '']))); drawLists(); save(); preview(); }
+    if (b.closest('[data-rm]')) { const it = b.closest('.item') as HTMLElement; (st[it.dataset.k as 'edu'] as any[]).splice(+it.dataset.i!, 1); drawLists(); save(); preview(); }
+  });
+  new ResizeObserver(preview).observe($('rb-paper'));
+
+  // ---------- PDF ----------
+  const WINANSI = /[^\x20-\x7E\xA0-\xFF–—‘’“”•€]/g;
+  async function makePdf() {
+    let dropped = false;
+    const clean = (s: string) => { const r = s.replace(/₹/g, 'Rs. ').replace(/\t/g, ' '); const c = r.replace(WINANSI, ''); if (c !== r) dropped = true; return c; };
+    const doc = await PDFDocument.create();
+    doc.setTitle(`${st.name || 'Resume'} — Resume`); doc.setCreator('Pencil Box');
+    const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const W = 595, H = 842, M = 46;
+    let page = doc.addPage([W, H]), y = H - M;
+    const ensure = (h: number) => { if (y - h < M) { page = doc.addPage([W, H]); y = H - M; } };
+    const wrap = (t: string, f: PDFFont, s: number, maxW: number) => {
+      const out: string[] = []; let cur = '';
+      for (const w of t.split(/\s+/)) { const n = cur ? cur + ' ' + w : w; if (f.widthOfTextAtSize(n, s) > maxW && cur) { out.push(cur); cur = w; } else cur = n; }
+      if (cur) out.push(cur); return out;
+    };
+    const text = (t: string, f: PDFFont, s: number, x = M, maxW = W - 2 * M, color = rgb(0.07, 0.07, 0.07), lh = 1.38) => {
+      for (const l of wrap(clean(t), f, s, maxW)) { ensure(s * lh); page.drawText(l, { x, y: y - s, size: s, font: f, color }); y -= s * lh; }
+    };
+    const rowLR = (l: string, r: string) => {
+      ensure(14); const rr = clean(r), rw = rr ? reg.widthOfTextAtSize(rr, 10.5) : 0;
+      if (rr) page.drawText(rr, { x: W - M - rw, y: y - 10.5, size: 10.5, font: reg, color: rgb(.2, .2, .2) });
+      const ls = wrap(clean(l), bold, 10.5, W - 2 * M - rw - 12); if (!ls.length) ls.push('');
+      ls.forEach((t, i) => { if (i) ensure(14); page.drawText(t, { x: M, y: y - 10.5, size: 10.5, font: bold }); y -= 14.5; });
+    };
+    const heading = (t: string) => { y -= 8; ensure(24); page.drawText(t, { x: M, y: y - 11.5, size: 11.5, font: bold }); y -= 15; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: rgb(.13, .13, .13) }); y -= 6; };
+    const bullets = (s: string) => { for (const b of lines(s)) { ensure(14); page.drawText('•', { x: M + 2, y: y - 10, size: 10, font: reg }); text(b, reg, 10, M + 14, W - 2 * M - 14); } y -= 3; };
+
+    text(st.name || 'Your Name', bold, 22, M, W - 2 * M, rgb(0, 0, 0), 1.2);
+    if (st.title) text(st.title, reg, 12, M, W - 2 * M, rgb(.2, .2, .2));
+    const contact = [st.phone, st.email, st.city, st.link].filter(Boolean).join('  ·  ');
+    if (contact) text(contact, reg, 9.5, M, W - 2 * M, rgb(.27, .27, .27));
+    if (st.summary) { heading('Summary'); text(st.summary, reg, 10.5); }
+    const edu = st.edu.filter((e) => e.deg || e.inst);
+    if (edu.length) { heading('Education'); edu.forEach((e) => { rowLR(e.deg, e.yr); const sub = [e.inst, e.score].filter(Boolean).join(' · '); if (sub) text(sub, reg, 10, M, W - 2 * M, rgb(.27, .27, .27)); y -= 3; }); }
+    const exp = st.exp.filter((e) => e.role || e.org);
+    if (exp.length) { heading('Experience'); exp.forEach((e) => { rowLR([e.role, e.org].filter(Boolean).join(', '), e.when); bullets(e.pts); }); }
+    const proj = st.proj.filter((p) => p.name);
+    if (proj.length) { heading('Projects'); proj.forEach((p) => { rowLR(p.name, ''); bullets(p.pts); }); }
+    if (st.skills) { heading('Skills'); text(st.skills, reg, 10.5); }
+    if (lines(st.extra).length) { heading('Achievements and certificates'); bullets(st.extra); }
+    return { blob: new Blob([await doc.save()], { type: 'application/pdf' }), dropped };
+  }
+  $('rb-dl').addEventListener('click', async () => {
+    const msg = $('rb-msg');
+    if (!st.name.trim()) { msg.textContent = 'Add your name first.'; msg.className = 'msg err'; (form.elements.namedItem('name') as HTMLInputElement).focus(); return; }
+    msg.textContent = 'Making your PDF…'; msg.className = 'msg';
+    try {
+      const { blob, dropped } = await makePdf();
+      const ok = await saveFile(`${st.name.trim().replace(/[^\w\s-]/g, '').replace(/\s+/g, '_')}_Resume.pdf`, blob);
+      recordUse('resume-builder');
+      msg.textContent = !ok ? 'Download was cancelled.' : dropped ? 'Downloaded. Some symbols or non-English letters were left out of the PDF.' : 'Downloaded!';
+      msg.className = !ok || dropped ? 'msg err' : 'msg';
+    } catch { msg.textContent = 'Couldn’t make the PDF. Try again.'; msg.className = 'msg err'; }
+  });
+  $('rb-clear').addEventListener('click', () => {
+    const b = $('rb-clear');
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to clear everything'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Start over'; }, 3000); return; }
+    st = structuredClone(blank); save(); fillForm(); drawLists(); preview(); b.dataset.sure = ''; b.textContent = 'Start over';
+  });
+  fillForm(); drawLists(); preview();
+</script>

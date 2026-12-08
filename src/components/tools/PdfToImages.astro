@@ -1,0 +1,108 @@
+<section class="work plate" aria-label="PDF to images">
+  <label class="drop" id="pi-drop" for="pi-in">
+    <img src="../icons/pdftoimages.svg" alt="" width="64" height="64" />
+    <b>Add a PDF</b>
+    <span class="muted">Every page becomes a picture</span>
+  </label>
+  <input id="pi-in" class="sr" type="file" accept="application/pdf,.pdf" />
+  <p class="msg" id="pi-msg" role="status"></p>
+  <div id="pi-opts" hidden>
+    <p style="font-weight:800;margin-top:14px" id="pi-file"></p>
+    <div class="opts">
+      <label>Format<select class="field" id="pi-fmt"><option value="jpg">JPG (smaller)</option><option value="png">PNG (sharpest)</option></select></label>
+      <label>Quality<select class="field" id="pi-dpi"><option value="100">Screen (100 DPI)</option><option value="150" selected>Good (150 DPI)</option><option value="300">Print (300 DPI)</option></select></label>
+      <label>Pages<input class="field" id="pi-pages" placeholder="All, or e.g. 1-3, 5" /></label>
+    </div>
+    <div class="bar">
+      <span class="muted" id="pi-sum"></span>
+      <button class="btn go" type="button" id="pi-go">Convert to images</button>
+    </div>
+    <div class="cp-prog" id="pi-prog" hidden><i id="pi-pi"></i></div>
+  </div>
+  <div class="done" id="pi-done" hidden>
+    <b>Done! Your images are ready.</b>
+    <span id="pi-out"></span>
+    <ul class="thumbs" id="pi-thumbs" style="margin-top:4px"></ul>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="pi-dl">Download again</button></div>
+  </div>
+</section>
+<script>
+  import * as pdfjs from 'pdfjs-dist';
+  import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  import { zipSync } from 'fflate';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  import { parsePages } from '../../scripts/pages';
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerUrl.replace(/^\//, '../'), location.href).href;
+
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const msg = $('pi-msg'), go = $<HTMLButtonElement>('pi-go');
+  const say = (t: string, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
+  const prog = (p: number) => { $('pi-prog').hidden = p < 0; $('pi-pi').style.width = `${Math.round(p * 100)}%`; };
+  let file: File | null = null, doc: any = null, out: Blob | null = null, outName = '';
+  const base = () => (file?.name || 'document').replace(/\.pdf$/i, '').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'document';
+
+  async function pick(f?: File) {
+    if (!f) return;
+    $('pi-done').hidden = true; say('');
+    if (!(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) return say('Choose a PDF file.', true);
+    try {
+      doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise; file = f;
+      $('pi-file').textContent = `${f.name} · ${doc.numPages} page${doc.numPages === 1 ? '' : 's'} · ${prettySize(f.size)}`;
+      $('pi-opts').hidden = false; sum();
+    } catch (e) {
+      $('pi-opts').hidden = true;
+      say(/password/i.test(String((e as Error)?.name || e)) ? 'This PDF is locked with a password. Unlock it first.' : 'Can’t read this PDF. It may be damaged.', true);
+    }
+  }
+  function sum() {
+    if (!doc) return;
+    const idx = parsePages($<HTMLInputElement>('pi-pages').value, doc.numPages);
+    $('pi-sum').textContent = idx ? `${idx.length} image${idx.length === 1 ? '' : 's'}` : `Pages go from 1 to ${doc.numPages}`;
+    go.disabled = !idx || !idx.length;
+  }
+  $('pi-pages').addEventListener('input', sum);
+  const inp = $<HTMLInputElement>('pi-in');
+  inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('pi-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+
+  go.addEventListener('click', async () => {
+    const idx = parsePages($<HTMLInputElement>('pi-pages').value, doc.numPages);
+    if (!idx) return;
+    const png = $<HTMLSelectElement>('pi-fmt').value === 'png', scale = +$<HTMLSelectElement>('pi-dpi').value / 72;
+    go.disabled = true; say(''); $('pi-done').hidden = true; prog(0);
+    const files: Record<string, Uint8Array> = {}, previews: string[] = [];
+    try {
+      for (const [n, i] of idx.entries()) {
+        go.textContent = `Page ${n + 1} of ${idx.length}…`;
+        const page = await doc.getPage(i + 1);
+        const vp = page.getViewport({ scale });
+        // Keep each picture under ~40 MP so phones don't run out of memory on huge pages.
+        const k = Math.min(1, Math.sqrt(40e6 / (vp.width * vp.height)));
+        const v = k < 1 ? page.getViewport({ scale: scale * k }) : vp;
+        const c = document.createElement('canvas'); c.width = Math.ceil(v.width); c.height = Math.ceil(v.height);
+        const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: g, viewport: v }).promise;
+        const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), png ? 'image/png' : 'image/jpeg', 0.9));
+        files[`${base()}-page-${String(i + 1).padStart(String(doc.numPages).length, '0')}.${png ? 'png' : 'jpg'}`] = new Uint8Array(await blob.arrayBuffer());
+        if (previews.length < 12) previews.push(URL.createObjectURL(blob));
+        page.cleanup(); c.width = c.height = 0;
+        prog((n + 1) / idx.length);
+      }
+      const names = Object.keys(files);
+      if (names.length === 1) { outName = names[0]; out = new Blob([files[outName]], { type: png ? 'image/png' : 'image/jpeg' }); }
+      else { outName = `${base()}-images.zip`; out = new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' }); }
+      recordUse('pdf-to-images');
+      $('pi-out').textContent = `${outName} · ${prettySize(out.size)}${names.length > 1 ? ` · ${names.length} images in one zip` : ''}`;
+      $('pi-thumbs').innerHTML = previews.map((u, n) => `<li><img src="${u}" alt="Page ${idx[n] + 1}"><span class="n">${idx[n] + 1}</span></li>`).join('');
+      $('pi-done').hidden = false;
+      if (!(await saveFile(outName, out))) say('Download was cancelled. Tap “Download again”.', true);
+    } catch {
+      say('Something went wrong. Try fewer pages or a lower quality.', true);
+    } finally { prog(-1); go.disabled = false; go.textContent = 'Convert to images'; sum(); }
+  });
+  $('pi-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+</script>

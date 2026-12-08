@@ -1,0 +1,101 @@
+<section class="work plate" aria-label="AI writing signals checker">
+  <style is:global>
+    .ai{display:grid;gap:18px}
+    @media(min-width:960px){.ai{grid-template-columns:1fr 1fr;align-items:start}}
+    .ai textarea{min-height:300px;resize:vertical;font:500 15px/1.6 var(--body)}
+    .ai-sum{padding:16px;border-radius:var(--r-md);background:#fff;display:grid;gap:10px}
+    .ai-meter{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+    .ai-meter i{height:10px;border-radius:5px;background:#ECEEFF}
+    .ai-meter i.on{background:var(--mc)}
+    .ai-meter span{font-size:12px;font-weight:800;color:var(--ink-muted);text-align:center}
+    .ai-sig{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+    .ai-sig li{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:12px 14px;border-radius:var(--r-md);background:#fff}
+    .ai-sig b{font-size:15px}
+    .ai-sig small{grid-column:2;font-size:13px;color:var(--ink-muted);font-weight:600;line-height:1.45}
+    .ai-lv{font-size:11px;font-weight:800;padding:3px 9px;border-radius:var(--pill);align-self:start;text-transform:uppercase;letter-spacing:.03em}
+    .lv-high{background:#FFE0DA;color:#8A2A16}.lv-med{background:#FFF0C2;color:#7A5600}.lv-low{background:#DDF9E7;color:#145C3A}
+    .ai-text{padding:14px;border-radius:var(--r-md);background:#fff;font:500 15px/1.75 var(--body);white-space:pre-wrap;max-height:380px;overflow:auto}
+    .ai-text mark{background:#FFE08A;border-radius:3px;padding:0 1px}
+    .ai-text mark.tr{background:#C9D0FF}
+    .ai-warn{padding:12px 14px;border-radius:var(--r-md);background:#FFF4DE;color:#6A3F00;font-size:13.5px;font-weight:700;line-height:1.5}
+  </style>
+  <div class="ai">
+    <div style="display:grid;gap:10px">
+      <label style="display:grid;gap:4px;font-size:13px;font-weight:800">Text to check
+        <textarea class="field" id="ai-t" placeholder="Paste at least 150 words: an essay, SOP, cover letter or answer"></textarea>
+      </label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <span style="display:flex;gap:8px;align-items:center"><label class="btn small ghost" for="ai-f">Open a file</label><input class="sr" id="ai-f" type="file" /><span class="tx-note" id="ai-n"></span></span>
+        <button class="btn" type="button" id="ai-go">Check writing</button>
+      </div>
+      <p class="ai-warn">No tool can prove whether a person or AI wrote something. This shows patterns AI detectors look for. Careful human writing, and writing in a second language, can show them too. Don’t use it to accuse anyone.</p>
+    </div>
+    <div id="ai-out" aria-live="polite" style="display:grid;gap:12px">
+      <p class="tx-note">Paste your text and tap “Check writing” to see which patterns show up and what to change so it sounds more like you.</p>
+    </div>
+  </div>
+</section>
+<script>
+  import { readText, ACCEPT_TEXT } from '../../scripts/textfile';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const t = $<HTMLTextAreaElement>('ai-t');
+  $('ai-f').setAttribute('accept', ACCEPT_TEXT);
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  // Words and phrases that show up far more in AI-generated text than in typical student or office writing
+  const PHRASES = ['delve', 'delves', 'delving', 'tapestry', 'testament to', 'in the realm of', 'realm', 'ever-evolving', 'ever-changing', 'fast-paced world', 'in today’s world', "in today's world", 'in today’s digital age', "in today's digital age",
+    'it is important to note', 'it’s important to note', "it's important to note", 'it is worth noting', 'navigate the complexities', 'navigating the', 'plays a crucial role', 'plays a pivotal role', 'plays a vital role', 'pivotal', 'crucial', 'seamless', 'seamlessly',
+    'leverage', 'leveraging', 'robust', 'embark', 'unlock the', 'unlocking', 'harness', 'harnessing', 'foster', 'fostering', 'underscore', 'underscores', 'multifaceted', 'intricate', 'nuanced', 'holistic', 'paramount', 'vibrant', 'bustling',
+    'showcasing', 'elevate', 'game-changer', 'a myriad of', 'myriad', 'plethora', 'serves as a', 'stands as a', 'shed light on', 'sheds light on', 'rich cultural heritage', 'transformative', 'meticulous', 'meticulously', 'commendable', 'invaluable',
+    'resonate', 'resonates', 'streamline', 'cutting-edge', 'a journey', 'landscape of', 'in essence', 'at its core', 'dive into', 'deep dive', 'navigate', 'enhance', 'empower', 'empowering', 'thrive', 'synergy'];
+  const OPENERS = /^(furthermore|moreover|additionally|in addition|however|overall|ultimately|in conclusion|in summary|to summarize|firstly|secondly|lastly|consequently|therefore|thus|notably|importantly|similarly|conversely|nevertheless|on the other hand)\b/i;
+  const phraseRe = new RegExp(`\\b(${PHRASES.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length).join('|')})\\b`, 'gi');
+  const wc = (s: string) => (s.match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu) || []).length;
+  const cv = (a: number[]) => { if (a.length < 2) return 1; const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / a.length) / (m || 1); };
+  type Sig = { name: string; lv: 'high' | 'med' | 'low'; why: string; fix: string };
+  t.addEventListener('input', () => { const n = wc(t.value); $('ai-n').textContent = n ? `${n} words` : ''; });
+  $('ai-f').addEventListener('change', async (e) => { const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return; try { t.value = await readText(f); t.dispatchEvent(new Event('input')); } catch (err) { $('ai-n').textContent = (err as Error).message; } (e.target as HTMLInputElement).value = ''; });
+
+  function check() {
+    const out = $('ai-out'), text = t.value.trim(), W = wc(text);
+    if (W < 150) { out.innerHTML = `<p style="font-weight:800">Paste at least 150 words${W ? ` (you have ${W})` : ''}. Short texts don’t show reliable patterns.</p>`; return; }
+    const sents = text.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-Z0-9“"‘(])/).filter((s) => wc(s) > 2);
+    const paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => wc(p) > 15);
+    const sig: Sig[] = [];
+    // 1 sentence length variety
+    const v = cv(sents.map(wc));
+    sig.push({ name: 'Sentence length variety', lv: v < 0.33 ? 'high' : v < 0.48 ? 'med' : 'low', why: `Sentences are ${v < 0.33 ? 'very similar' : v < 0.48 ? 'fairly similar' : 'nicely varied'} in length (variation ${v.toFixed(2)}). People naturally mix short and long sentences.`, fix: 'Add a few short, punchy sentences. Let one or two run longer.' });
+    // 2 favourite AI words
+    const hits = text.match(phraseRe) || [], per1k = (hits.length / W) * 1000;
+    const top = Object.entries(hits.reduce((m, h) => ((m[h.toLowerCase()] = (m[h.toLowerCase()] || 0) + 1), m), {} as Record<string, number>)).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    sig.push({ name: 'Common AI words and phrases', lv: per1k >= 8 ? 'high' : per1k >= 3 ? 'med' : 'low', why: hits.length ? `${hits.length} found (${per1k.toFixed(1)} per 1,000 words): ${top.map(([w, n]) => `“${w}”${n > 1 ? ' ×' + n : ''}`).join(', ')}.` : 'None of the usual ones, like “delve”, “tapestry” or “it is important to note”.', fix: 'Swap them for plain words you’d actually say: “look at” for “delve into”, “key” for “pivotal”.' });
+    // 3 transition openers
+    const op = sents.filter((s) => OPENERS.test(s.trim())).length, opR = op / (sents.length || 1);
+    sig.push({ name: 'Sentences starting with linking words', lv: opR > 0.25 ? 'high' : opR > 0.14 ? 'med' : 'low', why: `${op} of ${sents.length} sentences start with words like “Furthermore”, “Moreover” or “Overall”.`, fix: 'Cut most of them. Good writing links ideas through meaning, not signposts.' });
+    // 4 paragraph sameness
+    if (paras.length >= 3) { const pv = cv(paras.map(wc)); sig.push({ name: 'Paragraph sameness', lv: pv < 0.18 ? 'high' : pv < 0.3 ? 'med' : 'low', why: `${paras.length} paragraphs, ${pv < 0.18 ? 'almost all the same length' : pv < 0.3 ? 'quite similar in length' : 'of different lengths'}.`, fix: 'Let paragraphs be as long as the idea needs. A one-line paragraph is fine.' }); }
+    // 5 personal voice
+    const fp = (text.match(/\b(i|i'm|i’m|my|me|we|our|us)\b/gi) || []).length, ct = (text.match(/\b\w+['’](t|s|re|ve|ll|d|m)\b/gi) || []).length, nums = (text.match(/\b\d[\d,.%]*\b/g) || []).length;
+    const voice = ((fp + ct + nums) / W) * 100;
+    sig.push({ name: 'Personal details and voice', lv: voice < 1.5 ? 'med' : 'low', why: `${fp} uses of I/we, ${ct} contractions and ${nums} numbers. ${voice < 1.5 ? 'Reads general and impersonal.' : 'Has some specific, personal detail.'}`, fix: 'Add your own example, a real number, a name or something that happened to you.' });
+    // 6 lists of three
+    const triads = (text.match(/\b[\p{L}-]+,\s+[\p{L}-]+,?\s+and\s+[\p{L}-]+/gu) || []).length, trR = triads / (sents.length || 1);
+    sig.push({ name: 'Lists of three', lv: trR > 0.35 ? 'high' : trR > 0.2 ? 'med' : 'low', why: `${triads} “X, Y and Z” lists in ${sents.length} sentences.`, fix: 'Sometimes name one or two things, not always three.' });
+    // 7 em dashes
+    const dashes = (text.match(/—/g) || []).length, dR = (dashes / W) * 1000;
+    if (dashes) sig.push({ name: 'Long dashes (—)', lv: dR > 8 ? 'med' : 'low', why: `${dashes} long dashes (${dR.toFixed(1)} per 1,000 words).`, fix: 'Use commas, brackets or a new sentence instead of some dashes.' });
+
+    const hi = sig.filter((s) => s.lv === 'high').length, md = sig.filter((s) => s.lv === 'med').length, score = hi * 2 + md;
+    const [label, n, mc, note] = score >= 6 ? ['Many AI-like patterns', 3, '#E0533D', 'An AI detector may flag this text. That doesn’t mean AI wrote it.'] : score >= 3 ? ['Some AI-like patterns', 2, '#E0A100', 'A detector might flag parts of this text.'] : ['Few AI-like patterns', 1, '#1E9E6A', 'Reads like typical human writing on these measures.'];
+    let marked = esc(text).replace(new RegExp(phraseRe.source, 'gi'), (m) => `<mark>${m}</mark>`);
+    marked = marked.replace(/(^|[.!?]\s+|\n\s*)(Furthermore|Moreover|Additionally|In addition|Overall|Ultimately|In conclusion|In summary|Firstly|Secondly|Lastly|Consequently|Notably|Importantly)\b/g, '$1<mark class="tr">$2</mark>');
+    out.innerHTML = `<div class="ai-sum"><h3 style="font-size:19px">${label}</h3>
+        <div class="ai-meter" style="--mc:${mc}">${[1, 2, 3].map((k) => `<i class="${k <= n ? 'on' : ''}"></i>`).join('')}<span>Few</span><span>Some</span><span>Many</span></div>
+        <p style="font-weight:700">${note}</p></div>
+      <ul class="ai-sig">${sig.map((s) => `<li><span class="ai-lv lv-${s.lv}">${s.lv === 'med' ? 'Some' : s.lv === 'high' ? 'Strong' : 'Low'}</span><b>${s.name}</b><small>${esc(s.why)}${s.lv !== 'low' ? `<br><strong style="color:var(--ink)">Try:</strong> ${esc(s.fix)}` : ''}</small></li>`).join('')}</ul>
+      <h3 style="font-size:15px">Your text <span class="tx-note" style="font-weight:700">· <mark style="background:#FFE08A">AI-favoured words</mark> <mark style="background:#C9D0FF">linking openers</mark></span></h3>
+      <div class="ai-text">${marked}</div>`;
+    recordUse('ai-content-checker');
+  }
+  $('ai-go').addEventListener('click', check);
+</script>

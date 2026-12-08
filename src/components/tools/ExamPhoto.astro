@@ -1,0 +1,122 @@
+---
+import { PRESETS } from '../../data/exam-presets';
+const exams = [...new Set(PRESETS.map((p) => p.exam))];
+---
+<section class="work plate" aria-label="Exam photo and signature resizer">
+  <div class="im-grid">
+    <div class="im-row">
+      <div class="im-2">
+        <label>Exam<select class="field" id="ep-exam">{exams.map((e) => <option>{e}</option>)}<option>Custom</option></select></label>
+        <label>What to upload<select class="field" id="ep-doc"></select></label>
+      </div>
+      <div class="im-4">
+        <label>Width px<input class="field" id="ep-w" type="number" min="50" max="3000" inputmode="numeric" /></label>
+        <label>Height px<input class="field" id="ep-h" type="number" min="50" max="3000" inputmode="numeric" /></label>
+        <label>Min KB<input class="field" id="ep-min" type="number" min="1" max="5000" inputmode="numeric" /></label>
+        <label>Max KB<input class="field" id="ep-max" type="number" min="2" max="5000" inputmode="numeric" /></label>
+      </div>
+      <p class="im-tip" id="ep-tip"></p>
+      <label class="im-drop" id="ep-drop" for="ep-in"><img src="../icons/examphoto.svg" alt="" width="56" height="56" /><b>Add your photo or signature</b><span class="muted">JPG or PNG from your phone or computer</span></label>
+      <input id="ep-in" class="sr" type="file" accept="image/jpeg,image/png,image/webp" />
+      <p class="im-msg" id="ep-msg" role="status"></p>
+    </div>
+    <div class="im-row">
+      <div class="im-stage" id="ep-stage" hidden>
+        <canvas id="ep-cv" width="680" tabindex="0" aria-label="Crop area. Drag or use arrow keys to move the photo."></canvas>
+        <div class="im-zoom"><span>Zoom</span><input type="range" id="ep-zoom" aria-label="Zoom" /></div>
+        <label class="im-check" id="ep-clean-l"><input type="checkbox" id="ep-clean" /> Clean up signature (white paper, dark ink)</label>
+        <button class="btn" type="button" id="ep-go">Resize and download</button>
+      </div>
+      <div class="im-res" id="ep-res" hidden aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+<script type="application/json" id="ep-data" set:html={JSON.stringify(PRESETS)}></script>
+<script>
+  import { loadImage, render, fitJpeg, cropper, kb } from '../../scripts/imaging';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  import type { Preset } from '../../data/exam-presets';
+  const P: Preset[] = JSON.parse(document.getElementById('ep-data')!.textContent || '[]');
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const exam = $<HTMLSelectElement>('ep-exam'), doc = $<HTMLSelectElement>('ep-doc');
+  const w = $('ep-w'), h = $('ep-h'), mn = $('ep-min'), mx = $('ep-max'), msg = $('ep-msg');
+  let img: HTMLImageElement | null = null, getCrop: (() => { sx: number; sy: number; sw: number; sh: number }) | null = null;
+  let last: { blob: Blob; name: string } | null = null;
+  const say = (t: string, err = false) => { msg.textContent = t; msg.className = 'im-msg' + (err ? ' err' : ''); };
+  const current = () => P.find((p) => p.exam === exam.value && p.doc === doc.value);
+  const isSign = () => /sign/i.test(doc.value);
+
+  function fillDocs() {
+    const list = P.filter((p) => p.exam === exam.value);
+    doc.innerHTML = exam.value === 'Custom' ? '<option>Photo</option><option>Signature</option>' : list.map((p) => `<option>${p.doc}</option>`).join('');
+    apply();
+  }
+  function apply() {
+    const p = current();
+    if (p) { w.value = String(p.w); h.value = String(p.h); mn.value = String(p.min); mx.value = String(p.max); $('ep-tip').textContent = p.tip + ' Always check your own exam notice: rules change every year.'; }
+    else { if (!w.value) { w.value = '413'; h.value = '531'; mn.value = '20'; mx.value = '50'; } $('ep-tip').textContent = 'Enter the size and KB limits from your form’s instructions.'; }
+    $('ep-clean').checked = isSign(); $('ep-clean-l').hidden = !isSign();
+    if (img) startCrop();
+  }
+  function startCrop() {
+    if (!img) return;
+    const aspect = Math.max(0.2, (+w.value || 1) / (+h.value || 1));
+    getCrop = cropper($<HTMLCanvasElement>('ep-cv'), $('ep-zoom'), img, aspect);
+    $('ep-stage').hidden = false;
+  }
+  exam.addEventListener('change', fillDocs);
+  doc.addEventListener('change', apply);
+  [w, h].forEach((el) => el.addEventListener('change', () => { if (img) startCrop(); }));
+
+  async function pick(f?: File) {
+    if (!f) return;
+    $('ep-res').hidden = true;
+    try { img = await loadImage(f); say(''); startCrop(); }
+    catch (e) { say((e as Error).message, true); }
+  }
+  const inp = $('ep-in'); inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('ep-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+
+  function cleanUp(c: HTMLCanvasElement) {
+    const g = c.getContext('2d')!, d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+    for (let i = 0; i < a.length; i += 4) {
+      const l = 0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2];
+      const v = l > 165 ? 255 : Math.max(0, (l - 40) * 1.4);
+      a[i] = a[i + 1] = a[i + 2] = v;
+    }
+    g.putImageData(d, 0, 0);
+  }
+
+  $('ep-go').addEventListener('click', async () => {
+    if (!img || !getCrop) return;
+    const W = Math.round(+w.value), H = Math.round(+h.value), MIN = +mn.value, MAX = +mx.value;
+    if (!(W >= 50 && H >= 50 && W <= 3000 && H <= 3000)) return say('Width and height must be between 50 and 3000 pixels.', true);
+    if (!(MAX > 0 && MIN >= 0 && MIN < MAX)) return say('Min KB must be smaller than Max KB.', true);
+    say('Working…');
+    const { sx, sy, sw, sh } = getCrop();
+    const c = render(img, sx, sy, sw, sh, W, H);
+    if ($('ep-clean').checked) cleanUp(c);
+    const fit = await fitJpeg(c, MIN, MAX, false);
+    const res = $('ep-res');
+    const p = current();
+    const name = (p?.exam === 'JEE Main' ? (isSign() ? 'Signature' : 'Photograph') : isSign() ? 'signature' : 'photo') + '.jpg';
+    const url = URL.createObjectURL(fit.blob);
+    res.className = 'im-res' + (fit.ok ? '' : ' bad'); res.hidden = false;
+    res.innerHTML = `<img src="${url}" alt="Your resized ${isSign() ? 'signature' : 'photo'}">
+      <div class="facts"><span>${W} × ${H} px</span><span>${kb(fit.blob.size)}</span><span>JPG</span></div>
+      <p style="font-weight:700">${fit.ok ? `Inside the ${MIN}–${MAX} KB limit.${fit.padded ? ' We added invisible padding to reach the minimum; the picture is unchanged.' : ''}` : 'Still above the maximum. Try a smaller width and height.'}</p>
+      ${fit.ok ? `<button class="btn" type="button" id="ep-dl">Download ${name}</button>` : ''}`;
+    say('');
+    if (fit.ok) {
+      last = { blob: fit.blob, name };
+      recordUse('exam-form-photo-and-signature-resizer');
+      $('ep-dl').addEventListener('click', async () => { if (last && !(await saveFile(last.name, last.blob))) say('Download was cancelled.', true); });
+      if (!(await saveFile(name, fit.blob))) say('Download was cancelled. Tap the download button.', true);
+    }
+  });
+  fillDocs();
+</script>

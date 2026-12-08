@@ -1,0 +1,81 @@
+<section class="work plate" aria-label="Break-even calculator">
+  <style is:global>
+    .be-chart{background:#fff;border-radius:var(--r-md);padding:10px}
+    .be-chart svg{width:100%;height:auto;display:block}
+    .be-key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;font-weight:800}
+    .be-key i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+  </style>
+  <div class="tx">
+    <div class="tx-in">
+      <label>Fixed costs a month (₹)<input class="field" id="be-f" type="number" min="0" step="1000" inputmode="numeric" value="60000" /></label>
+      <p class="tx-note" style="margin-top:-6px">Rent, salaries, EMIs, internet: costs you pay even if you sell nothing.</p>
+      <div class="two">
+        <label>Selling price per unit (₹)<input class="field" id="be-p" type="number" min="0" step="1" inputmode="decimal" value="250" /></label>
+        <label>Cost per unit (₹)<input class="field" id="be-v" type="number" min="0" step="1" inputmode="decimal" value="150" /></label>
+      </div>
+      <p class="tx-note" style="margin-top:-6px">Cost per unit: material, packing, delivery, platform fees for each sale.</p>
+      <details open>
+        <summary>Optional: your sales and profit goal</summary>
+        <div class="two">
+          <label>Expected sales a month (units)<input class="field" id="be-s" type="number" min="0" inputmode="numeric" placeholder="e.g. 900" /></label>
+          <label>Profit you want a month (₹)<input class="field" id="be-t" type="number" min="0" step="1000" inputmode="numeric" placeholder="e.g. 40000" /></label>
+        </div>
+      </details>
+    </div>
+    <div class="tx-out" id="be-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { inr } from '../../scripts/tax';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const num = (n: number) => Math.round(n).toLocaleString('en-IN');
+  let used = true;
+  function chart(F: number, P: number, V: number, be: number, sales: number) {
+    const maxU = Math.max(be * 2, sales * 1.15, 10), maxY = Math.max(P * maxU, F + V * maxU);
+    const W = Math.round(Math.max(300, Math.min(560, ($('be-out').clientWidth || 520) - 20))), H = W < 420 ? 240 : 260, L = 64, B = 34, T = 12, Rr = 14;
+    const x = (u: number) => L + (u / maxU) * (W - L - Rr), y = (v: number) => H - B - (v / maxY) * (H - B - T);
+    const tick = (v: number) => (v >= 1e7 ? (v / 1e7).toFixed(1) + ' Cr' : v >= 1e5 ? (v / 1e5).toFixed(1) + ' L' : v >= 1e3 ? Math.round(v / 1e3) + 'K' : String(Math.round(v)));
+    let grid = '';
+    for (let i = 0; i <= 4; i++) { const v = (maxY * i) / 4; grid += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="#E6E8FF"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">₹${tick(v)}</text>`; }
+    for (let i = 0; i <= 4; i++) { const u = (maxU * i) / 4; grid += `<text x="${x(u)}" y="${H - B + 18}" text-anchor="middle">${tick(u)}</text>`; }
+    const sx = sales > 0 ? `<line x1="${x(sales)}" x2="${x(sales)}" y1="${T}" y2="${H - B}" stroke="#8A8FB8" stroke-dasharray="4 4"/><text x="${x(sales) + 4}" y="${T + 12}" fill="#5B5F86">your sales</text>` : '';
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenue and total cost lines cross at ${num(be)} units" font-family="inherit" font-size="11" font-weight="700" fill="#5B5F86">
+      ${grid}<polygon points="${x(be)},${y(P * be)} ${x(maxU)},${y(P * maxU)} ${x(maxU)},${y(F + V * maxU)}" fill="#DDF9E7"/>
+      <polygon points="${x(0)},${y(0)} ${x(be)},${y(P * be)} ${x(0)},${y(F)}" fill="#FFE3E3"/>
+      <line x1="${x(0)}" y1="${y(F)}" x2="${x(maxU)}" y2="${y(F)}" stroke="#B9BCE0" stroke-width="2" stroke-dasharray="6 4"/>
+      <line x1="${x(0)}" y1="${y(F)}" x2="${x(maxU)}" y2="${y(F + V * maxU)}" stroke="#E0533D" stroke-width="3"/>
+      <line x1="${x(0)}" y1="${y(0)}" x2="${x(maxU)}" y2="${y(P * maxU)}" stroke="#4A50D6" stroke-width="3"/>
+      ${sx}<circle cx="${x(be)}" cy="${y(P * be)}" r="6" fill="#1E1F4B" stroke="#fff" stroke-width="2"/>
+      <text x="${x(be) - 8}" y="${y(P * be) - 10}" text-anchor="end" fill="#1E1F4B" font-size="12">Break-even</text>
+      <text x="${(L + W - Rr) / 2}" y="${H - 2}" text-anchor="middle">Units sold a month</text></svg>`;
+  }
+  function draw() {
+    const out = $('be-out');
+    const F = +$('be-f').value || 0, P = +$('be-p').value, V = +$('be-v').value || 0, S = +$('be-s').value || 0, Tg = +$('be-t').value || 0;
+    if (!(P > 0) || $('be-f').value === '') { out.innerHTML = '<p style="font-weight:800">Enter fixed costs, price and cost per unit.</p>'; return; }
+    const cm = P - V;
+    if (cm <= 0) { out.innerHTML = `<div class="tx-card"><h3>You lose money on every sale</h3><p style="font-weight:700">Each unit costs ${inr(V)} but sells for ${inr(P)}. Raise the price or cut the cost per unit, or you’ll never break even.</p></div>`; return; }
+    const be = F / cm, units = Math.ceil(be), cmr = (cm / P) * 100;
+    let extra = '';
+    if (S > 0) {
+      const profit = S * cm - F, mos = ((S - be) / S) * 100;
+      extra += `<div class="tx-card ${profit >= 0 ? 'win' : ''}"><h3>At ${num(S)} units a month</h3><div class="amt" style="font-size:26px">${profit >= 0 ? 'Profit ' : 'Loss '}${inr(Math.abs(profit))}</div>
+        <small>${profit >= 0 ? `Sales can drop ${mos.toFixed(0)}% before you make a loss.` : `Sell ${num(Math.ceil(be - S))} more units a month to break even.`}</small></div>`;
+    }
+    if (Tg > 0) extra += `<p class="tx-win">To make ${inr(Tg)} profit a month, sell ${num(Math.ceil((F + Tg) / cm))} units (${inr(Math.ceil((F + Tg) / cm) * P)} in sales).</p>`;
+    out.innerHTML = `<div class="tx-card win"><h3>Break-even point</h3><div class="amt">${num(units)} units a month</div><small>That’s ${inr(units * P)} in sales, about ${num(Math.ceil(units / 30))} a day</small></div>
+      <div class="tx-cards">
+        <div class="tx-card"><h3>Each sale covers</h3><div class="amt" style="font-size:24px">${inr(cm)}</div><small>of fixed costs (contribution)</small></div>
+        <div class="tx-card"><h3>Contribution margin</h3><div class="amt" style="font-size:24px">${cmr.toFixed(1)}%</div><small>of every ₹ you sell</small></div>
+      </div>
+      ${extra}
+      <div class="be-chart">${chart(F, P, V, be, S)}</div>
+      <div class="be-key"><span><i style="background:#4A50D6"></i>Sales</span><span><i style="background:#E0533D"></i>Total cost</span><span><i style="background:#B9BCE0"></i>Fixed cost</span></div>
+      <p class="tx-note">Assumes your price and cost per unit stay the same at every sales level. Add GST only if you pay it from your own margin.</p>`;
+    if (!used) { recordUse('break-even-calculator'); used = true; }
+  }
+  ['be-f', 'be-p', 'be-v', 'be-s', 'be-t'].forEach((i) => $(i).addEventListener('input', draw));
+  let rw = 0; addEventListener('resize', () => { clearTimeout(rw); rw = window.setTimeout(() => { const u = used; used = true; draw(); used = u; }, 150); });
+  draw(); used = false;
+</script>

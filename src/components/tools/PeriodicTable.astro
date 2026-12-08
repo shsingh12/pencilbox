@@ -1,0 +1,95 @@
+<section class="work plate" aria-label="Periodic table">
+  <style is:global>
+    .pt-top{display:grid;gap:12px;margin-bottom:12px}
+    @media(min-width:900px){.pt-top{grid-template-columns:1fr 1.3fr;align-items:start}}
+    .pt-legend{display:flex;flex-wrap:wrap;gap:6px}
+    .pt-legend button{border:0;border-radius:var(--pill);padding:6px 12px;font:800 13px var(--body);color:#1E1F4B;cursor:pointer;min-height:34px}
+    .pt-legend button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+    .pt-scroll{overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch}
+    .pt-grid{display:grid;grid-template-columns:repeat(18,minmax(44px,1fr));gap:3px;min-width:820px}
+    .pt-el{position:relative;aspect-ratio:1/1.08;border:0;border-radius:8px;padding:3px 2px;display:grid;align-content:center;justify-items:center;cursor:pointer;color:#1E1F4B;font-family:var(--body);transition:transform .1s,opacity .15s}
+    .pt-el:hover,.pt-el:focus-visible{transform:scale(1.12);z-index:2;box-shadow:0 6px 16px rgba(30,31,75,.3)}
+    .pt-el[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px;z-index:1}
+    .pt-el small{font-size:9px;font-weight:800;line-height:1}
+    .pt-el b{font:800 clamp(14px,1.5vw,19px)/1.1 var(--display)}
+    .pt-el i{font-style:normal;font-size:8px;font-weight:700;line-height:1;opacity:.85;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .pt-el.dim{opacity:.18}
+    .pt-gap{grid-column:1/-1;height:10px}
+    .pt-ph{display:grid;place-items:center;border-radius:8px;font-size:9px;font-weight:800;color:#5B5F86;border:2px dashed #C9CCF2}
+    .pt-card{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;padding:16px;border-radius:var(--r-md);background:#fff}
+    .pt-big{width:96px;height:104px;border-radius:14px;display:grid;align-content:center;justify-items:center;color:#1E1F4B}
+    .pt-big small{font-weight:800}.pt-big b{font:800 40px/1 var(--display)}
+    .pt-card h3{font-size:22px}
+    .pt-facts{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:14px;margin-top:6px}
+    .pt-facts dt{font-weight:800;color:var(--ink-muted)}.pt-facts dd{margin:0;font-weight:800}
+    .c-alkali{background:#FFC7B8}.c-alkaline{background:#FFE0A3}.c-transition{background:#C9D8FF}.c-post{background:#C8EBDD}.c-metalloid{background:#D8F0A8}
+    .c-nonmetal{background:#B8F0F0}.c-halogen{background:#F7C6EC}.c-noble{background:#E0CCFF}.c-lanthanide{background:#FFD6E0}.c-actinide{background:#F3D9C7}
+  </style>
+  <div class="pt-top">
+    <div style="display:grid;gap:10px">
+      <label class="sr" for="pt-q">Find an element</label>
+      <input class="field" id="pt-q" type="search" placeholder="Search: name, symbol or number (e.g. Fe, 26, iron)" autocomplete="off" />
+      <div class="pt-legend" id="pt-leg" role="group" aria-label="Highlight a family"></div>
+    </div>
+    <div id="pt-card" aria-live="polite"></div>
+  </div>
+  <div class="pt-scroll"><div class="pt-grid" id="pt-grid" role="grid" aria-label="Periodic table of elements"></div></div>
+  <p class="tx-note" style="margin-top:8px">Masses are IUPAC standard atomic weights, rounded. A mass in brackets is the most stable isotope of a radioactive element. Scroll sideways on a phone.</p>
+</section>
+<script>
+  import { ELEMENTS, CAT_NAME, type El, type Cat } from '../../scripts/elements';
+  import { recordUse } from '../../scripts/store';
+  const grid = document.getElementById('pt-grid')!, card = document.getElementById('pt-card')!, q = document.getElementById('pt-q') as HTMLInputElement;
+  let fam: Cat | null = null, used = false;
+  const massTxt = (e: El) => (e.stable ? String(e.mass) : `[${e.mass}]`);
+  const cell = (e: El, row: number, col: number) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = `pt-el c-${e.cat}`; b.dataset.z = String(e.z);
+    b.style.gridRow = String(row); b.style.gridColumn = String(col);
+    b.setAttribute('aria-label', `${e.name}, ${e.sym}, atomic number ${e.z}`); b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = `<small>${e.z}</small><b>${e.sym}</b><i>${e.name}</i>`;
+    b.addEventListener('click', () => show(e));
+    grid.append(b);
+  };
+  for (const e of ELEMENTS) {
+    if (e.group) cell(e, e.period, e.group);
+    else { const r = e.cat === 'lanthanide' ? 9 : 10; cell(e, r, 3 + (e.z - (e.cat === 'lanthanide' ? 57 : 89))); }
+  }
+  const gap = document.createElement('div'); gap.className = 'pt-gap'; gap.style.gridRow = '8'; grid.append(gap);
+  [['57–71', 6], ['89–103', 7]].forEach(([t, r]) => { const d = document.createElement('div'); d.className = 'pt-ph'; d.textContent = String(t); d.style.gridRow = String(r); d.style.gridColumn = '3'; grid.append(d); });
+
+  const leg = document.getElementById('pt-leg')!;
+  (Object.keys(CAT_NAME) as Cat[]).forEach((c) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = `c-${c}`; b.textContent = CAT_NAME[c]; b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => { fam = fam === c ? null : c; leg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b && fam === c))); filter(); });
+    leg.append(b);
+  });
+
+  function show(e: El) {
+    grid.querySelectorAll('.pt-el').forEach((x) => x.setAttribute('aria-pressed', String((x as HTMLElement).dataset.z === String(e.z))));
+    card.innerHTML = `<div class="pt-card"><div class="pt-big c-${e.cat}"><small>${e.z}</small><b>${e.sym}</b></div>
+      <div><h3>${e.name}</h3><dl class="pt-facts">
+        <dt>Atomic mass</dt><dd>${massTxt(e)} u</dd>
+        <dt>Family</dt><dd>${CAT_NAME[e.cat]}${e.predicted ? ' (predicted)' : ''}</dd>
+        <dt>Group · Period</dt><dd>${e.group ?? '—'} · ${e.period}</dd>
+        <dt>Block</dt><dd>${e.block}-block</dd>
+        <dt>Electrons</dt><dd>${e.config}${e.predicted ? ' (predicted)' : ''}</dd>
+        <dt>At room temp</dt><dd>${e.state}</dd>
+      </dl></div></div>`;
+    if (!used) { recordUse('periodic-table'); used = true; }
+  }
+  function filter() {
+    const s = q.value.trim().toLowerCase();
+    let hits: El[] = [];
+    grid.querySelectorAll<HTMLElement>('.pt-el').forEach((b) => {
+      const e = ELEMENTS[+b.dataset.z! - 1];
+      const m = (!s || e.name.toLowerCase().includes(s) || e.sym.toLowerCase() === s || String(e.z) === s) && (!fam || e.cat === fam);
+      b.classList.toggle('dim', !m);
+      if (m && s) hits.push(e);
+    });
+    const exact = hits.find((e) => e.sym.toLowerCase() === s || String(e.z) === s || e.name.toLowerCase() === s) || (hits.length === 1 ? hits[0] : null);
+    if (exact) show(exact);
+  }
+  q.addEventListener('input', filter);
+  show(ELEMENTS[5]); used = false; // start on carbon
+</script>

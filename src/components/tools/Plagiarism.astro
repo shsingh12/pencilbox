@@ -1,0 +1,180 @@
+<section class="work plate" aria-label="Plagiarism checker">
+  <style is:global>
+    .pg{display:grid;gap:18px}
+    @media(min-width:960px){.pg{grid-template-columns:1fr 1fr;align-items:start}}
+    .pg textarea{min-height:220px;resize:vertical;font:500 15px/1.6 var(--body)}
+    .pg-src{display:grid;gap:8px}
+    .pg-s{display:grid;gap:6px;padding:12px;border-radius:var(--r-md);background:#fff;border-left:8px solid var(--c)}
+    .pg-s header{display:flex;gap:8px;align-items:center}
+    .pg-s header input{flex:1;min-height:38px;padding:6px 10px;font-weight:800}
+    .pg-s header button{border:0;background:var(--peri-100);border-radius:50%;width:34px;height:34px;font-weight:800;cursor:pointer;flex:none}
+    .pg-s textarea{min-height:90px}
+    .pg-out{display:grid;gap:12px}
+    .pg-score{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;padding:16px;border-radius:var(--r-md);background:#fff}
+    .pg-ring{--p:0;width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--rc,#E0533D) calc(var(--p)*1%),#ECEEFF 0)}
+    .pg-ring b{width:74px;height:74px;border-radius:50%;background:#fff;display:grid;place-items:center;font:800 22px var(--display)}
+    .pg-text{padding:14px;border-radius:var(--r-md);background:#fff;font:500 15px/1.75 var(--body);white-space:pre-wrap;max-height:420px;overflow:auto}
+    .pg-text mark{border-radius:3px;padding:0 1px;color:inherit}
+    .pg-text .q{color:#7A7FA8}
+    .pg-legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;font-weight:800}
+    .pg-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+    .pg-web{display:grid;gap:8px}
+    .pg-web li{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:var(--r-sm);background:#fff;font-size:14px;line-height:1.45}
+    .pg-web ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  </style>
+  <div class="chips" role="tablist" aria-label="Check type" style="margin-bottom:14px">
+    <button class="chip" type="button" role="tab" data-pm="src" aria-selected="true">Compare with sources</button>
+    <button class="chip" type="button" role="tab" data-pm="web" aria-selected="false">Check online</button>
+  </div>
+  <div class="pg">
+    <div style="display:grid;gap:12px">
+      <label style="display:grid;gap:4px;font-size:13px;font-weight:800">Your text
+        <textarea class="field" id="pg-t" placeholder="Paste your assignment, essay or report"></textarea>
+      </label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <label class="btn small ghost" for="pg-tf">Open a file</label><input class="sr" id="pg-tf" type="file" />
+        <span class="tx-note" id="pg-tc"></span>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:13.5px;font-weight:800"><input type="checkbox" id="pg-q" checked style="width:20px;height:20px;accent-color:var(--peri-700)" /> Skip text in quotation marks (cited quotes)</label>
+      <div data-pp="src" class="pg-src">
+        <p style="font-weight:800;font-size:13px">Sources to compare with: an article, a classmate’s answer, a website’s text</p>
+        <div id="pg-srcs" style="display:grid;gap:8px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn small ghost" type="button" id="pg-add">+ Paste a source</button>
+          <label class="btn small ghost" for="pg-sf">+ Add source files</label><input class="sr" id="pg-sf" type="file" multiple />
+        </div>
+        <button class="btn" type="button" id="pg-go">Check for matches</button>
+      </div>
+    </div>
+    <div class="pg-out" id="pg-out" aria-live="polite">
+      <p class="tx-note" id="pg-help"></p>
+    </div>
+  </div>
+</section>
+<script>
+  import { readText, ACCEPT_TEXT } from '../../scripts/textfile';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const COLS = ['#FFB4A8', '#FFE08A', '#A8E6C4', '#B9C3FF', '#F4B8E4', '#A8E3E8', '#FFD0A8', '#D4C4FF'];
+  const RING = ['#E0533D', '#C78A00', '#1E9E6A', '#4A50D6', '#B0307E', '#1C8C96', '#C76A1E', '#6A4BC8'];
+  const N = 5; // words in a row that must match
+  let mode = 'src', used = false;
+  type Src = { name: string; text: string };
+  const srcs: Src[] = [];
+  const t = $<HTMLTextAreaElement>('pg-t');
+  $('pg-tf').setAttribute('accept', ACCEPT_TEXT); $('pg-sf').setAttribute('accept', ACCEPT_TEXT);
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const words = (s: string) => [...s.matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu)].map((m) => ({ w: m[0].toLowerCase().replace(/['’]/g, ''), a: m.index!, b: m.index! + m[0].length }));
+  function quoted(s: string) {
+    const r: [number, number][] = [];
+    for (const m of s.matchAll(/“[^”]{3,}”|"[^"\n]{3,}"/g)) r.push([m.index!, m.index! + m[0].length]);
+    return (pos: number) => r.some(([a, b]) => pos >= a && pos < b);
+  }
+  const count = () => { const n = words(t.value).length; $('pg-tc').textContent = n ? `${n.toLocaleString('en-IN')} words` : ''; };
+  t.addEventListener('input', count);
+
+  function drawSrcs() {
+    const box = $('pg-srcs'); box.innerHTML = '';
+    srcs.forEach((s, i) => {
+      const el = document.createElement('div'); el.className = 'pg-s'; el.style.setProperty('--c', RING[i % RING.length]);
+      el.innerHTML = `<header><input class="field" aria-label="Source name" /><button type="button" aria-label="Remove source">✕</button></header><textarea class="field" placeholder="Paste the source text"></textarea>`;
+      const nm = el.querySelector('input')!, ta = el.querySelector('textarea')!;
+      nm.value = s.name; ta.value = s.text;
+      nm.addEventListener('input', () => (s.name = nm.value)); ta.addEventListener('input', () => (s.text = ta.value));
+      el.querySelector('button')!.addEventListener('click', () => { srcs.splice(i, 1); drawSrcs(); });
+      box.append(el);
+    });
+    if (!srcs.length) box.innerHTML = '<p class="tx-note">No sources yet. Add the texts you want to check against.</p>';
+  }
+  $('pg-add').addEventListener('click', () => { if (srcs.length < 8) { srcs.push({ name: `Source ${srcs.length + 1}`, text: '' }); drawSrcs(); ($('pg-srcs').querySelectorAll('textarea')[srcs.length - 1] as HTMLTextAreaElement).focus(); } });
+  async function load(files: FileList | null, into: 'text' | 'src') {
+    if (!files) return;
+    for (const f of [...files]) {
+      try {
+        const txt = await readText(f);
+        if (into === 'text') { t.value = txt; count(); }
+        else if (srcs.length < 8) srcs.push({ name: f.name.replace(/\.[^.]+$/, ''), text: txt });
+      } catch (e) { $('pg-help').textContent = (e as Error).message || `Couldn’t read ${f.name}.`; }
+    }
+    if (into === 'src') drawSrcs();
+  }
+  $('pg-tf').addEventListener('change', (e) => { load((e.target as HTMLInputElement).files, 'text'); (e.target as HTMLInputElement).value = ''; });
+  $('pg-sf').addEventListener('change', (e) => { load((e.target as HTMLInputElement).files, 'src'); (e.target as HTMLInputElement).value = ''; });
+
+  function compare() {
+    const out = $('pg-out'), text = t.value, W = words(text), skipQ = $('pg-q').checked, inQ = quoted(text);
+    if (W.length < 20) { out.innerHTML = '<p style="font-weight:800">Paste at least 20 words of your text.</p>'; return; }
+    const live = srcs.filter((s) => s.text.trim());
+    if (!live.length) { out.innerHTML = '<p style="font-weight:800">Add at least one source to compare with.</p>'; return; }
+    const counted = W.map((w) => !(skipQ && inQ(w.a)));
+    const owner = new Array<number>(W.length).fill(-1);
+    live.forEach((s, si) => {
+      const sw = words(s.text).map((x) => x.w), grams = new Set<string>();
+      for (let i = 0; i + N <= sw.length; i++) grams.add(sw.slice(i, i + N).join(' '));
+      for (let i = 0; i + N <= W.length; i++) {
+        if (grams.has(W.slice(i, i + N).map((x) => x.w).join(' '))) for (let k = i; k < i + N; k++) if (owner[k] < 0 && counted[k]) owner[k] = si;
+      }
+    });
+    const total = counted.filter(Boolean).length || 1, matched = owner.filter((o) => o >= 0).length;
+    const pct = Math.round((matched / total) * 100);
+    const per = live.map((_, si) => owner.filter((o) => o === si).length);
+    // highlighted text
+    let html = '', pos = 0, i = 0;
+    while (i < W.length) {
+      const o = owner[i], start = W[i].a;
+      html += inQText(text.slice(pos, start)); let j = i;
+      while (j + 1 < W.length && owner[j + 1] === o && (o >= 0 || counted[j + 1] === counted[i])) j++;
+      const seg = text.slice(start, W[j].b);
+      html += o >= 0 ? `<mark style="background:${COLS[o % COLS.length]}" title="${esc(live[o].name)}">${esc(seg)}</mark>` : !counted[i] ? `<span class="q">${esc(seg)}</span>` : esc(seg);
+      pos = W[j].b; i = j + 1;
+    }
+    html += esc(text.slice(pos));
+    function inQText(s: string) { return esc(s); }
+    // passages
+    const passages: { si: number; s: string }[] = [];
+    for (let a = 0; a < W.length; ) {
+      if (owner[a] < 0) { a++; continue; }
+      let b = a; while (b + 1 < W.length && owner[b + 1] === owner[a]) b++;
+      if (b - a + 1 >= 8) passages.push({ si: owner[a], s: text.slice(W[a].a, W[b].b) });
+      a = b + 1;
+    }
+    const verdict = pct === 0 ? 'No matching passages found.' : pct < 10 ? 'A few small matches. Check they’re quoted or common phrases.' : pct < 25 ? 'Noticeable overlap. Rewrite or cite the highlighted parts.' : 'High overlap. Rewrite the highlighted parts in your own words and cite the source.';
+    out.innerHTML = `<div class="pg-score"><div class="pg-ring" style="--p:${pct};--rc:${pct < 10 ? '#1E9E6A' : pct < 25 ? '#C78A00' : '#E0533D'}"><b>${pct}%</b></div>
+        <div><h3 style="font-size:17px">matches your sources</h3><p style="font-weight:700;margin-top:4px">${verdict}</p><p class="tx-note">${matched.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')} words${skipQ ? ', quotes skipped' : ''}</p></div></div>
+      <div class="pg-legend">${live.map((s, k) => `<span><i style="background:${COLS[k % COLS.length]}"></i>${esc(s.name)}: ${Math.round((per[k] / total) * 100)}%</span>`).join('')}</div>
+      <div class="pg-text">${html}</div>
+      ${passages.length ? `<details><summary>${passages.length} matching passage${passages.length > 1 ? 's' : ''}</summary><ol style="display:grid;gap:8px;margin-top:8px;padding-left:20px">${passages.slice(0, 30).map((p) => `<li><span style="font-size:12px;font-weight:800;color:var(--ink-muted)">${esc(live[p.si].name)}</span><br>${esc(p.s)}</li>`).join('')}</ol></details>` : ''}
+      <p class="tx-note">Only checks against the sources you added, matching ${N} or more words in a row. It doesn’t search the internet. Use “Check online” for that.</p>`;
+    if (!used) { recordUse('plagiarism-checker'); used = true; }
+  }
+  $('pg-go').addEventListener('click', compare);
+
+  const COMMON = new Set('the a an and or but of to in on at for with by from as is are was were be been being it its this that these those which who whom whose what when where why how not no can could will would shall should may might must do does did done have has had having i we you he she they them our your their his her my me us also very more most such than then there here into over under about after before between through during while because so if each other some any all one two three'.split(' '));
+  function online() {
+    const out = $('pg-out'), text = t.value, skipQ = $('pg-q').checked;
+    const clean = skipQ ? text.replace(/“[^”]{3,}”|"[^"\n]{3,}"/g, ' ') : text;
+    const sents = clean.replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-Z0-9“"‘(])/).map((s) => s.trim()).filter((s) => { const n = s.split(' ').length; return n >= 8; });
+    if (!sents.length) { out.innerHTML = '<p style="font-weight:800">Paste at least a few full sentences.</p>'; return; }
+    const score = (s: string) => { const ws = s.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []; return ws.filter((w) => !COMMON.has(w) && w.length > 4).length + (/\d/.test(s) ? 2 : 0); };
+    const top = sents.map((s, i) => ({ s, i, k: score(s) })).sort((a, b) => b.k - a.k).slice(0, 8).sort((a, b) => a.i - b.i);
+    const phrase = (s: string) => { const ws = s.replace(/[“”"]/g, '').split(' '); return ws.length <= 24 ? ws.join(' ') : ws.slice(0, 24).join(' '); };
+    out.innerHTML = `<div class="pg-web"><h3 style="font-size:17px">Search these sentences online</h3>
+      <p class="tx-note">Your browser can’t search the web for you, so here are your ${top.length} most distinctive sentences. Each button opens an exact-phrase Google search. If it finds the same words, check that page.</p>
+      <ol>${top.map((x) => { const q = phrase(x.s); return `<li><span>${esc(q)}${q.length < x.s.length ? '…' : ''}</span><span style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn small" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=${encodeURIComponent('"' + q + '"')}">Google ↗</a><a class="btn small ghost" target="_blank" rel="noopener noreferrer" href="https://scholar.google.com/scholar?q=${encodeURIComponent('"' + q + '"')}">Scholar ↗</a></span></li>`; }).join('')}</ol>
+      <p class="tx-note">Tapping a button sends that one sentence to Google. Nothing else leaves your device.</p></div>`;
+    if (!used) { recordUse('plagiarism-checker'); used = true; }
+  }
+  const HELP = {
+    src: 'Paste your text, add the sources you want to check against, and tap “Check for matches”. Matching parts are highlighted by source.',
+    web: 'Paste your text. We pick the sentences most likely to be copied and give you exact-phrase searches for them.',
+  };
+  function setMode(m: string) {
+    mode = m; document.querySelectorAll('[data-pm]').forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.pm === m)));
+    document.querySelectorAll<HTMLElement>('[data-pp]').forEach((el) => (el.hidden = el.dataset.pp !== m));
+    $('pg-out').innerHTML = `<p class="tx-note" id="pg-help">${HELP[m as 'src' | 'web']}</p>`;
+    if (m === 'web' && words(t.value).length >= 20) online();
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-pm]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.pm!)));
+  let tm = 0; t.addEventListener('input', () => { if (mode === 'web') { clearTimeout(tm); tm = window.setTimeout(online, 500); } });
+  srcs.push({ name: 'Source 1', text: '' }); drawSrcs(); setMode('src');
+</script>

@@ -1,0 +1,136 @@
+<section class="work plate" aria-label="Image resizer">
+  <div class="im-grid">
+    <div class="im-row">
+      <label class="im-drop" id="ir-drop" for="ir-in"><img src="../icons/resize.svg" alt="" width="56" height="56" /><b>Add an image</b><span class="muted">JPG, PNG or WebP</span></label>
+      <input id="ir-in" class="sr" type="file" accept="image/jpeg,image/png,image/webp" />
+      <div id="ir-file" class="im-tip" hidden></div>
+      <div class="chips" role="tablist" aria-label="Resize by" style="flex-wrap:wrap">
+        <button class="chip" type="button" role="tab" data-by="px" aria-selected="true">By pixels</button>
+        <button class="chip" type="button" role="tab" data-by="pct" aria-selected="false">By percentage</button>
+        <button class="chip" type="button" role="tab" data-by="preset" aria-selected="false">Common sizes</button>
+      </div>
+      <div id="ir-px" class="im-row">
+        <div class="im-2">
+          <label>Width (px)<input class="field" id="ir-w" type="number" min="1" max="10000" inputmode="numeric" /></label>
+          <label>Height (px)<input class="field" id="ir-h" type="number" min="1" max="10000" inputmode="numeric" /></label>
+        </div>
+        <label class="im-check"><input type="checkbox" id="ir-lock" checked /> Keep proportions</label>
+      </div>
+      <div id="ir-pct" hidden>
+        <label style="display:grid;gap:4px;font-size:13px">Size: <b id="ir-pv">50%</b><input type="range" id="ir-p" min="5" max="200" value="50" style="accent-color:var(--peri-700)" /></label>
+      </div>
+      <div id="ir-preset" hidden>
+        <label style="display:grid;gap:4px;font-size:13px">Size<select class="field" id="ir-ps">
+          <option value="1080x1080">Instagram post, square: 1080 × 1080</option>
+          <option value="1080x1350">Instagram post, portrait: 1080 × 1350</option>
+          <option value="1080x1920">Story or reel: 1080 × 1920</option>
+          <option value="1280x720">YouTube thumbnail: 1280 × 720</option>
+          <option value="1200x627">LinkedIn post: 1200 × 627</option>
+          <option value="400x400">Profile picture: 400 × 400</option>
+          <option value="1920x1080">Full HD: 1920 × 1080</option>
+        </select></label>
+      </div>
+      <label id="ir-fitw" hidden style="display:grid;gap:4px;font-size:13px">If the shape changes<select class="field" id="ir-fit">
+        <option value="fill">Crop to fill</option><option value="fit">Fit inside, white edges</option><option value="stretch">Stretch</option>
+      </select></label>
+      <label style="display:grid;gap:4px;font-size:13px">Save as<select class="field" id="ir-fmt"><option value="same">Same as original</option><option value="jpg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option></select></label>
+      <button class="btn" type="button" id="ir-go" disabled>Resize image</button>
+      <p class="im-msg" id="ir-msg" role="status"></p>
+    </div>
+    <div class="im-res" id="ir-res" hidden aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { loadImage, kb } from '../../scripts/imaging';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let img: HTMLImageElement | null = null, file: File | null = null, by = 'px', out: Blob | null = null, outName = '';
+  const msg = $('ir-msg'), go = $<HTMLButtonElement>('ir-go'), W = $('ir-w'), H = $('ir-h');
+  const say = (t: string, err = false) => { msg.textContent = t; msg.className = 'im-msg' + (err ? ' err' : ''); };
+  const ratio = () => (img ? img.naturalWidth / img.naturalHeight : 1);
+
+  /** Target width and height, and whether the shape differs from the original. */
+  function target(): { w: number; h: number } | null {
+    if (!img) return null;
+    if (by === 'pct') { const p = +$('ir-p').value / 100; return { w: Math.max(1, Math.round(img.naturalWidth * p)), h: Math.max(1, Math.round(img.naturalHeight * p)) }; }
+    if (by === 'preset') { const [w, h] = $<HTMLSelectElement>('ir-ps').value.split('x').map(Number); return { w, h }; }
+    const w = Math.round(+W.value), h = Math.round(+H.value);
+    return w >= 1 && h >= 1 && w <= 10000 && h <= 10000 ? { w, h } : null;
+  }
+  function refresh() {
+    const t = target();
+    const shape = !!t && !!img && Math.abs(t.w / t.h - ratio()) > 0.01;
+    $('ir-fitw').hidden = !shape;
+    go.disabled = !t;
+    go.textContent = t ? `Resize to ${t.w} × ${t.h} px` : 'Resize image';
+  }
+  W.addEventListener('input', () => { if ($('ir-lock').checked && +W.value) H.value = String(Math.max(1, Math.round(+W.value / ratio()))); refresh(); });
+  H.addEventListener('input', () => { if ($('ir-lock').checked && +H.value) W.value = String(Math.max(1, Math.round(+H.value * ratio()))); refresh(); });
+  $('ir-lock').addEventListener('change', () => { if ($('ir-lock').checked && +W.value) H.value = String(Math.round(+W.value / ratio())); refresh(); });
+  $('ir-p').addEventListener('input', () => { $('ir-pv').textContent = $('ir-p').value + '%'; refresh(); });
+  $('ir-ps').addEventListener('change', refresh);
+  document.querySelectorAll<HTMLButtonElement>('[data-by]').forEach((b) => b.addEventListener('click', () => {
+    by = b.dataset.by!;
+    document.querySelectorAll('[data-by]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    $('ir-px').hidden = by !== 'px'; $('ir-pct').hidden = by !== 'pct'; $('ir-preset').hidden = by !== 'preset'; refresh();
+  }));
+
+  async function pick(f?: File) {
+    if (!f) return;
+    $('ir-res').hidden = true;
+    try {
+      img = await loadImage(f); file = f; say('');
+      const box = $('ir-file'); box.hidden = false;
+      box.textContent = `${f.name} · ${img.naturalWidth} × ${img.naturalHeight} px · ${kb(f.size)}`;
+      W.value = String(Math.round(img.naturalWidth / 2)); H.value = String(Math.round(img.naturalHeight / 2));
+      refresh();
+    } catch (e) { say((e as Error).message, true); }
+  }
+  const inp = $('ir-in'); inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('ir-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+
+  /** Halve repeatedly before the last step so big reductions stay sharp instead of jagged. */
+  function scaleTo(src: CanvasImageSource, sw: number, sh: number, sx: number, sy: number, cw: number, ch: number, w: number, h: number) {
+    let cur: CanvasImageSource = src, x = sx, y = sy, curW = cw, curH = ch;
+    while (curW / 2 >= w && curH / 2 >= h) {
+      const c = document.createElement('canvas'); c.width = Math.round(curW / 2); c.height = Math.round(curH / 2);
+      const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(cur, x, y, curW, curH, 0, 0, c.width, c.height);
+      cur = c; x = 0; y = 0; curW = c.width; curH = c.height;
+    }
+    return { cur, x, y, curW, curH };
+  }
+  go.addEventListener('click', async () => {
+    const t = target(); if (!img || !file || !t) return;
+    const fmt0 = $<HTMLSelectElement>('ir-fmt').value;
+    const ext = fmt0 === 'same' ? (/png$/i.test(file.type) ? 'png' : /webp$/i.test(file.type) ? 'webp' : 'jpg') : fmt0;
+    const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+    const fit = $<HTMLSelectElement>('ir-fit').value, shape = Math.abs(t.w / t.h - ratio()) > 0.01;
+    const c = document.createElement('canvas'); c.width = t.w; c.height = t.h;
+    const g = c.getContext('2d')!; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    if (mime !== 'image/png') { g.fillStyle = '#fff'; g.fillRect(0, 0, t.w, t.h); }
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    let sx = 0, sy = 0, sw = iw, sh = ih, dx = 0, dy = 0, dw = t.w, dh = t.h;
+    if (shape && fit === 'fill') { const s = Math.max(t.w / iw, t.h / ih); sw = t.w / s; sh = t.h / s; sx = (iw - sw) / 2; sy = (ih - sh) / 2; }
+    if (shape && fit === 'fit') {
+      const s = Math.min(t.w / iw, t.h / ih); dw = iw * s; dh = ih * s; dx = (t.w - dw) / 2; dy = (t.h - dh) / 2;
+      g.fillStyle = '#fff'; g.fillRect(0, 0, t.w, t.h);
+    }
+    const st = scaleTo(img, iw, ih, sx, sy, sw, sh, dw, dh);
+    g.drawImage(st.cur, st.x, st.y, st.curW, st.curH, dx, dy, dw, dh);
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, mime, 0.9));
+    if (!blob) return say('This browser can’t save that format. Pick JPG or PNG.', true);
+    out = blob; outName = file.name.replace(/\.[^.]+$/, '') + `-${t.w}x${t.h}.${ext}`;
+    const res = $('ir-res'); res.hidden = false; res.className = 'im-res';
+    res.innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="Resized image preview">
+      <div class="facts"><span>${iw} × ${ih} → ${t.w} × ${t.h} px</span><span>${kb(file.size)} → ${kb(blob.size)}</span></div>
+      ${t.w > iw * 1.05 ? '<p style="font-weight:700">Made bigger than the original, so it may look a little soft.</p>' : ''}
+      <button class="btn" type="button" id="ir-dl">Download again</button>`;
+    $('ir-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+    recordUse('image-resizer'); say('');
+    if (!(await saveFile(outName, blob))) say('Download was cancelled. Tap “Download again”.', true);
+  });
+</script>

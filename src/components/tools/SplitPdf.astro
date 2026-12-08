@@ -1,0 +1,110 @@
+<section class="work plate" aria-label="Split PDF">
+  <label class="drop" id="sp-drop" for="sp-in">
+    <img src="../icons/split.svg" alt="" width="64" height="64" />
+    <b>Add a PDF to split</b>
+    <span class="muted">Tap to choose, or drop it here</span>
+  </label>
+  <input id="sp-in" class="sr" type="file" accept="application/pdf,.pdf" />
+  <p class="msg" id="sp-msg" role="status"></p>
+  <div id="sp-opts" hidden>
+    <p style="font-weight:800;margin-top:14px" id="sp-file"></p>
+    <div class="chips" role="tablist" aria-label="How to split" style="flex-wrap:wrap;margin-top:10px">
+      <button class="chip" type="button" role="tab" data-mode="pick" aria-selected="true">Pick pages</button>
+      <button class="chip" type="button" role="tab" data-mode="each" aria-selected="false">Every page separately</button>
+      <button class="chip" type="button" role="tab" data-mode="chunk" aria-selected="false">Every few pages</button>
+    </div>
+    <div class="opts" style="grid-template-columns:1fr">
+      <label id="sp-pick">Pages to keep<input class="field" id="sp-pages" placeholder="e.g. 1-3, 5, 8-10" /></label>
+      <label id="sp-chunk" hidden>Pages in each file<input class="field" id="sp-n" type="number" min="1" value="2" inputmode="numeric" /></label>
+    </div>
+    <div class="bar">
+      <span class="muted" id="sp-sum"></span>
+      <button class="btn go" type="button" id="sp-go">Split PDF</button>
+    </div>
+  </div>
+  <div class="done" id="sp-done" hidden>
+    <b>Done! Your file is ready.</b>
+    <span id="sp-out"></span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="sp-dl">Download again</button></div>
+  </div>
+</section>
+<script>
+  import { PDFDocument } from 'pdf-lib';
+  import { zipSync } from 'fflate';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  import { parsePages, pagesLabel } from '../../scripts/pages';
+
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const msg = $('sp-msg'), go = $<HTMLButtonElement>('sp-go');
+  const say = (t: string, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
+  let file: File | null = null, src: PDFDocument | null = null, total = 0, mode = 'pick', out: Blob | null = null, outName = '';
+  const base = () => (file?.name || 'document').replace(/\.pdf$/i, '').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'document';
+
+  async function pick(f?: File) {
+    if (!f) return;
+    $('sp-done').hidden = true; say('');
+    if (!(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) return say('Choose a PDF file.', true);
+    try {
+      src = await PDFDocument.load(await f.arrayBuffer()); file = f; total = src.getPageCount();
+      $('sp-file').textContent = `${f.name} · ${total} page${total === 1 ? '' : 's'} · ${prettySize(f.size)}`;
+      $('sp-opts').hidden = false; sum();
+    } catch (e) {
+      $('sp-opts').hidden = true;
+      say(/encrypt/i.test(String(e)) ? 'This PDF is locked with a password. Unlock it first.' : 'Can’t read this PDF. It may be damaged.', true);
+    }
+  }
+  /** The groups of 0-based page numbers that become output files. */
+  function groups(): number[][] | null {
+    if (mode === 'pick') { const v = $<HTMLInputElement>('sp-pages').value; if (!v.trim()) return null; const p = parsePages(v, total); return p && p.length ? [p] : null; }
+    if (mode === 'each') return [...Array(total).keys()].map((i) => [i]);
+    const n = Math.floor(+$<HTMLInputElement>('sp-n').value);
+    if (!(n >= 1)) return null;
+    const g: number[][] = [];
+    for (let i = 0; i < total; i += n) g.push([...Array(Math.min(n, total - i)).keys()].map((k) => i + k));
+    return g;
+  }
+  function sum() {
+    const g = groups();
+    go.disabled = !g || (mode === 'each' && total < 2);
+    if (!g) { $('sp-sum').textContent = mode === 'pick' ? `Type pages between 1 and ${total}` : 'Enter a number'; return; }
+    $('sp-sum').textContent = g.length === 1 ? `1 PDF with ${g[0].length} page${g[0].length === 1 ? '' : 's'}` : `${g.length} PDFs in one zip`;
+    if (mode === 'each' && total < 2) $('sp-sum').textContent = 'This PDF has only one page.';
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.mode!;
+    document.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    $('sp-pick').hidden = mode !== 'pick'; $('sp-chunk').hidden = mode !== 'chunk'; sum();
+  }));
+  ['sp-pages', 'sp-n'].forEach((i) => $(i).addEventListener('input', sum));
+  const inp = $<HTMLInputElement>('sp-in');
+  inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('sp-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+
+  go.addEventListener('click', async () => {
+    const g = groups(); if (!g || !src) return;
+    go.disabled = true; say('');
+    try {
+      const files: Record<string, Uint8Array> = {};
+      for (const [n, pages] of g.entries()) {
+        go.textContent = `Making file ${n + 1} of ${g.length}…`;
+        const d = await PDFDocument.create();
+        (await d.copyPages(src, pages)).forEach((p) => d.addPage(p));
+        files[`${base()}-pages-${pagesLabel(pages).replace(/, /g, '_')}.pdf`] = await d.save();
+      }
+      const names = Object.keys(files);
+      if (names.length === 1) { outName = names[0]; out = new Blob([files[outName]], { type: 'application/pdf' }); }
+      else { outName = `${base()}-split.zip`; out = new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' }); }
+      recordUse('split-pdf');
+      $('sp-out').textContent = `${outName} · ${prettySize(out.size)}${names.length > 1 ? ` · ${names.length} PDFs in one zip` : ` · pages ${pagesLabel(g[0])}`}`;
+      $('sp-done').hidden = false;
+      if (!(await saveFile(outName, out))) say('Download was cancelled. Tap “Download again”.', true);
+    } catch {
+      say('Something went wrong while splitting. Try again.', true);
+    } finally { go.textContent = 'Split PDF'; sum(); }
+  });
+  $('sp-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+</script>

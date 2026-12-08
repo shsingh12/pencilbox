@@ -1,0 +1,124 @@
+---
+/** Image Compressor and Image Converter share this: many images in, same images out smaller or in a new format. */
+const { slug } = Astro.props;
+const conv = slug === 'image-converter';
+---
+<section class="work plate" aria-label={conv ? 'Image converter' : 'Image compressor'} id="ib-root" data-slug={slug}>
+  <style is:global>
+    .ib-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+    .ib-list li{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:8px 10px;border-radius:var(--r-sm);background:var(--peri-100)}
+    .ib-list img{width:52px;height:52px;object-fit:cover;border-radius:6px;background:#fff}
+    .ib-list .nm{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ib-list small{display:block;font-weight:700;color:var(--ink-muted)}
+    .ib-list .gain{font-weight:800;color:var(--ok);white-space:nowrap}
+    .ib-list button{width:36px;height:36px;border:0;border-radius:50%;background:#fff;cursor:pointer;font:800 14px var(--body)}
+  </style>
+  <label class="drop" id="ib-drop" for="ib-in">
+    <img src={`../icons/${conv ? 'imgconvert' : 'imgcompress'}.svg`} alt="" width="64" height="64" />
+    <b>{conv ? 'Add images to convert' : 'Add images to shrink'}</b>
+    <span class="muted">{conv ? 'JPG, PNG or WebP. Many at once.' : 'JPG, PNG or WebP. Many at once.'}</span>
+  </label>
+  <input id="ib-in" class="sr" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" multiple />
+  <p class="msg" id="ib-msg" role="status"></p>
+  <ul class="ib-list" id="ib-list" aria-live="polite"></ul>
+  <div id="ib-opts" hidden>
+    <div class="opts">
+      <label>{conv ? 'Convert to' : 'Save as'}<select class="field" id="ib-fmt">
+        {conv ? <><option value="jpg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option></> : <><option value="same">Same as original</option><option value="jpg">JPG</option><option value="webp">WebP (smallest)</option></>}
+      </select></label>
+      <label id="ib-ql">Quality: <b id="ib-qv">{conv ? 90 : 75}</b><input type="range" id="ib-q" min="30" max="100" value={conv ? 90 : 75} style="accent-color:var(--peri-700)" /></label>
+      {!conv && <label>Max width<select class="field" id="ib-max"><option value="0">Keep size</option><option value="2560">2560 px</option><option value="1920" selected>1920 px</option><option value="1280">1280 px</option></select></label>}
+    </div>
+    <div class="bar">
+      <span class="muted" id="ib-sum"></span>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn ghost small" type="button" id="ib-clear">Clear all</button>
+        <button class="btn go" type="button" id="ib-go">{conv ? 'Convert' : 'Compress'}</button>
+      </div>
+    </div>
+  </div>
+  <div class="done" id="ib-done" hidden>
+    <b id="ib-dt"></b>
+    <span id="ib-out"></span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="ib-dl">Download again</button></div>
+  </div>
+</section>
+<script>
+  import { zipSync } from 'fflate';
+  import { loadImage, kb } from '../../scripts/imaging';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const root = document.getElementById('ib-root')!, SLUG = root.dataset.slug!, CONV = SLUG === 'image-converter';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  type It = { file: File; img: HTMLImageElement; out?: Blob; name?: string };
+  let items: It[] = [], result: Blob | null = null, resultName = '';
+  const msg = $('ib-msg'), go = $<HTMLButtonElement>('ib-go'), list = $('ib-list');
+  const say = (t: string, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
+  const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+  const typeOf = (f: File) => (/png/i.test(f.type) ? 'png' : /webp/i.test(f.type) ? 'webp' : 'jpg');
+  const MIME: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
+  async function add(files: FileList | File[]) {
+    $('ib-done').hidden = true;
+    let bad = 0, last = '';
+    for (const file of [...files]) { try { items.push({ file, img: await loadImage(file) }); draw(); } catch (e) { bad++; last = (e as Error).message; } }
+    say(bad ? `${bad} file${bad > 1 ? 's' : ''} skipped. ${last}` : '', !!bad); draw();
+  }
+  function draw() {
+    list.innerHTML = items.map((it, i) => `<li><img src="${it.img.src}" alt="">
+      <span><span class="nm">${esc(it.file.name)}</span><small>${it.img.naturalWidth} × ${it.img.naturalHeight} px · ${kb(it.file.size)}${it.out ? ` → <b>${kb(it.out.size)}</b>` : ''}</small></span>
+      ${it.out && !CONV ? `<span class="gain">${it.out.size < it.file.size ? '−' + Math.round(100 - (it.out.size / it.file.size) * 100) + '%' : 'kept'}</span>` : `<button type="button" data-rm="${i}" aria-label="Remove">✕</button>`}</li>`).join('');
+    $('ib-opts').hidden = !items.length;
+    $('ib-sum').textContent = `${items.length} image${items.length === 1 ? '' : 's'} · ${prettySize(items.reduce((s, i) => s + i.file.size, 0))}`;
+    const f = $<HTMLSelectElement>('ib-fmt').value;
+    $('ib-ql').hidden = CONV && f === 'png';
+  }
+  list.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-rm]'); if (b) { items.splice(+b.dataset.rm!, 1); draw(); } });
+  $('ib-q').addEventListener('input', () => ($('ib-qv').textContent = $('ib-q').value));
+  $('ib-fmt').addEventListener('change', draw);
+  const inp = $('ib-in'); inp.addEventListener('change', () => { if (inp.files) add(inp.files); inp.value = ''; });
+  const drop = $('ib-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); const f = (e as DragEvent).dataTransfer?.files; if (f) add(f); });
+
+  go.addEventListener('click', async () => {
+    if (!items.length) return;
+    go.disabled = true; say('');
+    const fmt0 = $<HTMLSelectElement>('ib-fmt').value, q = +$('ib-q').value / 100, maxW = CONV ? 0 : +$<HTMLSelectElement>('ib-max').value;
+    const used = new Set<string>(), files: Record<string, Uint8Array> = {};
+    try {
+      for (const [n, it] of items.entries()) {
+        go.textContent = `${CONV ? 'Converting' : 'Compressing'} ${n + 1} of ${items.length}…`;
+        const fmt = fmt0 === 'same' ? typeOf(it.file) : fmt0;
+        const k = maxW && it.img.naturalWidth > maxW ? maxW / it.img.naturalWidth : 1;
+        const c = document.createElement('canvas'); c.width = Math.round(it.img.naturalWidth * k); c.height = Math.round(it.img.naturalHeight * k);
+        const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high';
+        if (fmt === 'jpg') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); } // JPG has no see-through areas
+        g.drawImage(it.img, 0, 0, c.width, c.height);
+        let blob = await new Promise<Blob | null>((r) => c.toBlob(r, MIME[fmt], fmt === 'png' ? undefined : q));
+        if (!blob || (fmt === 'webp' && blob.type !== 'image/webp')) throw new Error('fmt');
+        // A compressor never hands back a bigger file: keep the original if ours isn't smaller.
+        let ext = fmt;
+        if (!CONV && blob.size >= it.file.size && k === 1) { blob = it.file; ext = typeOf(it.file); }
+        it.out = blob;
+        let name = it.file.name.replace(/\.[^.]+$/, '') + (CONV ? '' : '-small') + '.' + ext, i = 2;
+        while (used.has(name)) name = it.file.name.replace(/\.[^.]+$/, '') + `-${i++}.${ext}`;
+        used.add(name); it.name = name; files[name] = new Uint8Array(await blob.arrayBuffer());
+        draw();
+      }
+      const before = items.reduce((s, i) => s + i.file.size, 0), after = items.reduce((s, i) => s + (i.out?.size || 0), 0);
+      if (items.length === 1) { result = items[0].out!; resultName = items[0].name!; }
+      else { result = new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' }); resultName = CONV ? 'converted-images.zip' : 'compressed-images.zip'; }
+      recordUse(SLUG);
+      $('ib-dt').textContent = CONV ? 'Done! Your images are converted.' : after < before ? `Done! ${Math.round(100 - (after / before) * 100)}% smaller.` : 'Done! These were already well compressed.';
+      $('ib-out').textContent = `${resultName} · ${prettySize(before)} → ${prettySize(after)}`;
+      $('ib-done').hidden = false;
+      if (!(await saveFile(resultName, result))) say('Download was cancelled. Tap “Download again”.', true);
+    } catch (e) {
+      say((e as Error).message === 'fmt' ? 'This browser can’t save WebP. Pick JPG or PNG.' : 'Something went wrong. Try fewer images at a time.', true);
+    } finally { go.disabled = false; go.textContent = CONV ? 'Convert' : 'Compress'; }
+  });
+  $('ib-dl').addEventListener('click', async () => { if (result && !(await saveFile(resultName, result))) say('Download was cancelled.', true); });
+  $('ib-clear').addEventListener('click', () => { items = []; say(''); $('ib-done').hidden = true; draw(); });
+</script>

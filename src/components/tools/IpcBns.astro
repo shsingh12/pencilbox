@@ -1,0 +1,104 @@
+---
+import { IPC_BNS } from '../../data/ipc-bns';
+---
+<section class="work plate" aria-label="IPC to BNS section mapper">
+  <style is:global>
+    .ib-top{display:grid;gap:12px}
+    .ib-mode{display:flex;gap:8px;flex-wrap:wrap}
+    .ib-mode .chip{background:var(--peri-100)}
+    .ib-mode .chip[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
+    .ib-hit{margin-top:16px;padding:20px;border-radius:var(--r-md);background:#EEE7FF;display:grid;gap:8px}
+    .ib-hit .pair{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font:800 clamp(30px,6vw,44px)/1 var(--display)}
+    .ib-hit .pair small{display:block;font:800 13px var(--body);color:var(--ink-muted);margin-bottom:4px}
+    .ib-hit .arrow{font-size:28px;color:var(--peri-700)}
+    .ib-hit .topic{font-weight:800;font-size:18px}
+    .ib-hit .note{font-weight:700;color:#5B3BC8}
+    .ib-list{margin-top:18px;border-radius:var(--r-md);overflow:hidden;background:#fff}
+    .ib-list table{width:100%;border-collapse:collapse;font-size:15px}
+    .ib-list th{text-align:left;font-size:13px;padding:10px 12px;background:var(--peri-100)}
+    .ib-list td{padding:10px 12px;border-top:1px solid var(--peri-100);vertical-align:top}
+    .ib-list td.n{font-weight:800;white-space:nowrap}
+    .ib-list tr{cursor:pointer}.ib-list tbody tr:hover{background:#F7F7FF}
+    .ib-src{margin-top:14px;font-size:13px;font-weight:700;color:var(--ink-muted)}
+    .ib-empty{padding:16px;font-weight:800}
+  </style>
+  <div class="ib-top">
+    <div class="ib-mode" role="group" aria-label="Search by">
+      <button class="chip" type="button" data-m="ipc" aria-pressed="true">IPC → BNS</button>
+      <button class="chip" type="button" data-m="bns" aria-pressed="false">BNS → IPC</button>
+    </div>
+    <label for="ib-q" class="sr">Section number or offence</label>
+    <input id="ib-q" class="field" type="search" autocomplete="off" placeholder="Type a section, e.g. 420, or an offence, e.g. cheating" />
+  </div>
+  <div id="ib-hit" class="ib-hit" aria-live="polite" hidden></div>
+  <div class="ib-list">
+    <table>
+      <thead><tr><th id="ib-h1">IPC</th><th id="ib-h2">BNS</th><th>Offence</th></tr></thead>
+      <tbody id="ib-rows"></tbody>
+    </table>
+    <p class="ib-empty" id="ib-empty" hidden>No match in the common sections list. Try the offence name, or check the official BNS text.</p>
+  </div>
+  <p class="ib-src">{IPC_BNS.length} most-used sections, cross-checked against the UP Police BNS–IPC comparative table and a second published table. For court filings, always confirm with the official Gazette text. CrPC → BNSS and Evidence Act → BSA are coming next.</p>
+</section>
+<script type="application/json" id="ib-data" set:html={JSON.stringify(IPC_BNS).replace(/</g, '\\u003c')}></script>
+<script>
+  import { recordUse } from '../../scripts/store';
+  type Row = [string, string, string, string?];
+  const data: Row[] = JSON.parse(document.getElementById('ib-data')!.textContent || '[]');
+  const q = document.getElementById('ib-q') as HTMLInputElement;
+  const rows = document.getElementById('ib-rows')!, hit = document.getElementById('ib-hit')!, empty = document.getElementById('ib-empty')!;
+  const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+  let mode: 'ipc' | 'bns' = 'ipc';
+  let counted = false;
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '').replace(/^(ipc|bns|section|sec|s\.?)/, '');
+  const base = (b: string) => b.split(/[,(–\s]/)[0];
+
+  function show(r: Row | null) {
+    if (!r) { hit.hidden = true; return; }
+    const [ipc, bns, topic, note] = r;
+    const [aL, a, bL, b] = mode === 'ipc' ? ['IPC', ipc, 'BNS', bns] : ['BNS', bns, 'IPC', ipc];
+    hit.innerHTML = `<div class="pair"><span><small>${aL}</small>${esc(a)}</span><span class="arrow" aria-hidden="true">→</span><span><small>${bL}</small>${esc(b === '—' ? 'No equivalent' : b)}</span></div>
+      <p class="topic">${esc(topic)}</p>${note ? `<p class="note">${esc(note)}</p>` : ''}
+      <div><button class="btn small" type="button" id="ib-copy">Copy</button> <span id="ib-cmsg" style="font-weight:800;margin-left:8px"></span></div>`;
+    hit.hidden = false;
+    document.getElementById('ib-copy')!.addEventListener('click', async () => {
+      const text = `IPC ${ipc} → BNS ${bns === '—' ? 'no equivalent' : bns} (${topic})`;
+      const m = document.getElementById('ib-cmsg')!;
+      try { await navigator.clipboard.writeText(text); m.textContent = 'Copied!'; } catch { m.textContent = text; }
+    });
+    if (!counted) { recordUse('ipc-to-bns-section-mapper'); counted = true; }
+  }
+
+  function draw() {
+    const term = q.value.trim();
+    const n = norm(term);
+    let list = data;
+    if (term) {
+      list = data.filter(([ipc, bns, topic]) => {
+        if (/^\d/.test(n)) return mode === 'ipc' ? ipc.toLowerCase().startsWith(n) : bns.toLowerCase().replace(/\s/g, '').split(',').some((x) => x.startsWith(n));
+        return topic.toLowerCase().includes(term.toLowerCase());
+      });
+    }
+    if (mode === 'bns') list = [...list].sort((x, y) => (parseInt(base(x[1])) || 999) - (parseInt(base(y[1])) || 999));
+    document.getElementById('ib-h1')!.textContent = mode === 'ipc' ? 'IPC' : 'BNS';
+    document.getElementById('ib-h2')!.textContent = mode === 'ipc' ? 'BNS' : 'IPC';
+    rows.innerHTML = list.map(([ipc, bns, topic], i) => {
+      const [a, b] = mode === 'ipc' ? [ipc, bns] : [bns, ipc];
+      return `<tr data-i="${data.indexOf(list[i])}" tabindex="0"><td class="n">${esc(a)}</td><td class="n">${esc(b === '—' ? 'None' : b)}</td><td>${esc(topic)}</td></tr>`;
+    }).join('');
+    empty.hidden = list.length > 0;
+    // exact number typed → show the big answer
+    const exact = /^\d/.test(n) ? list.find(([ipc, bns]) => (mode === 'ipc' ? ipc.toLowerCase() === n : base(bns.replace(/\s/g, '')).toLowerCase() === n)) : null;
+    show(exact || (term && list.length === 1 ? list[0] : null));
+  }
+  rows.addEventListener('click', (e) => { const tr = (e.target as HTMLElement).closest('tr'); if (tr) { show(data[+tr.dataset.i!]); hit.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } });
+  rows.addEventListener('keydown', (e) => { if (e.key === 'Enter') (e.target as HTMLElement).click(); });
+  q.addEventListener('input', draw);
+  document.querySelectorAll<HTMLButtonElement>('[data-m]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.m as 'ipc' | 'bns';
+    document.querySelectorAll('[data-m]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    q.placeholder = mode === 'ipc' ? 'Type a section, e.g. 420, or an offence, e.g. cheating' : 'Type a BNS section, e.g. 318, or an offence';
+    draw();
+  }));
+  draw();
+</script>

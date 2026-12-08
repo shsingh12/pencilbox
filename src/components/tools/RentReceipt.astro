@@ -1,0 +1,99 @@
+<section class="work plate" aria-label="Rent receipt generator">
+  <div class="iv">
+    <div class="iv-top">
+      <fieldset>
+        <legend>Tenant and landlord</legend>
+        <label>Tenant name (you) *<input class="field" data-k="tenant" autocomplete="name" /></label>
+        <label>Landlord name *<input class="field" data-k="owner" /></label>
+        <label>Landlord PAN<input class="field" data-k="pan" maxlength="10" autocapitalize="characters" placeholder="ABCDE1234F" /></label>
+        <p class="tx-note" id="rr-pan">Needed if the rent is more than ₹1,00,000 a year.</p>
+        <label>Rented house address *<textarea class="field" data-k="addr" rows="2"></textarea></label>
+      </fieldset>
+      <fieldset>
+        <legend>Rent</legend>
+        <label>Rent per month (₹) *<input class="field" data-k="rent" type="number" min="1" inputmode="numeric" /></label>
+        <div class="g2">
+          <label>From month *<input class="field" data-k="from" type="month" /></label>
+          <label>To month *<input class="field" data-k="to" type="month" /></label>
+        </div>
+        <label>Paid by<select class="field" data-k="mode"><option>UPI</option><option>Bank transfer</option><option>Cash</option><option>Cheque</option></select></label>
+        <label class="im-check"><input type="checkbox" data-k="stamp" /> Add a box for a revenue stamp (cash over ₹5,000)</label>
+        <label class="im-check"><input type="checkbox" id="rr-keep" checked /> Remember these details on this device</label>
+      </fieldset>
+    </div>
+    <div style="display:grid;gap:10px">
+      <div class="tx-card win" id="rr-sum"></div>
+      <button class="btn" type="button" id="rr-go" style="justify-self:start">Download receipts PDF</button>
+      <p class="im-msg" id="rr-msg" role="status"></p>
+      <p class="tx-note">One receipt per month, three to a page. Your landlord signs each one. Rent receipts back up an HRA claim under the old tax regime; your employer may ask for them.</p>
+    </div>
+  </div>
+</section>
+<script>
+  import { rupees, amountInWords, pdfWithFonts, wrap, PAN } from '../../scripts/money';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const KEY = 'pb.rent', root = document.querySelector<HTMLElement>('[aria-label="Rent receipt generator"]')!;
+  const f = (k: string) => root.querySelector<HTMLInputElement>(`[data-k="${k}"]`)!;
+  const v = (k: string) => f(k).value.trim();
+  const $ = (id: string) => document.getElementById(id)!;
+  const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const KEEP = ['tenant', 'owner', 'pan', 'addr', 'rent', 'mode'];
+  function months(): Date[] {
+    if (!v('from') || !v('to')) return [];
+    const [fy, fm] = v('from').split('-').map(Number), [ty, tm] = v('to').split('-').map(Number), out: Date[] = [];
+    for (let y = fy, m = fm; y < ty || (y === ty && m <= tm); m++) { if (m > 12) { m = 1; y++; if (y > ty) break; } out.push(new Date(y, m - 1, 1)); if (out.length > 36) break; }
+    return out;
+  }
+  function sum() {
+    const ms = months(), rent = +v('rent') || 0, total = ms.length * rent;
+    $('rr-sum').innerHTML = ms.length && rent ? `<h3>${ms.length} receipt${ms.length === 1 ? '' : 's'}</h3><div class="amt">${rupees(total)}</div><small>${rupees(rent)} a month</small>` : '<h3>Add the rent and months</h3>';
+    const yearly = rent * 12;
+    $('rr-pan').textContent = yearly > 100000 && !v('pan') ? `Your rent is ${rupees(yearly)} a year, so your employer will likely ask for the landlord’s PAN.` : 'Needed if the rent is more than ₹1,00,000 a year.';
+  }
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || '{}'); KEEP.forEach((k) => { if (s[k] != null) f(k).value = s[k]; });
+  } catch {}
+  // Default: the current financial year so far (April to this month).
+  const now = new Date(), fyStart = new Date(now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1, 3, 1);
+  if (!v('from')) f('from').value = ym(fyStart); if (!v('to')) f('to').value = ym(now);
+  root.addEventListener('input', sum); sum();
+  const say = (t: string, err = false) => { $('rr-msg').textContent = t; $('rr-msg').className = 'im-msg' + (err ? ' err' : ''); };
+  $('rr-go').addEventListener('click', async () => {
+    const ms = months(), rent = +v('rent');
+    const miss = [!v('tenant') && 'your name', !v('owner') && 'landlord name', !v('addr') && 'address', !(rent > 0) && 'rent', !ms.length && 'the months'].filter(Boolean);
+    if (miss.length) return say(`Add ${miss.join(', ')}.`, true);
+    if (v('pan') && !PAN.test(v('pan').toUpperCase())) return say('That PAN doesn’t look right. It should look like ABCDE1234F.', true);
+    say('Making your receipts…');
+    try {
+      const { pdf, rgb, font, bold } = await pdfWithFonts();
+      const W = 595.28, H = 841.89, M = 36, BH = (H - 2 * M - 20) / 3, INK = rgb(0.12, 0.11, 0.29), MUTE = rgb(0.38, 0.37, 0.52), LINE = rgb(0.8, 0.81, 0.9);
+      let page = pdf.addPage([W, H]);
+      ms.forEach((m, i) => {
+        if (i && i % 3 === 0) page = pdf.addPage([W, H]);
+        const top = H - M - (i % 3) * (BH + 10), x = M, w = W - 2 * M;
+        page.drawRectangle({ x, y: top - BH, width: w, height: BH, borderColor: LINE, borderWidth: 1, borderDashArray: [4, 3] });
+        const t = (s: string, xx: number, yy: number, o: { size?: number; b?: boolean; c?: any; right?: boolean } = {}) => {
+          const fn = o.b ? bold : font, sz = o.size ?? 10; page.drawText(s, { x: o.right ? xx - fn.widthOfTextAtSize(s, sz) : xx, y: yy, size: sz, font: fn, color: o.c ?? INK });
+        };
+        const month = m.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }), last = new Date(m.getFullYear(), m.getMonth() + 1, 0);
+        t('RENT RECEIPT', x + 16, top - 26, { size: 13, b: true });
+        t(month, x + w - 16, top - 26, { size: 11, b: true, right: true });
+        t(`Receipt no. ${i + 1}  ·  Date: ${last.toLocaleDateString('en-IN')}`, x + 16, top - 42, { size: 8.5, c: MUTE });
+        const body = `Received ${rupees(rent)} (${amountInWords(rent)}) from ${v('tenant')} towards rent for ${month} for the property at ${v('addr').replace(/\n/g, ', ')}. Paid by ${v('mode')}.`;
+        let yy = top - 64; wrap(body, font, 10, w - 32).forEach((l) => { t(l, x + 16, yy); yy -= 14; });
+        t(`Landlord: ${v('owner')}`, x + 16, top - BH + 46, { b: true });
+        if (v('pan')) t(`PAN: ${v('pan').toUpperCase()}`, x + 16, top - BH + 31, { size: 9.5, c: MUTE });
+        const sx = x + w - 16;
+        if (f('stamp').checked) { page.drawRectangle({ x: sx - 210, y: top - BH + 24, width: 50, height: 56, borderColor: LINE, borderWidth: 1 }); t('Revenue', sx - 202, top - BH + 50, { size: 7, c: MUTE }); t('stamp', sx - 197, top - BH + 41, { size: 7, c: MUTE }); }
+        page.drawLine({ start: { x: sx - 140, y: top - BH + 40 }, end: { x: sx, y: top - BH + 40 }, thickness: 0.8, color: INK });
+        t('Landlord’s signature', sx, top - BH + 26, { size: 8.5, c: MUTE, right: true });
+      });
+      const blob = new Blob([await pdf.save()], { type: 'application/pdf' });
+      if (($('rr-keep') as HTMLInputElement).checked) { const s: Record<string, string> = {}; KEEP.forEach((k) => (s[k] = f(k).value)); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
+      else try { localStorage.removeItem(KEY); } catch {}
+      recordUse('rent-receipt-generator'); say(`${ms.length} receipt${ms.length === 1 ? '' : 's'} ready.`);
+      if (!(await saveFile(`rent-receipts-${v('from')}-to-${v('to')}.pdf`, blob))) say('Download was cancelled. Tap the button again.', true);
+    } catch { say('Couldn’t make the PDF. Check your connection and try again.', true); }
+  });
+</script>

@@ -1,0 +1,127 @@
+<section class="work plate" aria-label="Rotate PDF pages">
+  <style is:global>
+    .rp-grid{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+    .rp-grid li{min-width:0;overflow:hidden;display:grid;gap:6px;justify-items:center;padding:8px;border-radius:var(--r-sm);background:var(--peri-100)}
+    .rp-grid button.pg{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;width:100%;aspect-ratio:1;background:#fff;border-radius:8px}
+    .rp-grid button.pg:focus-visible{outline:3px solid var(--peri-700)}
+    .rp-grid canvas{max-width:86%;max-height:86%;box-shadow:0 2px 6px rgba(30,27,75,.2);transition:transform .2s}
+    .rp-grid small{font-weight:800}
+    .rp-grid li.on{background:#FFE7B8}
+  </style>
+  <label class="drop" id="rp-drop" for="rp-in">
+    <img src="../icons/rotate.svg" alt="" width="64" height="64" />
+    <b>Add a PDF</b>
+    <span class="muted">Fix sideways or upside-down pages</span>
+  </label>
+  <input id="rp-in" class="sr" type="file" accept="application/pdf,.pdf" />
+  <p class="msg" id="rp-msg" role="status"></p>
+  <div id="rp-opts" hidden>
+    <p style="font-weight:800;margin-top:14px" id="rp-file"></p>
+    <p class="muted" style="font-weight:700;font-size:14px">Tap a page to turn it right. Or turn every page at once:</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <button class="chip" type="button" id="rp-all-l">↺ All left</button>
+      <button class="chip" type="button" id="rp-all-r">↻ All right</button>
+      <button class="chip" type="button" id="rp-reset">Reset</button>
+    </div>
+    <ul class="rp-grid" id="rp-grid"></ul>
+    <p class="muted" id="rp-more" style="font-weight:700;margin-top:10px" hidden></p>
+    <div class="bar">
+      <span class="muted" id="rp-sum"></span>
+      <button class="btn go" type="button" id="rp-go">Save PDF</button>
+    </div>
+  </div>
+  <div class="done" id="rp-done" hidden>
+    <b>Done! Your PDF is saved.</b>
+    <span id="rp-out"></span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="rp-dl">Download again</button></div>
+  </div>
+</section>
+<script>
+  import { PDFDocument, degrees } from 'pdf-lib';
+  import * as pdfjs from 'pdfjs-dist';
+  import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerUrl.replace(/^\//, '../'), location.href).href;
+
+  const MAX_THUMBS = 120;
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const msg = $('rp-msg'), go = $<HTMLButtonElement>('rp-go'), grid = $('rp-grid');
+  const say = (t: string, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
+  let file: File | null = null, bytes: ArrayBuffer | null = null, turn: number[] = [], out: Blob | null = null, outName = '', job = 0;
+  const base = () => (file?.name || 'document').replace(/\.pdf$/i, '').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'document';
+
+  async function pick(f?: File) {
+    if (!f) return;
+    $('rp-done').hidden = true; say('');
+    if (!(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) return say('Choose a PDF file.', true);
+    const run = ++job;
+    try {
+      bytes = await f.arrayBuffer();
+      await PDFDocument.load(bytes); // fails early on locked or damaged files
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes.slice(0)) }).promise;
+      file = f; turn = Array(doc.numPages).fill(0);
+      $('rp-file').textContent = `${f.name} · ${doc.numPages} page${doc.numPages === 1 ? '' : 's'} · ${prettySize(f.size)}`;
+      grid.innerHTML = turn.slice(0, MAX_THUMBS).map((_, i) => `<li data-i="${i}"><button class="pg" type="button" aria-label="Turn page ${i + 1} right"><canvas width="1" height="1"></canvas></button><small>Page ${i + 1}</small></li>`).join('');
+      $('rp-more').hidden = doc.numPages <= MAX_THUMBS;
+      $('rp-more').textContent = `Showing the first ${MAX_THUMBS} pages. “All left” and “All right” turn every page.`;
+      $('rp-opts').hidden = false; sum();
+      for (let i = 0; i < Math.min(doc.numPages, MAX_THUMBS); i++) {
+        if (run !== job) return;
+        const page = await doc.getPage(i + 1), v0 = page.getViewport({ scale: 1 });
+        const v = page.getViewport({ scale: 160 / Math.max(v0.width, v0.height) });
+        const c = grid.querySelector<HTMLCanvasElement>(`li[data-i="${i}"] canvas`)!;
+        c.width = Math.ceil(v.width); c.height = Math.ceil(v.height);
+        const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: g, viewport: v }).promise; page.cleanup();
+      }
+    } catch (e) {
+      $('rp-opts').hidden = true;
+      say(/encrypt|password/i.test(String(e)) ? 'This PDF is locked with a password. Unlock it first.' : 'Can’t read this PDF. It may be damaged.', true);
+    }
+  }
+  function draw() {
+    grid.querySelectorAll<HTMLElement>('li').forEach((li) => {
+      const t = turn[+li.dataset.i!];
+      li.classList.toggle('on', t % 360 !== 0);
+      li.querySelector('canvas')!.style.transform = `rotate(${t}deg)`;
+    });
+    sum();
+  }
+  function sum() {
+    const n = turn.filter((t) => t % 360 !== 0).length;
+    $('rp-sum').textContent = n ? `${n} page${n === 1 ? '' : 's'} turned` : 'No pages turned yet';
+    go.disabled = !n;
+  }
+  grid.addEventListener('click', (e) => {
+    const li = (e.target as HTMLElement).closest('li'); if (!li) return;
+    turn[+li.dataset.i!] += 90; draw();
+  });
+  $('rp-all-l').addEventListener('click', () => { turn = turn.map((t) => t - 90); draw(); });
+  $('rp-all-r').addEventListener('click', () => { turn = turn.map((t) => t + 90); draw(); });
+  $('rp-reset').addEventListener('click', () => { turn = turn.map(() => 0); draw(); });
+  const inp = $<HTMLInputElement>('rp-in');
+  inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('rp-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+
+  go.addEventListener('click', async () => {
+    if (!bytes) return;
+    go.disabled = true; go.textContent = 'Saving…'; say('');
+    try {
+      const doc = await PDFDocument.load(bytes);
+      doc.getPages().forEach((p, i) => {
+        const add = ((turn[i] % 360) + 360) % 360;
+        if (add) p.setRotation(degrees((p.getRotation().angle + add) % 360));
+      });
+      out = new Blob([await doc.save()], { type: 'application/pdf' }); outName = `${base()}-rotated.pdf`;
+      recordUse('rotate-pages');
+      $('rp-out').textContent = `${outName} · ${prettySize(out.size)}`; $('rp-done').hidden = false;
+      if (!(await saveFile(outName, out))) say('Download was cancelled. Tap “Download again”.', true);
+    } catch { say('Something went wrong while saving. Try again.', true); }
+    finally { go.textContent = 'Save PDF'; sum(); }
+  });
+  $('rp-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+</script>

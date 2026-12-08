@@ -1,0 +1,54 @@
+<section class="work plate" aria-label="Percentage calculator">
+  <style is:global>
+    .pc{display:grid;gap:14px}
+    @media(min-width:900px){.pc{grid-template-columns:1fr 1fr}}
+    .pc-card{display:grid;gap:10px;padding:16px;border-radius:var(--r-md);background:#fff}
+    .pc-card h3{font-size:16px}
+    .pc-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:800}
+    .pc-row .field{width:110px;min-height:44px;padding:8px 10px}
+    .pc-ans{font:800 24px/1.2 var(--display);color:var(--ink)}
+    .pc-ans small{display:block;font:700 13px var(--body);color:var(--ink-muted);margin-top:4px}
+  </style>
+  <div class="pc">
+    <div class="pc-card">
+      <h3>What is X% of Y?</h3>
+      <div class="pc-row"><span>What is</span><input class="field" data-c="a1" type="number" inputmode="decimal" placeholder="15" /><span>% of</span><input class="field" data-c="a2" type="number" inputmode="decimal" placeholder="2000" /><span>?</span></div>
+      <div class="pc-ans" id="pc-a" aria-live="polite">–</div>
+    </div>
+    <div class="pc-card">
+      <h3>X is what % of Y? (marks, scores)</h3>
+      <div class="pc-row"><input class="field" data-c="b1" type="number" inputmode="decimal" placeholder="432" /><span>is what % of</span><input class="field" data-c="b2" type="number" inputmode="decimal" placeholder="500" /><span>?</span></div>
+      <div class="pc-ans" id="pc-b" aria-live="polite">–</div>
+    </div>
+    <div class="pc-card">
+      <h3>% increase or decrease</h3>
+      <div class="pc-row"><span>From</span><input class="field" data-c="c1" type="number" inputmode="decimal" placeholder="40000" /><span>to</span><input class="field" data-c="c2" type="number" inputmode="decimal" placeholder="46000" /></div>
+      <div class="pc-ans" id="pc-c" aria-live="polite">–</div>
+    </div>
+    <div class="pc-card">
+      <h3>Add or take off a %</h3>
+      <div class="pc-row"><input class="field" data-c="d1" type="number" inputmode="decimal" placeholder="1500" /><select class="field" data-c="d3" style="width:auto"><option value="+">plus</option><option value="-">minus</option></select><input class="field" data-c="d2" type="number" inputmode="decimal" placeholder="10" /><span>%</span></div>
+      <div class="pc-ans" id="pc-d" aria-live="polite">–</div>
+    </div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const v = (k: string) => { const e = document.querySelector<HTMLInputElement>(`[data-c="${k}"]`)!; return e.value === '' ? NaN : +e.value; };
+  const f = (n: number) => (Math.round(n * 100) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  let used = false;
+  function draw() {
+    const set = (id: string, html: string) => (document.getElementById(id)!.innerHTML = html);
+    const a1 = v('a1'), a2 = v('a2'), b1 = v('b1'), b2 = v('b2'), c1 = v('c1'), c2 = v('c2'), d1 = v('d1'), d2 = v('d2');
+    const plus = document.querySelector<HTMLSelectElement>('[data-c="d3"]')!.value === '+';
+    set('pc-a', isFinite(a1) && isFinite(a2) ? `${f((a1 / 100) * a2)}<small>${f(a1)}% of ${f(a2)}</small>` : '–');
+    set('pc-b', isFinite(b1) && isFinite(b2) && b2 !== 0 ? `${f((b1 / b2) * 100)}%<small>${f(b1)} out of ${f(b2)}</small>` : '–');
+    if (isFinite(c1) && isFinite(c2) && c1 !== 0) {
+      const ch = ((c2 - c1) / Math.abs(c1)) * 100;
+      set('pc-c', `${ch >= 0 ? '+' : '−'}${f(Math.abs(ch))}%<small>${ch >= 0 ? 'Increase' : 'Decrease'} of ${f(Math.abs(c2 - c1))}</small>`);
+    } else set('pc-c', isFinite(c1) && c1 === 0 ? '–<small>Can’t work out a % change from 0</small>' : '–');
+    set('pc-d', isFinite(d1) && isFinite(d2) ? `${f(d1 * (1 + (plus ? d2 : -d2) / 100))}<small>${plus ? 'Added' : 'Took off'} ${f(Math.abs(d1 * d2 / 100))}</small>` : '–');
+    if (!used && [a1, b1, c1, d1].some(isFinite)) { recordUse('percentage-calculator'); used = true; }
+  }
+  document.querySelectorAll('[data-c]').forEach((e) => e.addEventListener('input', draw));
+</script>

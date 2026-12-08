@@ -1,0 +1,120 @@
+<section class="work plate" aria-label="Screen recorder">
+  <style is:global>
+    .sr2{display:grid;gap:18px}
+    @media(min-width:900px){.sr2{grid-template-columns:1fr 1.4fr;align-items:start}}
+    .sr2-opts{display:grid;gap:10px}
+    .sr2-opts label.ck{display:flex;gap:10px;align-items:center;font-weight:800;min-height:40px}
+    .sr2-opts input[type=checkbox]{width:22px;height:22px;accent-color:var(--peri-700)}
+    .sr2-stage{position:relative;background:#1E1F4B;border-radius:var(--r-md);overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center;color:#C9CCFF;font-weight:800}
+    .sr2-stage video,.sr2-stage canvas{width:100%;height:100%;object-fit:contain;display:block}
+    .sr2-rec{position:absolute;left:12px;top:12px;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.55);color:#fff;padding:6px 12px;border-radius:var(--pill);font:800 14px ui-monospace,Menlo,monospace}
+    .sr2-rec i{width:10px;height:10px;border-radius:50%;background:#FF4D4D;animation:srblink 1s infinite}
+    @keyframes srblink{50%{opacity:.25}}
+    .sr2-count{position:absolute;inset:0;display:grid;place-items:center;font:800 96px var(--display);color:#fff;background:rgba(30,31,75,.6)}
+    .sr2-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+    .sr2-list li{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:var(--r-sm);background:#fff;font-weight:700;font-size:14px}
+    .sr2-list li span{flex:1}
+  </style>
+  <div class="sr2">
+    <div class="sr2-opts">
+      <label class="ck"><input type="checkbox" id="sr-mic" checked /> Record my voice (microphone)</label>
+      <label class="ck"><input type="checkbox" id="sr-sys" checked /> Include sound from the screen or tab</label>
+      <label class="ck"><input type="checkbox" id="sr-cam" /> Show my face in a corner (webcam)</label>
+      <label class="ck"><input type="checkbox" id="sr-cd" checked /> 3-second countdown</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+        <button class="btn" type="button" id="sr-start">● Start recording</button>
+        <button class="btn ghost" type="button" id="sr-pause" hidden>Pause</button>
+        <button class="btn ghost" type="button" id="sr-stop" hidden>■ Stop</button>
+      </div>
+      <p class="im-msg" id="sr-msg" role="status"></p>
+      <p class="tx-note">Works on computers in Chrome, Edge, Firefox and Safari. Phones don’t allow websites to record the screen; use your phone’s built-in screen recorder instead.</p>
+    </div>
+    <div style="display:grid;gap:12px">
+      <div class="sr2-stage" id="sr-stage"><span>Your recording shows here</span></div>
+      <ul class="sr2-list" id="sr-list"></ul>
+    </div>
+  </div>
+</section>
+<script>
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const msg = $('sr-msg'); const say = (s: string, err = false) => { msg.textContent = s; msg.className = 'im-msg' + (err ? ' err' : ''); };
+  let rec: MediaRecorder | null = null, streams: MediaStream[] = [], chunks: Blob[] = [], t0 = 0, paused = 0, pauseAt = 0, tick = 0, raf = 0, ac: AudioContext | null = null;
+  const TYPES = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  const mime = () => TYPES.find((t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t)) || '';
+  const stopAll = () => { streams.forEach((s) => s.getTracks().forEach((t) => t.stop())); streams = []; cancelAnimationFrame(raf); clearInterval(tick); ac?.close().catch(() => {}); ac = null; };
+  const fmt = (ms: number) => { const s = Math.floor(ms / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+  const ui = (state: 'idle' | 'rec' | 'paused') => { $('sr-start').hidden = state !== 'idle'; $('sr-pause').hidden = $('sr-stop').hidden = state === 'idle'; $('sr-pause').textContent = state === 'paused' ? 'Resume' : 'Pause'; document.querySelectorAll<HTMLInputElement>('.sr2-opts input').forEach((i) => (i.disabled = state !== 'idle')); };
+
+  $('sr-start').addEventListener('click', async () => {
+    if (!navigator.mediaDevices?.getDisplayMedia) { say('This browser can’t record the screen. Try Chrome or Edge on a computer.', true); return; }
+    let screen: MediaStream;
+    try { screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: $('sr-sys').checked }); }
+    catch (e) { say((e as Error).name === 'NotAllowedError' ? 'Screen sharing was cancelled or blocked.' : 'Couldn’t start screen capture here. Open the page in its own tab and try again.', true); return; }
+    streams = [screen];
+    let mic: MediaStream | null = null, cam: MediaStream | null = null;
+    if ($('sr-mic').checked) { try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); streams.push(mic); } catch { say('Microphone blocked. Recording without your voice.', true); } }
+    if ($('sr-cam').checked) { try { cam = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } }); streams.push(cam); } catch { say('Webcam blocked. Recording without it.', true); } }
+    // video: the screen alone, or screen + webcam drawn onto a canvas
+    const stage = $('sr-stage'); stage.innerHTML = '';
+    let videoTrack: MediaStreamTrack;
+    const sv = document.createElement('video'); sv.muted = true; sv.playsInline = true; sv.srcObject = new MediaStream(screen.getVideoTracks()); await sv.play().catch(() => {});
+    if (cam) {
+      const cv = document.createElement('video'); cv.muted = true; cv.playsInline = true; cv.srcObject = cam; await cv.play().catch(() => {});
+      const c = document.createElement('canvas'), x = c.getContext('2d')!;
+      const s = screen.getVideoTracks()[0].getSettings(); c.width = s.width || 1920; c.height = s.height || 1080;
+      const draw = () => {
+        if (sv.videoWidth && (c.width !== sv.videoWidth || c.height !== sv.videoHeight)) { c.width = sv.videoWidth; c.height = sv.videoHeight; }
+        x.drawImage(sv, 0, 0, c.width, c.height);
+        const d = Math.round(Math.min(c.width, c.height) * 0.24), px = c.width - d - 32, py = c.height - d - 32;
+        x.save(); x.beginPath(); x.arc(px + d / 2, py + d / 2, d / 2, 0, Math.PI * 2); x.closePath(); x.clip();
+        const vw = cv.videoWidth || 4, vh = cv.videoHeight || 3, k = Math.max(d / vw, d / vh);
+        x.translate(px + d / 2, py + d / 2); x.scale(-1, 1); x.drawImage(cv, (-vw * k) / 2, (-vh * k) / 2, vw * k, vh * k); x.restore();
+        x.lineWidth = Math.max(4, d * 0.03); x.strokeStyle = '#fff'; x.beginPath(); x.arc(px + d / 2, py + d / 2, d / 2, 0, Math.PI * 2); x.stroke();
+        raf = requestAnimationFrame(draw);
+      };
+      draw(); videoTrack = c.captureStream(30).getVideoTracks()[0]; stage.append(c);
+    } else { videoTrack = screen.getVideoTracks()[0]; stage.append(sv); }
+    // audio: mix screen sound and mic into one track
+    const audioIn = [screen, mic].filter((s): s is MediaStream => !!s && s.getAudioTracks().length > 0);
+    let audioTracks: MediaStreamTrack[] = [];
+    if (audioIn.length === 1) audioTracks = audioIn[0].getAudioTracks();
+    else if (audioIn.length > 1) { ac = new AudioContext(); const dest = ac.createMediaStreamDestination(); audioIn.forEach((s) => ac!.createMediaStreamSource(s).connect(dest)); audioTracks = dest.stream.getAudioTracks(); }
+    const out = new MediaStream([videoTrack, ...audioTracks]);
+    screen.getVideoTracks()[0].addEventListener('ended', () => rec?.state !== 'inactive' && rec?.stop());
+    // countdown
+    if ($('sr-cd').checked) { const cd = document.createElement('div'); cd.className = 'sr2-count'; stage.append(cd); for (const n of [3, 2, 1]) { cd.textContent = String(n); await new Promise((r) => setTimeout(r, 1000)); } cd.remove(); }
+    chunks = []; const type = mime();
+    try { rec = new MediaRecorder(out, type ? { mimeType: type, videoBitsPerSecond: 4_000_000 } : undefined); }
+    catch { say('This browser can’t save screen recordings.', true); stopAll(); return; }
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => finish(rec!.mimeType || type);
+    rec.start(1000); t0 = Date.now(); paused = 0;
+    const badge = document.createElement('div'); badge.className = 'sr2-rec'; badge.innerHTML = '<i></i><span>00:00</span>'; stage.append(badge);
+    tick = window.setInterval(() => { if (rec?.state === 'recording') badge.querySelector('span')!.textContent = fmt(Date.now() - t0 - paused); }, 250);
+    ui('rec'); say('Recording… tap Stop when you’re done.');
+  });
+  $('sr-pause').addEventListener('click', () => {
+    if (!rec) return;
+    if (rec.state === 'recording') { rec.pause(); pauseAt = Date.now(); ui('paused'); say('Paused.'); }
+    else if (rec.state === 'paused') { rec.resume(); paused += Date.now() - pauseAt; ui('rec'); say('Recording…'); }
+  });
+  $('sr-stop').addEventListener('click', () => { if (rec && rec.state !== 'inactive') rec.stop(); });
+  function finish(type: string) {
+    const dur = Date.now() - t0 - paused; stopAll(); ui('idle');
+    const blob = new Blob(chunks, { type: type.split(';')[0] || 'video/webm' }), ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+    const url = URL.createObjectURL(blob), stage = $('sr-stage'); stage.innerHTML = '';
+    const v = document.createElement('video'); v.src = url; v.controls = true; v.playsInline = true; stage.append(v);
+    const name = `screen-recording-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.${ext}`;
+    const li = document.createElement('li'), sp = document.createElement('span'), b = document.createElement('button');
+    sp.textContent = `${fmt(dur)} · ${prettySize(blob.size)} · ${ext.toUpperCase()}`; b.className = 'btn small'; b.type = 'button'; b.textContent = 'Download';
+    b.addEventListener('click', () => saveFile(name, blob));
+    const pv = document.createElement('button'); pv.className = 'btn small ghost'; pv.type = 'button'; pv.textContent = 'Play';
+    pv.addEventListener('click', () => { stage.innerHTML = ''; const vv = document.createElement('video'); vv.src = url; vv.controls = true; vv.autoplay = true; stage.append(vv); });
+    li.append(sp, pv, b); $('sr-list').prepend(li);
+    say(ext === 'webm' ? 'Done. Saved as WebM, which plays in Chrome, VLC and on YouTube.' : 'Done. Tap Download to save it.');
+    recordUse('screen-recorder');
+  }
+  addEventListener('beforeunload', (e) => { if (rec && rec.state !== 'inactive') e.preventDefault(); });
+</script>

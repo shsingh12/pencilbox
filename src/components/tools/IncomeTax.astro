@@ -1,0 +1,84 @@
+<section class="work plate" aria-label="Income tax calculator">
+  <style is:global>
+    .tx{display:grid;gap:22px}
+    @media(min-width:900px){.tx{grid-template-columns:1fr 1.1fr;align-items:start}}
+    .tx-in{display:grid;gap:12px}
+    .tx-in label{display:grid;gap:4px;font-size:13px}
+    .tx-in .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .tx-in details{border-radius:var(--r-md);background:rgba(255,255,255,.7);padding:12px 14px}
+    .tx-in summary{font-weight:800;cursor:pointer;min-height:36px;display:flex;align-items:center}
+    .tx-in details .two{margin-top:10px}
+    .tx-out{display:grid;gap:12px}
+    .tx-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .tx-card{border-radius:var(--r-md);padding:16px;background:#fff;border:3px solid transparent;display:grid;gap:4px}
+    .tx-card.win{border-color:var(--ok);background:#F2FCF6}
+    .tx-card h3{font-size:16px}
+    .tx-card .amt{font:800 clamp(26px,5vw,36px)/1.05 var(--display)}
+    .tx-card small{font-weight:700;color:var(--ink-muted)}
+    .tx-win{font:800 19px/1.3 var(--display);padding:14px 16px;border-radius:var(--r-md);background:#DDF9E7}
+    .tx-break{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border-radius:var(--r-md);overflow:hidden}
+    .tx-break th,.tx-break td{padding:9px 12px;text-align:right;border-top:1px solid var(--peri-100)}
+    .tx-break th:first-child,.tx-break td:first-child{text-align:left}
+    .tx-break thead th{background:var(--peri-100);border-top:0}
+    .tx-note{font-size:13px;font-weight:700;color:var(--ink-muted)}
+    @media(max-width:420px){.tx-cards{grid-template-columns:1fr}}
+  </style>
+  <div class="tx">
+    <div class="tx-in">
+      <label>Total yearly income (₹)<input class="field" id="tx-inc" type="number" inputmode="numeric" min="0" step="1000" placeholder="e.g. 1200000" /></label>
+      <div class="two">
+        <label>Income type<select class="field" id="tx-sal"><option value="1">Salary or pension</option><option value="0">Business or other</option></select></label>
+        <label>Your age<select class="field" id="tx-age"><option value="below60">Below 60</option><option value="60to79">60 to 79</option><option value="80plus">80 or above</option></select></label>
+      </div>
+      <details id="tx-ded">
+        <summary>Deductions (old regime only)</summary>
+        <div class="two">
+          <label>80C investments (max 1.5 L)<input class="field" data-k="d80c" type="number" inputmode="numeric" min="0" placeholder="PPF, ELSS, EPF, LIC" /></label>
+          <label>Health insurance (80D)<input class="field" data-k="d80d" type="number" inputmode="numeric" min="0" placeholder="Premium paid" /></label>
+          <label>HRA exemption<input class="field" data-k="hra" type="number" inputmode="numeric" min="0" placeholder="Exempt amount" /></label>
+          <label>Home loan interest (max 2 L)<input class="field" data-k="homeLoan" type="number" inputmode="numeric" min="0" placeholder="Self-occupied" /></label>
+          <label>Own NPS (max 50,000)<input class="field" data-k="nps" type="number" inputmode="numeric" min="0" placeholder="80CCD(1B)" /></label>
+          <label>Other deductions<input class="field" data-k="other" type="number" inputmode="numeric" min="0" placeholder="80E, 80G, 80TTA…" /></label>
+        </div>
+      </details>
+      <label>Employer’s NPS contribution (both regimes)<input class="field" data-k="employerNps" type="number" inputmode="numeric" min="0" placeholder="0" /></label>
+      <p class="tx-note">For FY 2026-27 (AY 2027-28). Budget 2026 kept both regimes’ slabs the same as last year. Estimates only: it doesn’t cover capital gains, special-rate income or every exemption.</p>
+    </div>
+    <div class="tx-out" id="tx-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { computeTax, inr, type TaxInput } from '../../scripts/tax';
+  import { recordUse } from '../../scripts/store';
+  const KEY = 'pb.tax';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const out = $('tx-out');
+  let used = false;
+  const st: Record<string, string> = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } })();
+  const fields = [$('tx-inc'), $('tx-sal'), $('tx-age'), ...document.querySelectorAll<HTMLInputElement>('[data-k]')] as HTMLInputElement[];
+  const key = (el: HTMLInputElement) => el.dataset.k || el.id;
+  fields.forEach((el) => { if (st[key(el)] != null) el.value = st[key(el)]; });
+  if (Object.keys(st).some((k) => ['d80c', 'd80d', 'hra', 'homeLoan', 'nps', 'other'].includes(k) && +st[k] > 0)) $<HTMLDetailsElement>('tx-ded').open = true;
+  const num = (v: string) => Math.max(0, Number(v) || 0);
+
+  function draw() {
+    const income = num($('tx-inc').value);
+    if (!income) { out.innerHTML = '<p style="font-weight:800">Enter your yearly income to compare both regimes.</p>'; return; }
+    const d = (k: string) => num((document.querySelector(`[data-k="${k}"]`) as HTMLInputElement).value);
+    const input: TaxInput = { income, salaried: $('tx-sal').value === '1', age: $('tx-age').value as TaxInput['age'], d80c: d('d80c'), d80d: d('d80d'), hra: d('hra'), homeLoan: d('homeLoan'), nps: d('nps'), other: d('other'), employerNps: d('employerNps') };
+    const n = computeTax(input, 'new'), o = computeTax(input, 'old');
+    const better = n.total <= o.total ? 'new' : 'old', diff = Math.abs(n.total - o.total);
+    const card = (r: typeof n, name: string) => `<div class="tx-card ${better === r.regime ? 'win' : ''}"><h3>${name}</h3><div class="amt">${inr(r.total)}</div><small>${inr(r.total / 12)} a month · ${income ? ((r.total / income) * 100).toFixed(1) : 0}% of income</small></div>`;
+    const row = (label: string, a: number, b: number) => `<tr><td>${label}</td><td>${inr(a)}</td><td>${inr(b)}</td></tr>`;
+    out.innerHTML = `<div class="tx-win">${diff < 1 ? 'Both regimes cost the same for you.' : `New regime is cheaper by ${inr(diff)}`.replace('New', better === 'new' ? 'New' : 'Old')}</div>
+      <div class="tx-cards">${card(n, 'New regime')}${card(o, 'Old regime')}</div>
+      <table class="tx-break"><thead><tr><th>How it adds up</th><th>New</th><th>Old</th></tr></thead><tbody>
+        ${row('Deductions', n.deductions, o.deductions)}${row('Taxable income', n.taxable, o.taxable)}${row('Tax on slabs', n.slabTax, o.slabTax)}
+        ${row('Rebate (87A)', -n.rebate, -o.rebate)}${n.surcharge || o.surcharge ? row('Surcharge', n.surcharge, o.surcharge) : ''}${row('Cess (4%)', n.cess, o.cess)}
+        <tr><th>Total tax</th><th>${inr(n.total)}</th><th>${inr(o.total)}</th></tr></tbody></table>
+      ${n.taxable > 1200000 && n.taxable <= 1275000 ? '<p class="tx-note">Marginal relief applied: just above ₹12 lakh, your new-regime tax can’t be more than the income above ₹12 lakh.</p>' : ''}`;
+    try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(fields.map((f) => [key(f), f.value])))); } catch {}
+  }
+  fields.forEach((el) => el.addEventListener('input', () => { if (!used && num($('tx-inc').value)) { recordUse('income-tax-calculator'); used = true; } draw(); }));
+  draw();
+</script>

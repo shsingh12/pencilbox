@@ -1,0 +1,53 @@
+<section class="work plate" aria-label="GST calculator">
+  <div class="tx">
+    <div class="tx-in">
+      <div class="chips" role="tablist" aria-label="Price type" style="flex-wrap:wrap">
+        <button class="chip" type="button" role="tab" data-mode="add" aria-selected="true">Add GST to a price</button>
+        <button class="chip" type="button" role="tab" data-mode="remove" aria-selected="false">Price already has GST</button>
+      </div>
+      <label><span id="gs-al">Price before GST (₹)</span><input class="field" id="gs-a" type="number" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 1000" /></label>
+      <div>
+        <p style="font-weight:800;font-size:13px;margin-bottom:6px">GST rate</p>
+        <div class="chips" role="group" aria-label="GST rate" style="flex-wrap:wrap">
+          {[5, 18, 40, 3, 0.25].map((r) => <button class="chip" type="button" data-rate={r} aria-pressed={r === 18 ? 'true' : 'false'} style="background:var(--peri-100)">{r}%</button>)}
+        </div>
+        <label style="margin-top:8px">Or type a rate (%)<input class="field" id="gs-r" type="number" inputmode="decimal" min="0" max="100" step="0.01" value="18" /></label>
+      </div>
+      <label>Sale is<select class="field" id="gs-s"><option value="in">Within the same state (CGST + SGST)</option><option value="out">To another state (IGST)</option></select></label>
+      <p class="tx-note">Since 22 September 2025 the main GST rates are 5% and 18%, with 40% for luxury and sin goods. Gold is 3%. Check your item’s HSN or SAC code for its exact rate.</p>
+    </div>
+    <div class="tx-out" id="gs-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let mode = 'add', used = false;
+  const rs = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  function draw() {
+    const out = $('gs-out'), A = +$('gs-a').value, R = +$('gs-r').value;
+    if (!($('gs-a').value !== '' && A >= 0) || !(R >= 0) || R > 100) { out.innerHTML = '<p style="font-weight:800">Enter a price to see the GST.</p>'; return; }
+    const base = mode === 'add' ? A : A / (1 + R / 100), gst = base * R / 100, total = base + gst;
+    const same = $('gs-s').value === 'in';
+    const row = (l: string, v: number, strong = false) => `<tr>${strong ? `<th>${l}</th><th>${rs(v)}</th>` : `<td>${l}</td><td>${rs(v)}</td>`}</tr>`;
+    out.innerHTML = `<div class="tx-cards">
+        <div class="tx-card"><h3>Price before GST</h3><div class="amt" style="font-size:26px">${rs(base)}</div></div>
+        <div class="tx-card win"><h3>Price with GST</h3><div class="amt" style="font-size:26px">${rs(total)}</div></div>
+      </div>
+      <table class="tx-break"><thead><tr><th>Breakdown</th><th>₹</th></tr></thead><tbody>
+        ${row('Price before GST', base)}
+        ${same ? row(`CGST (${R / 2}%)`, gst / 2) + row(`SGST (${R / 2}%)`, gst / 2) : row(`IGST (${R}%)`, gst)}
+        ${row('Total GST', gst, true)}${row('Price with GST', total, true)}</tbody></table>`;
+    if (!used && A > 0) { recordUse('gst-calculator'); used = true; }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.mode!;
+    document.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    $('gs-al').textContent = mode === 'add' ? 'Price before GST (₹)' : 'Price including GST (₹)'; draw();
+  }));
+  const sync = () => document.querySelectorAll<HTMLElement>('[data-rate]').forEach((x) => x.setAttribute('aria-pressed', String(+x.dataset.rate! === +$('gs-r').value)));
+  document.querySelectorAll<HTMLButtonElement>('[data-rate]').forEach((b) => b.addEventListener('click', () => { $('gs-r').value = b.dataset.rate!; sync(); draw(); }));
+  $('gs-r').addEventListener('input', () => { sync(); draw(); });
+  ['gs-a', 'gs-s'].forEach((i) => $(i).addEventListener('input', draw));
+  draw();
+</script>

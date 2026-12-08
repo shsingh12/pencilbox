@@ -1,0 +1,187 @@
+---
+import Base from '../layouts/Base.astro';
+import HeroArt from '../components/HeroArt.astro';
+import { GROUPS, CATS, siteTools, toolsInGroup, toolsInCat, iconFor, slugify, POPULAR, LIVE } from '../data/site';
+
+const total = siteTools.length;
+const lookup = Object.fromEntries(siteTools.map((t) => [t.slug, { n: t.short, i: iconFor(t) }]));
+const SHOW = 16;
+---
+<Base title="Pencil Box — free tools for study and work" description="Free online tools for Indian students and working people: merge and compress PDFs, resize exam photos, CGPA and attendance calculators, resume builder, GST invoices and more. No sign-up.">
+  <main>
+    <style is:global>
+      .hero{padding:28px 0 8px}
+      .hero .wrap{display:grid;gap:28px;align-items:center}
+      @media(min-width:900px){.hero .wrap{grid-template-columns:1.1fr .9fr}}
+      .hero p.sub{font-size:19px;font-weight:700;margin-top:12px;max-width:34ch}
+      .hero-search{position:relative;margin-top:22px;max-width:560px}
+      .hero-search .field{background:#fff;min-height:60px;border-radius:var(--pill);padding-left:54px;font-size:17px}
+      .hero-search svg{position:absolute;left:20px;top:19px}
+      .hero-search .sres{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:10;padding:8px;display:none}
+      .hero-search .sres.open{display:block}
+      .hero-search .sres a{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:12px;text-decoration:none;font-weight:800}
+      .hero-search .sres a:hover{background:var(--peri-100)}
+      .hero-search .sres small{display:block;font-weight:700;color:var(--ink-muted);font-size:12px}
+      .hero-search .sres p{padding:12px;color:var(--ink-muted)}
+      .facts{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:16px;font-weight:800;font-size:15px}
+      .facts span::before{content:"✓ ";}
+      /* Phones and tablets: the box sits beside the headline, the rest runs full width below. */
+      @media(max-width:899px){
+        .hero .wrap{grid-template-columns:1fr minmax(110px,36%);gap:0 10px;align-items:center}
+        .hero .hero-text{display:contents}
+        .hero h1{grid-column:1;grid-row:1}
+        .hero .art{grid-column:2;grid-row:1;max-width:240px;width:100%}
+        .hero .sub,.hero .hero-search,.hero .facts{grid-column:1 / -1}
+      }
+      @media(max-width:520px){.hero{padding-top:14px}.hero h1{font-size:clamp(28px,8.4vw,36px)}}
+      .panel{margin-top:28px}
+      .panel .plate{padding:20px 16px 22px}
+      @media(min-width:640px){.panel .plate{padding:26px 28px 28px}}
+      .mybox-empty{font-weight:700;color:var(--ink-muted);margin:-6px 0 14px}
+      .gtabs{margin-top:44px}
+      .gtabs p.who{font-weight:800;margin:4px 0 14px}
+      .more{display:flex;justify-content:center;margin-top:20px}
+      .comps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+      @media(min-width:640px){.comps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+      @media(min-width:1000px){.comps{grid-template-columns:repeat(4,minmax(0,1fr))}}
+      .comp{display:flex;align-items:center;gap:12px;padding:14px;border-radius:var(--r-md);background:var(--glass);text-decoration:none;box-shadow:var(--sh-plate);font-weight:800;line-height:1.2}
+      .comp img{width:46px;height:46px;flex:none;filter:drop-shadow(0 3px 3px rgba(30,27,75,.22))}
+      .comp small{display:block;color:var(--ink-muted);font-weight:700;font-size:13px}
+      .trust{display:grid;gap:14px;margin-top:56px}
+      @media(min-width:760px){.trust{grid-template-columns:repeat(3,1fr)}}
+      .trust div{padding:20px;border-radius:var(--r-md);background:rgba(255,255,255,.4)}
+      .trust b{display:block;font:800 19px var(--display);margin-bottom:4px}
+      .ask{margin-top:24px;padding:24px;display:grid;gap:14px;align-items:center}
+      @media(min-width:760px){.ask{grid-template-columns:1fr auto}}
+      .ask form{display:flex;gap:10px;flex-wrap:wrap}
+      .ask .field{flex:1 1 220px}
+      .ask .thanks{font-weight:800;color:var(--ok)}
+    </style>
+
+    <section class="hero">
+      <div class="wrap">
+        <div class="hero-text">
+          <h1>Every tool for study and work.</h1>
+          <p class="sub">Free. No sign-up. Works on your phone and laptop.</p>
+          <div class="hero-search" role="search">
+            <label class="sr" for="hq">Search tools</label>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1E1B4B" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+            <input id="hq" class="field" type="search" data-search-input aria-controls="hres" placeholder="Search, e.g. compress pdf" autocomplete="off" />
+            <div id="hres" class="sres plate solid"></div>
+          </div>
+          <div class="facts"><span>{total} tools</span><span>Phone and laptop</span><span>Files stay on your device*</span></div>
+        </div>
+        <HeroArt />
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="mybox-h">
+      <div class="wrap">
+        <div class="plate">
+          <div class="section-head"><h2 id="mybox-h">Popular tools</h2><a href="all-tools.html">All tools</a></div>
+          <div class="tiles">
+            {POPULAR.map((s) => <a class="tile" href={`tools/${s}.html`}><img src={lookup[s].i} alt="" width="64" height="64" loading="lazy" /><span>{lookup[s].n}</span></a>)}
+          </div>
+          <div id="pins-wrap" hidden>
+            <div class="section-head" style="margin-top:22px"><h2>Your pins</h2></div>
+            <div class="tiles" id="pins"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="gtabs" id="groups" aria-labelledby="groups-h">
+      <div class="wrap">
+        <div class="section-head"><h2 id="groups-h">Tools for you</h2></div>
+        <div class="chips" role="tablist" aria-label="Choose your group">
+          {GROUPS.map((g, i) => <button class="chip" role="tab" id={`tab-${g.id}`} aria-controls={`pane-${g.id}`} aria-selected={i === 0 ? 'true' : 'false'} data-group={g.id}>{g.name}</button>)}
+        </div>
+        {GROUPS.map((g, i) => {
+          const list = toolsInGroup(g.name);
+          return (
+            <div class="panel" style="margin-top:12px" role="tabpanel" id={`pane-${g.id}`} aria-labelledby={`tab-${g.id}`} hidden={i !== 0}>
+              <div class="plate">
+                <p class="who" style="margin-top:0">{g.who} · {list.length} tools</p>
+                <div class="tiles">
+                  {list.slice(0, SHOW).map((t) => <a class="tile" href={`tools/${t.slug}.html`}><img src={iconFor(t)} alt="" width="64" height="64" loading="lazy" /><span>{t.short}</span></a>)}
+                </div>
+                {list.length > SHOW && <div class="more"><a class="btn ghost" href={`all-tools.html#${g.id}`}>See all {list.length} {g.name} tools</a></div>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+
+    <section id="compartments" style="margin-top:56px" aria-labelledby="comp-h">
+      <div class="wrap">
+        <div class="section-head"><h2 id="comp-h">Browse by compartment</h2></div>
+        <div class="comps">
+          {CATS.map((c) => <a class="comp" href={`all-tools.html#${slugify(c)}`}><img src={`icons/cat-${slugify(c)}.svg`} alt="" width="46" height="46" loading="lazy" /><span>{c}<small>{toolsInCat(c).length} tools</small></span></a>)}
+        </div>
+      </div>
+    </section>
+
+    <section id="about">
+      <div class="wrap">
+        <div class="trust">
+          <div><b>Your files stay with you</b>Most tools run inside your browser, so files never leave your device. Tools that need our server say so before you start.</div>
+          <div><b>No sign-up, no limits on basics</b>Open a tool and use it. Your pins stay on this device only.</div>
+          <div><b>Made for Indian forms</b>Exam photo sizes, 75% attendance, CGPA, GST and UPI, built in from day one.</div>
+        </div>
+        <p style="margin-top:12px;font-size:14px;font-weight:700">*Except tools marked “Uses our server”, such as the plagiarism and AI checkers.</p>
+        <div class="ask plate" id="request">
+          <div><h2>Missing a tool?</h2><p class="muted" style="margin-top:4px">Tell us what you need. We read every request.</p></div>
+          <form id="askf">
+            <label class="sr" for="askq">Tool you need</label>
+            <input id="askq" class="field" required maxlength="120" placeholder="e.g. Hostel fee receipt maker" />
+            <button class="btn" type="submit">Send request</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="application/json" id="lookup" set:html={JSON.stringify(lookup).replace(/</g, '\\u003c')}></script>
+  <script>
+    import { pins, getGroup, setGroup } from '../scripts/store';
+    const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+    // Popular stays fixed. The visitor's pins show in their own row, only when there are some.
+    const lookup = JSON.parse(document.getElementById('lookup')!.textContent || '{}');
+    const mine = pins().filter((s) => lookup[s]);
+    if (mine.length) {
+      document.getElementById('pins')!.innerHTML = mine.map((s) => `<a class="tile" href="tools/${esc(s)}.html"><img src="${esc(lookup[s].i)}" alt="" width="64" height="64"><span>${esc(lookup[s].n)}</span></a>`).join('');
+      document.getElementById('pins-wrap')!.hidden = false;
+    }
+    // Group tabs, remembered on this device.
+    const tabs = [...document.querySelectorAll('[role=tab]')] as HTMLButtonElement[];
+    const pick = (id: string, focus = false) => {
+      tabs.forEach((t) => {
+        const on = t.dataset.group === id;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(`pane-${t.dataset.group}`)!.hidden = !on;
+        if (on && focus) t.focus();
+      });
+    };
+    const saved = getGroup();
+    if (saved && tabs.some((t) => t.dataset.group === saved)) pick(saved);
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => { pick(t.dataset.group!); setGroup(t.dataset.group!); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+      t.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+        pick(n.dataset.group!, true); setGroup(n.dataset.group!);
+      });
+    });
+    // Tool requests: kept on the device until the request endpoint exists.
+    const f = document.getElementById('askf') as HTMLFormElement;
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = (document.getElementById('askq') as HTMLInputElement).value.trim();
+      if (!v) return;
+      try { const k = 'pb.requests'; const a = JSON.parse(localStorage.getItem(k) || '[]'); a.push({ v, at: Date.now() }); localStorage.setItem(k, JSON.stringify(a)); } catch {}
+      f.innerHTML = '<p class="thanks">Got it. Thanks for telling us.</p>';
+    });
+  </script>
+</Base>

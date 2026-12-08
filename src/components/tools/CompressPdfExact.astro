@@ -1,0 +1,129 @@
+<section class="work plate" aria-label="Compress PDF to exact size">
+  <div class="im-grid">
+    <div class="im-row">
+      <label class="im-drop" id="cx-drop" for="cx-in" style="border-color:#B9D7FF;background:#F5F9FF"><img src="../icons/compress.svg" alt="" width="56" height="56" /><b>Add a PDF</b><span class="muted">Tap to choose, or drop it here</span></label>
+      <input id="cx-in" class="sr" type="file" accept="application/pdf,.pdf" />
+      <div id="cx-file" class="im-tip" hidden></div>
+      <div>
+        <p style="font-weight:800;margin-bottom:6px">Make it smaller than</p>
+        <div class="chips" role="group" aria-label="Target size" style="flex-wrap:wrap">
+          {[100, 200, 300, 500, 1024, 2048].map((k) => <button class="chip" type="button" data-kb={k} aria-pressed={k === 200 ? 'true' : 'false'} style="background:var(--peri-100)">{k >= 1024 ? `${k / 1024} MB` : `${k} KB`}</button>)}
+        </div>
+        <label style="display:grid;gap:4px;font-size:13px;margin-top:8px">Or type a limit (KB)<input class="field" id="cx-max" type="number" min="20" max="50000" value="200" inputmode="numeric" /></label>
+      </div>
+      <button class="btn" type="button" id="cx-go" disabled>Compress to this size</button>
+      <div class="cp-prog" id="cx-prog" hidden><i id="cx-pi"></i></div>
+      <p class="im-msg" id="cx-msg" role="status"></p>
+    </div>
+    <div class="im-res" id="cx-res" hidden aria-live="polite"></div>
+  </div>
+  <style is:global>
+    .cp-prog{margin-top:4px;height:12px;border-radius:99px;background:var(--peri-100);overflow:hidden}
+    .cp-prog i{display:block;height:100%;width:0;background:var(--peri-700);transition:width .2s}
+  </style>
+</section>
+<script>
+  import { PDFDocument } from 'pdf-lib';
+  import * as pdfjs from 'pdfjs-dist';
+  import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerUrl.replace(/^\//, '../'), location.href).href;
+
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const go = $<HTMLButtonElement>('cx-go'), max = $('cx-max'), msg = $('cx-msg');
+  let file: File | null = null, out: Blob | null = null, outName = '';
+  const say = (t: string, err = false) => { msg.textContent = t; msg.className = 'im-msg' + (err ? ' err' : ''); };
+  const prog = (p: number) => { $('cx-prog').hidden = p < 0; $('cx-pi').style.width = `${Math.round(Math.max(0, p) * 100)}%`; };
+  document.querySelectorAll<HTMLButtonElement>('[data-kb]').forEach((b) => b.addEventListener('click', () => {
+    max.value = b.dataset.kb!; document.querySelectorAll('[data-kb]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  max.addEventListener('input', () => document.querySelectorAll<HTMLElement>('[data-kb]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.kb === max.value))));
+  function pick(f?: File) {
+    if (!f) return;
+    if (!(f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'))) return say('That’s not a PDF. Choose a .pdf file.', true);
+    file = f; out = null; $('cx-res').hidden = true; say('');
+    const box = $('cx-file'); box.hidden = false; box.textContent = `${f.name} · ${prettySize(f.size)}`;
+    go.disabled = false;
+  }
+  const inp = $('cx-in'); inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('cx-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+
+  const QUALITIES = [0.85, 0.72, 0.6, 0.48, 0.37, 0.28, 0.2, 0.13];
+  const SCALES = [1.6, 1.25, 1.0, 0.8, 0.62];
+
+  /** Render every page once per scale, keep a JPEG at each quality, then pick the best quality whose total fits. */
+  async function shrink(bytes: ArrayBuffer, target: number) {
+    const src = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise;
+    const n = src.numPages, sizes: { w: number; h: number }[] = [];
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')!;
+    for (const [si, scale] of SCALES.entries()) {
+      const jpgs: Blob[][] = [];
+      for (let i = 1; i <= n; i++) {
+        say(`Trying ${si === 0 ? 'best' : 'lower'} quality: page ${i} of ${n}…`);
+        const page = await src.getPage(i);
+        const base = page.getViewport({ scale: 1 }); sizes[i - 1] = { w: base.width, h: base.height };
+        const vp = page.getViewport({ scale });
+        canvas.width = Math.ceil(vp.width); canvas.height = Math.ceil(vp.height);
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        jpgs.push(await Promise.all(QUALITIES.map((q) => new Promise<Blob>((r) => canvas.toBlob((b) => r(b!), 'image/jpeg', q)))));
+        page.cleanup(); prog((si + i / n) / SCALES.length);
+      }
+      const overhead = 2048 + n * 700; // PDF structure per page, measured
+      const qi = QUALITIES.findIndex((_, k) => jpgs.reduce((s, p) => s + p[k].size, 0) + overhead <= target);
+      if (qi >= 0) {
+        const doc = await PDFDocument.create();
+        for (let i = 0; i < n; i++) {
+          const img = await doc.embedJpg(await jpgs[i][qi].arrayBuffer());
+          doc.addPage([sizes[i].w, sizes[i].h]).drawImage(img, { x: 0, y: 0, width: sizes[i].w, height: sizes[i].h });
+        }
+        const blob = new Blob([await doc.save({ useObjectStreams: true })], { type: 'application/pdf' });
+        if (blob.size <= target) { await src.destroy(); return { blob, sharp: si <= 1 && qi <= 3 }; }
+      }
+    }
+    await src.destroy();
+    return null;
+  }
+
+  go.addEventListener('click', async () => {
+    if (!file) return;
+    const target = Math.round(+max.value * 1024);
+    if (!(target >= 20 * 1024)) return say('Pick a limit of at least 20 KB.', true);
+    const res = $('cx-res');
+    if (file.size <= target) {
+      res.hidden = false; res.className = 'im-res';
+      res.innerHTML = `<p style="font-weight:800">Good news: your PDF is already ${prettySize(file.size)}, under ${prettySize(target)}. Upload it as it is.</p>`;
+      return;
+    }
+    go.disabled = true; res.hidden = true; prog(0.02);
+    try {
+      const bytes = await file.arrayBuffer();
+      say('Trying without touching the text…');
+      const light = await PDFDocument.load(bytes);
+      const lb = new Blob([await light.save({ useObjectStreams: true })], { type: 'application/pdf' });
+      const done = lb.size <= target ? { blob: lb, sharp: true, text: true } : await shrink(bytes, target).then((r) => (r ? { ...r, text: false } : null));
+      prog(-1); say('');
+      res.hidden = false;
+      if (!done) {
+        res.className = 'im-res bad';
+        res.innerHTML = `<p style="font-weight:800">Can’t get this PDF under ${prettySize(target)} and keep it readable.</p><p style="font-weight:700">Try a bigger limit, or split it into parts with Split PDF and upload each part.</p>`;
+        return;
+      }
+      out = done.blob; outName = file.name.replace(/\.pdf$/i, '') + `-under-${max.value}kb.pdf`;
+      res.className = 'im-res';
+      res.innerHTML = `<div class="facts" style="font:800 clamp(24px,5vw,32px) var(--display)"><s style="color:var(--ink-muted);font-size:.7em">${prettySize(file.size)}</s><span>→ ${prettySize(done.blob.size)}</span></div>
+        <p style="font-weight:700">Under your ${prettySize(target)} limit.${done.text ? ' Text is still selectable.' : ' Pages are now images, so text can’t be selected.'}${!done.text && !done.sharp ? ' Check that small print is still readable before you upload.' : ''}</p>
+        <button class="btn" type="button" id="cx-dl">Download again</button>`;
+      recordUse('compress-pdf-to-exact-size');
+      $('cx-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+      if (!(await saveFile(outName, out))) say('Download was cancelled. Tap “Download again”.', true);
+    } catch (e) {
+      prog(-1);
+      say(/password|encrypt/i.test(String(e)) ? 'This PDF is locked with a password. Unlock it first.' : 'Couldn’t compress this PDF. It may be damaged.', true);
+    } finally { go.disabled = false; }
+  });
+</script>

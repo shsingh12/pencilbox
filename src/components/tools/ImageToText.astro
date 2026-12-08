@@ -1,0 +1,93 @@
+<section class="work plate" aria-label="Image to text">
+  <div class="im-grid">
+    <div class="im-row">
+      <label class="im-drop" id="ot-drop" for="ot-in"><img src="../icons/ocr.svg" alt="" width="56" height="56" /><b>Add a photo or scan</b><span class="muted">JPG, PNG, WebP or a scanned PDF</span></label>
+      <input id="ot-in" class="sr" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" multiple />
+      <div>
+        <p style="font-weight:800;margin-bottom:6px">Language in the image</p>
+        <div class="chips" role="group" aria-label="Language" style="flex-wrap:wrap">
+          <button class="chip" type="button" data-l="eng" aria-pressed="true" style="background:var(--peri-100)">English</button>
+          <button class="chip" type="button" data-l="hin" aria-pressed="false" style="background:var(--peri-100)">हिन्दी Hindi</button>
+          <button class="chip" type="button" data-l="eng+hin" aria-pressed="false" style="background:var(--peri-100)">Both</button>
+        </div>
+      </div>
+      <button class="btn" type="button" id="ot-go" disabled>Get text</button>
+      <div class="cp-prog" id="ot-prog" hidden><i id="ot-pi"></i></div>
+      <p class="im-msg" id="ot-msg" role="status"></p>
+      <p class="im-tip">Works best on clear, straight photos of printed text in good light. Handwriting is often read wrong. The first run downloads the reader (about 6 MB), once.</p>
+    </div>
+    <div class="im-row">
+      <label style="display:grid;gap:4px;font-size:13px">Text found<textarea class="field" id="ot-out" rows="14" placeholder="Your text will appear here. You can edit it."></textarea></label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" type="button" id="ot-copy" disabled>Copy text</button>
+        <button class="btn ghost" type="button" id="ot-txt" disabled>Download .txt</button>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+  import * as pdfjs from 'pdfjs-dist';
+  import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  import { recognise } from '../../scripts/ocr';
+  import { loadImage } from '../../scripts/imaging';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerUrl.replace(/^\//, '../'), location.href).href;
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let files: File[] = [], lang = 'eng';
+  const msg = $('ot-msg'), go = $<HTMLButtonElement>('ot-go'), out = $<HTMLTextAreaElement>('ot-out');
+  const say = (t: string, err = false) => { msg.textContent = t; msg.className = 'im-msg' + (err ? ' err' : ''); };
+  const prog = (p: number) => { $('ot-prog').hidden = p < 0; $('ot-pi').style.width = `${Math.round(p * 100)}%`; };
+
+  /** Each page as a canvas, at least ~1800 px on the long side so small text reads well. */
+  async function* pages(f: File): AsyncGenerator<HTMLCanvasElement> {
+    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+      for (let i = 1; i <= Math.min(doc.numPages, 30); i++) {
+        const p = await doc.getPage(i), v0 = p.getViewport({ scale: 1 }), v = p.getViewport({ scale: 2200 / Math.max(v0.width, v0.height) });
+        const c = document.createElement('canvas'); c.width = Math.ceil(v.width); c.height = Math.ceil(v.height);
+        const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        await p.render({ canvasContext: g, viewport: v }).promise; yield c;
+      }
+      return;
+    }
+    const img = await loadImage(f), long = Math.max(img.naturalWidth, img.naturalHeight), k = long < 1800 ? 1800 / long : Math.min(1, 3500 / long);
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height);
+    yield c;
+  }
+  function pick(list?: FileList | null) {
+    if (!list?.length) return;
+    files = [...list]; go.disabled = false;
+    say(`${files.length} file${files.length === 1 ? '' : 's'} ready: ${files.map((f) => f.name).join(', ').slice(0, 120)}`);
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-l]').forEach((b) => b.addEventListener('click', () => {
+    lang = b.dataset.l!; document.querySelectorAll('[data-l]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  const inp = $('ot-in'); inp.addEventListener('change', () => { pick(inp.files); inp.value = ''; });
+  const drop = $('ot-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files); });
+
+  go.addEventListener('click', async () => {
+    if (!files.length) return;
+    go.disabled = true; prog(0); const parts: string[] = [];
+    try {
+      let n = 0;
+      for (const f of files) for await (const c of pages(f)) {
+        n++;
+        const t = await recognise(c, lang.split('+') as ('eng' | 'hin')[], (p, what) => { say(`${what}${n > 1 ? ` (page ${n})` : ''}`); prog(p); });
+        parts.push(t); out.value = parts.join('\n\n— — —\n\n');
+      }
+      const text = parts.join('').trim();
+      if (!text) say('No text found. Try a sharper, straighter photo.', true);
+      else { say(`Done. ${text.split(/\s+/).length} words found. Check names and numbers before using them.`); recordUse('image-to-text'); }
+      ($('ot-copy') as HTMLButtonElement).disabled = ($('ot-txt') as HTMLButtonElement).disabled = !text;
+    } catch (e) {
+      say(/password/i.test(String(e)) ? 'This PDF is locked. Unlock it first.' : /indexedDB|IDB|storage/i.test(String(e)) ? 'This browser blocks storage in private mode, so the reader can’t load. Try a normal window.' : 'Couldn’t read this file. Check your connection and try again.', true);
+    } finally { go.disabled = false; prog(-1); }
+  });
+  $('ot-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(out.value); say('Copied.'); } catch { out.select(); say('Press Ctrl+C (or long-press) to copy.'); } });
+  $('ot-txt').addEventListener('click', () => saveFile('text.txt', new Blob([out.value], { type: 'text/plain;charset=utf-8' })));
+</script>

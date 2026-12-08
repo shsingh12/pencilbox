@@ -1,0 +1,77 @@
+<section class="work plate" aria-label="UPI payment QR generator">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Your UPI ID<input class="field" id="uq-vpa" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. name@okbank" /></label>
+      <label>Name people will see<input class="field" id="uq-pn" maxlength="50" placeholder="e.g. Sharma General Store" /></label>
+      <div class="two">
+        <label>Amount (₹, optional)<input class="field" id="uq-am" type="number" inputmode="decimal" min="1" step="0.01" placeholder="Payer types it" /></label>
+        <label>Note (optional)<input class="field" id="uq-tn" maxlength="50" placeholder="e.g. Tuition fee" /></label>
+      </div>
+      <p class="tx-note">Find your UPI ID in your UPI app’s profile. Leave the amount empty for a QR people can pay any amount to. Money goes straight from their app to your bank; Pencil Box never sees or touches it.</p>
+    </div>
+    <div class="tx-out">
+      <div class="qr-out">
+        <img id="uq-img" alt="UPI payment QR" hidden />
+        <p id="uq-msg" style="font-weight:800;text-align:center">Enter your UPI ID and name.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+          <button class="btn" type="button" id="uq-card" disabled>Download print card</button>
+          <button class="btn ghost" type="button" id="uq-png" disabled>QR only</button>
+        </div>
+      </div>
+      <p class="im-tip">Before printing, pay ₹1 to it from another phone and check that the right name shows up.</p>
+    </div>
+  </div>
+</section>
+<script>
+  import { makeQr, qrCanvas } from '../../scripts/qr';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const VPA = /^[a-zA-Z0-9][a-zA-Z0-9._-]{1,255}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/;
+  let qrPng: Blob | null = null, cardPng: Blob | null = null, t = 0;
+  const amount = () => { const v = $('uq-am').value; const n = Math.round(+v * 100) / 100; return v === '' ? null : n; };
+
+  function link() {
+    const pa = $('uq-vpa').value.trim(), pn = $('uq-pn').value.trim(), am = amount(), tn = $('uq-tn').value.trim();
+    const q = [`pa=${encodeURIComponent(pa).replace(/%40/g, '@')}`, `pn=${encodeURIComponent(pn)}`];
+    if (am) q.push(`am=${am.toFixed(2)}`);
+    q.push('cu=INR');
+    if (tn) q.push(`tn=${encodeURIComponent(tn)}`);
+    return `upi://pay?${q.join('&')}`;
+  }
+  const rs = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+
+  function card(qr: HTMLCanvasElement) {
+    const W = 1200, H = 1650, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d')!, font = (w: number, s: number) => `${w} ${s}px "Nunito","Segoe UI",system-ui,sans-serif`;
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#1E1B4B'; g.fillRect(0, 0, W, 220);
+    g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = font(800, 92); g.fillText('Scan & pay', W / 2, 140);
+    g.drawImage(qr, (W - 900) / 2, 280, 900, 900);
+    g.fillStyle = '#1E1B4B'; g.font = font(800, 64);
+    const pn = $('uq-pn').value.trim(); g.fillText(pn.length > 28 ? pn.slice(0, 27) + '…' : pn, W / 2, 1270);
+    g.font = font(700, 44); g.fillStyle = '#4A4680'; g.fillText($('uq-vpa').value.trim(), W / 2, 1340);
+    const am = amount();
+    if (am) { g.font = font(800, 72); g.fillStyle = '#1E1B4B'; g.fillText(rs(am), W / 2, 1450); }
+    g.font = font(700, 40); g.fillStyle = '#4A4680'; g.fillText('Pay with any UPI app', W / 2, am ? 1560 : 1480);
+    return c;
+  }
+  function draw() {
+    const img = $<HTMLImageElement>('uq-img'), msg = $('uq-msg'), pa = $('uq-vpa').value.trim(), pn = $('uq-pn').value.trim(), am = amount();
+    const off = (m: string) => { img.hidden = true; msg.hidden = false; msg.textContent = m; qrPng = cardPng = null; ($('uq-png') as HTMLButtonElement).disabled = ($('uq-card') as HTMLButtonElement).disabled = true; };
+    if (!pa || !pn) return off('Enter your UPI ID and name.');
+    if (!VPA.test(pa)) return off('That doesn’t look like a UPI ID. It should look like name@bank.');
+    if (am !== null && !(am >= 1 && am <= 100000)) return off('Amount should be between ₹1 and ₹1,00,000, or left empty.');
+    const qr = qrCanvas(makeQr(link(), 'M'), 1024, 3, '#000000', '#ffffff');
+    const run = ++t;
+    qr.toBlob((b) => { if (run === t && b) { qrPng = b; img.src = URL.createObjectURL(b); } });
+    card(qr).toBlob((b) => { if (run === t && b) cardPng = b; });
+    img.hidden = false; msg.hidden = true;
+    ($('uq-png') as HTMLButtonElement).disabled = ($('uq-card') as HTMLButtonElement).disabled = false;
+  }
+  ['uq-vpa', 'uq-pn', 'uq-am', 'uq-tn'].forEach((i) => $(i).addEventListener('input', draw));
+  const name = () => 'upi-qr-' + $('uq-vpa').value.trim().replace(/[^a-zA-Z0-9.-]+/g, '-');
+  $('uq-png').addEventListener('click', async () => { if (qrPng) { recordUse('upi-payment-qr-generator'); await saveFile(name() + '.png', qrPng); } });
+  $('uq-card').addEventListener('click', async () => { if (cardPng) { recordUse('upi-payment-qr-generator'); await saveFile(name() + '-card.png', cardPng); } });
+  draw();
+</script>

@@ -1,0 +1,246 @@
+---
+/** Invoice Generator and GST Invoice Generator. */
+import { STATES } from '../../scripts/money';
+const { slug } = Astro.props;
+const gst = slug === 'gst-invoice-generator';
+---
+<section class="work plate" aria-label={gst ? 'GST invoice generator' : 'Invoice generator'} id="iv-root" data-gst={gst ? '1' : ''} data-slug={slug}>
+  <style is:global>
+    .iv{display:grid;gap:16px}
+    .iv fieldset{border:0;margin:0;padding:14px;border-radius:var(--r-md);background:rgba(255,255,255,.7);display:grid;gap:10px}
+    .iv legend{font:800 17px var(--display);padding:0;float:left;width:100%;margin-bottom:6px}
+    .iv label{display:grid;gap:4px;font-size:13px}
+    .iv .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .iv .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    @media(min-width:900px){.iv-top{display:grid;grid-template-columns:1fr 1fr;gap:16px}}
+    .iv-items{display:grid;gap:8px}
+    .iv-item{display:grid;grid-template-columns:2.4fr 1fr .7fr 1fr .9fr auto;gap:6px;align-items:end;padding:8px;border-radius:var(--r-sm);background:#fff}
+    .iv-item .field{min-height:42px;padding:8px 10px}
+    .iv-item .x{width:36px;height:42px;border:0;border-radius:10px;background:var(--peri-100);cursor:pointer;font:800 14px var(--body)}
+    .iv-item[data-nogst] {grid-template-columns:2.6fr .7fr 1fr auto}
+    @media(max-width:700px){.iv-item,.iv-item[data-nogst]{grid-template-columns:1fr 1fr}.iv-item .desc{grid-column:1/-1}.iv .g3{grid-template-columns:1fr 1fr}}
+    .iv-tot{display:grid;gap:4px;justify-items:end;font-weight:800}
+    .iv-tot .big{font:800 26px var(--display)}
+  </style>
+  <div class="iv">
+    <div class="iv-top">
+      <fieldset>
+        <legend>From (you)</legend>
+        <label>Business or your name *<input class="field" data-k="fromName" autocomplete="organization" /></label>
+        <label>Address<textarea class="field" data-k="fromAddr" rows="2"></textarea></label>
+        {gst && <div class="g2">
+          <label>Your GSTIN *<input class="field" data-k="fromGstin" maxlength="15" autocapitalize="characters" placeholder="22AAAAA0000A1Z5" /></label>
+          <label>Your state *<select class="field" data-k="fromState"><option value="">Pick a state</option>{STATES.map(([c, n]) => <option value={c}>{n} ({c})</option>)}</select></label>
+        </div>}
+        <div class="g2">
+          <label>Phone<input class="field" data-k="fromPhone" type="tel" inputmode="tel" /></label>
+          <label>Email<input class="field" data-k="fromEmail" type="email" /></label>
+        </div>
+        <label>Logo (optional)<input class="field" id="iv-logo" type="file" accept="image/png,image/jpeg" /></label>
+        <label class="im-check"><input type="checkbox" id="iv-keep" checked /> Remember my details on this device</label>
+      </fieldset>
+      <fieldset>
+        <legend>Bill to</legend>
+        <label>Client name *<input class="field" data-k="toName" /></label>
+        <label>Client address<textarea class="field" data-k="toAddr" rows="2"></textarea></label>
+        {gst && <div class="g2">
+          <label>Client GSTIN (if registered)<input class="field" data-k="toGstin" maxlength="15" autocapitalize="characters" /></label>
+          <label>Place of supply *<select class="field" data-k="pos"><option value="">Pick a state</option>{STATES.map(([c, n]) => <option value={c}>{n} ({c})</option>)}</select></label>
+        </div>}
+        <div class="g3">
+          <label>Invoice no. *<input class="field" data-k="no" /></label>
+          <label>Date *<input class="field" data-k="date" type="date" /></label>
+          <label>Due date<input class="field" data-k="due" type="date" /></label>
+        </div>
+      </fieldset>
+    </div>
+    <fieldset>
+      <legend>Items</legend>
+      <div class="iv-items" id="iv-items"></div>
+      <button class="btn ghost small" type="button" id="iv-add" style="justify-self:start">+ Add item</button>
+    </fieldset>
+    <div class="iv-top">
+      <fieldset>
+        <legend>Payment (optional)</legend>
+        <label>Bank details<textarea class="field" data-k="bank" rows="3" placeholder="A/c name, A/c no., IFSC, bank"></textarea></label>
+        <label>UPI ID, for a pay-by-QR on the invoice<input class="field" data-k="upi" autocapitalize="none" placeholder="name@bank" /></label>
+        <label>Notes or terms<textarea class="field" data-k="notes" rows="2" placeholder="e.g. Payment due in 15 days. Thank you!"></textarea></label>
+      </fieldset>
+      <div style="display:grid;gap:12px;align-content:start">
+        <div class="tx-card win"><div class="iv-tot" id="iv-tot"></div></div>
+        <button class="btn" type="button" id="iv-go">Download invoice PDF</button>
+        <p class="im-msg" id="iv-msg" role="status"></p>
+        {gst ? <p class="tx-note">Same state as your client: GST splits into CGST + SGST. Different state: IGST. Check each item’s HSN or SAC code and rate. This makes the invoice only; it doesn’t file anything on the GST portal.</p>
+             : <p class="tx-note">For a GST-registered business, use GST Invoice Generator instead: it adds GSTIN, HSN and tax breakup.</p>}
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+  import { rupees, amountInWords, pdfWithFonts, wrap, STATES, GSTIN } from '../../scripts/money';
+  import { makeQr, qrCanvas } from '../../scripts/qr';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const root = document.getElementById('iv-root')!, GST = !!root.dataset.gst, SLUG = root.dataset.slug!, KEY = 'pb.invoice' + (GST ? '.gst' : '');
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const f = (k: string) => root.querySelector<HTMLInputElement>(`[data-k="${k}"]`);
+  const v = (k: string) => (f(k)?.value || '').trim();
+  type Item = { d: string; hsn: string; q: number; r: number; g: number };
+  let items: Item[] = [{ d: '', hsn: '', q: 1, r: 0, g: 18 }], logo: { bytes: ArrayBuffer; png: boolean } | null = null;
+  const SELF = ['fromName', 'fromAddr', 'fromGstin', 'fromState', 'fromPhone', 'fromEmail', 'bank', 'upi', 'notes'];
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+      SELF.forEach((k) => { if (s[k] != null && f(k)) f(k)!.value = s[k]; });
+      f('no')!.value = s.nextNo || `INV-${new Date().getFullYear()}-001`;
+    } catch { f('no')!.value = `INV-${new Date().getFullYear()}-001`; }
+    f('date')!.value = today();
+  }
+  function remember(bumpNo = false) {
+    if (!$('iv-keep').checked) { try { localStorage.removeItem(KEY); } catch {} return; }
+    const s: Record<string, string> = {}; SELF.forEach((k) => { if (f(k)) s[k] = f(k)!.value; });
+    // Next invoice number: bump the last run of digits, keeping its width.
+    const no = v('no'); s.nextNo = bumpNo ? no.replace(/(\d+)(?!.*\d)/, (m) => String(+m + 1).padStart(m.length, '0')) : no;
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
+  }
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  function drawItems() {
+    $('iv-items').innerHTML = items.map((it, i) => `<div class="iv-item" ${GST ? '' : 'data-nogst'} data-i="${i}">
+      <label class="desc">Item or service<input class="field" data-f="d" value="${esc(it.d)}" /></label>
+      ${GST ? `<label>HSN/SAC<input class="field" data-f="hsn" value="${esc(it.hsn)}" inputmode="numeric" /></label>` : ''}
+      <label>Qty<input class="field" data-f="q" type="number" min="0" step="any" value="${it.q}" inputmode="decimal" /></label>
+      <label>Rate (₹)<input class="field" data-f="r" type="number" min="0" step="any" value="${it.r || ''}" inputmode="decimal" /></label>
+      ${GST ? `<label>GST<select class="field" data-f="g">${[0, 5, 18, 40, 3, 0.25].map((g) => `<option value="${g}" ${g === it.g ? 'selected' : ''}>${g}%</option>`).join('')}</select></label>` : ''}
+      <button class="x" type="button" aria-label="Remove item" ${items.length === 1 ? 'disabled' : ''}>✕</button></div>`).join('');
+  }
+  $('iv-items').addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement, row = t.closest<HTMLElement>('.iv-item'); if (!row || !t.dataset.f) return;
+    const it = items[+row.dataset.i!], k = t.dataset.f as keyof Item;
+    (it as any)[k] = k === 'd' || k === 'hsn' ? t.value : +t.value || 0; totals();
+  });
+  $('iv-items').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest('.x'); if (!b || items.length === 1) return;
+    items.splice(+b.closest<HTMLElement>('.iv-item')!.dataset.i!, 1); drawItems(); totals();
+  });
+  $('iv-add').addEventListener('click', () => { items.push({ d: '', hsn: '', q: 1, r: 0, g: items[items.length - 1]?.g ?? 18 }); drawItems(); totals(); });
+
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  function calc() {
+    const lines = items.filter((i) => i.d || i.r).map((i) => ({ ...i, amt: r2(i.q * i.r) }));
+    const sub = r2(lines.reduce((s, l) => s + l.amt, 0));
+    const inter = GST && v('fromState') && v('pos') && v('fromState') !== v('pos');
+    const byRate = new Map<number, number>();
+    if (GST) lines.forEach((l) => byRate.set(l.g, (byRate.get(l.g) || 0) + l.amt));
+    const taxes: { label: string; amt: number }[] = [];
+    for (const [g, base] of [...byRate].sort((a, b) => a[0] - b[0])) {
+      if (!g) continue;
+      if (inter) taxes.push({ label: `IGST @ ${g}% on ${rupees(base)}`, amt: r2((base * g) / 100) });
+      else { const h = r2((base * g) / 200); taxes.push({ label: `CGST @ ${g / 2}%`, amt: h }, { label: `SGST @ ${g / 2}%`, amt: h }); }
+    }
+    const raw = r2(sub + taxes.reduce((s, t) => s + t.amt, 0)), total = Math.round(raw), round = r2(total - raw);
+    return { lines, sub, taxes, inter, total, round };
+  }
+  function totals() {
+    const c = calc();
+    $('iv-tot').innerHTML = `<span>Subtotal ${rupees(c.sub)}</span>${c.taxes.map((t) => `<span>${t.label}: ${rupees(t.amt)}</span>`).join('')}${c.round ? `<span>Round off ${c.round > 0 ? '+' : ''}${c.round.toFixed(2)}</span>` : ''}<span class="big">Total ${rupees(c.total)}</span>`;
+  }
+  root.addEventListener('input', (e) => { if ((e.target as HTMLElement).dataset.k) totals(); });
+  // Picking your GSTIN fills your state from its first two digits.
+  f('fromGstin')?.addEventListener('input', () => { const g = v('fromGstin').toUpperCase(); f('fromGstin')!.value = g; if (/^\d{2}/.test(g) && STATES.some(([c]) => c === g.slice(0, 2))) f('fromState')!.value = g.slice(0, 2); totals(); });
+  f('toGstin')?.addEventListener('input', () => { const g = v('toGstin').toUpperCase(); f('toGstin')!.value = g; if (/^\d{2}/.test(g) && STATES.some(([c]) => c === g.slice(0, 2))) f('pos')!.value = g.slice(0, 2); totals(); });
+  $('iv-logo').addEventListener('change', async () => {
+    const file = $('iv-logo').files?.[0]; logo = file ? { bytes: await file.arrayBuffer(), png: /png/i.test(file.type) } : null;
+  });
+  const say = (t: string, err = false) => { $('iv-msg').textContent = t; $('iv-msg').className = 'im-msg' + (err ? ' err' : ''); };
+
+  $('iv-go').addEventListener('click', async () => {
+    const c = calc();
+    const miss = [!v('fromName') && 'your name', !v('toName') && 'client name', !v('no') && 'invoice number', !v('date') && 'date', !c.lines.length && 'at least one item',
+      GST && !GSTIN.test(v('fromGstin')) && 'a valid GSTIN', GST && !v('fromState') && 'your state', GST && !v('pos') && 'place of supply',
+      GST && v('toGstin') && !GSTIN.test(v('toGstin')) && 'a valid client GSTIN (or leave it empty)'].filter(Boolean);
+    if (miss.length) return say(`Add ${miss.join(', ')}.`, true);
+    if (v('upi') && !/^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/.test(v('upi'))) return say('That UPI ID doesn’t look right. It should look like name@bank.', true);
+    say('Making your invoice…');
+    try {
+      const { pdf, rgb, font, bold } = await pdfWithFonts();
+      const W = 595.28, H = 841.89, M = 40, INK = rgb(0.12, 0.11, 0.29), MUTE = rgb(0.38, 0.37, 0.52), LINE = rgb(0.86, 0.87, 0.95), TINT = rgb(0.95, 0.95, 1);
+      let page = pdf.addPage([W, H]), y = H - M;
+      const text = (t: string, x: number, yy: number, o: { size?: number; b?: boolean; color?: any; right?: number } = {}) => {
+        const s = o.size ?? 10, fnt = o.b ? bold : font, w = fnt.widthOfTextAtSize(t, s);
+        page.drawText(t, { x: o.right !== undefined ? o.right - w : x, y: yy, size: s, font: fnt, color: o.color ?? INK });
+      };
+      const block = (lines: string[], x: number, yy: number, size = 9.5, width = 240) => { let k = yy; lines.forEach((l) => wrap(l, font, size, width).forEach((w) => { text(w, x, k, { size, color: MUTE }); k -= size + 3.5; })); return k; };
+      const nice = (d: string) => new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      // Header
+      let lx = M;
+      if (logo) {
+        try { const im = logo.png ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes); const s = Math.min(56 / im.height, 120 / im.width); page.drawImage(im, { x: M, y: y - im.height * s + 6, width: im.width * s, height: im.height * s }); lx = M + im.width * s + 12; } catch {}
+      }
+      text(v('fromName'), lx, y - 8, { size: 15, b: true });
+      let fy = block([v('fromAddr'), GST ? `GSTIN: ${v('fromGstin')}` : '', [v('fromPhone'), v('fromEmail')].filter(Boolean).join('  ·  ')].filter(Boolean), lx, y - 24, 9, 250);
+      text(GST ? 'TAX INVOICE' : 'INVOICE', 0, y - 10, { size: 18, b: true, right: W - M });
+      const meta = [['Invoice no.', v('no')], ['Date', nice(v('date'))], ...(v('due') ? [['Due date', nice(v('due'))]] : [])];
+      meta.forEach(([k, val], i) => { text(k, W - M - 170, y - 32 - i * 14, { size: 9, color: MUTE }); text(val, 0, y - 32 - i * 14, { size: 9.5, b: true, right: W - M }); });
+      y = Math.min(fy, y - 32 - meta.length * 14) - 14;
+      // Bill to
+      page.drawRectangle({ x: M, y: y - 64, width: W - 2 * M, height: 68, color: TINT });
+      text('BILL TO', M + 12, y - 10, { size: 8, b: true, color: MUTE });
+      text(v('toName'), M + 12, y - 25, { size: 11.5, b: true });
+      block([v('toAddr'), GST && v('toGstin') ? `GSTIN: ${v('toGstin')}` : ''].filter(Boolean), M + 12, y - 39, 9, 300);
+      if (GST) { const st = STATES.find(([c]) => c === v('pos')); text('PLACE OF SUPPLY', 0, y - 10, { size: 8, b: true, color: MUTE, right: W - M - 12 }); text(`${st?.[1]} (${st?.[0]})`, 0, y - 25, { size: 10, b: true, right: W - M - 12 }); }
+      y -= 84;
+      // Items table
+      const cols = GST ? [{ h: '#', x: M + 6 }, { h: 'Item', x: M + 26 }, { h: 'HSN/SAC', x: M + 250 }, { h: 'Qty', r: M + 338 }, { h: 'Rate', r: M + 398 }, { h: 'GST', r: M + 436 }, { h: 'Amount', r: W - M - 6 }]
+                       : [{ h: '#', x: M + 6 }, { h: 'Item', x: M + 26 }, { h: 'Qty', r: M + 345 }, { h: 'Rate', r: M + 420 }, { h: 'Amount', r: W - M - 6 }];
+      const head = () => { page.drawRectangle({ x: M, y: y - 6, width: W - 2 * M, height: 22, color: INK }); cols.forEach((c: any) => text(c.h, c.x ?? 0, y, { size: 8.5, b: true, color: rgb(1, 1, 1), right: c.r })); y -= 24; };
+      head();
+      const descW = GST ? 216 : 300;
+      c.lines.forEach((l, i) => {
+        const dl = wrap(l.d, font, 9.5, descW), h = dl.length * 13 + 8;
+        if (y - h < 170) { page = pdf.addPage([W, H]); y = H - M; head(); }
+        dl.forEach((t, k) => text(t, M + 26, y - k * 13, { size: 9.5 }));
+        text(String(i + 1), M + 6, y, { size: 9.5, color: MUTE });
+        const vals = GST ? [l.hsn, String(l.q), l.r.toLocaleString('en-IN', { maximumFractionDigits: 2 }), `${l.g}%`, rupees(l.amt)] : [String(l.q), l.r.toLocaleString('en-IN', { maximumFractionDigits: 2 }), rupees(l.amt)];
+        cols.slice(2).forEach((cc: any, k) => text(vals[k], cc.x ?? 0, y, { size: 9.5, right: cc.r }));
+        y -= h; page.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: 0.6, color: LINE });
+      });
+      // Totals
+      if (y < 230) { page = pdf.addPage([W, H]); y = H - M; }
+      y -= 8; const TX = W - M - 230;
+      const row = (k: string, val: string, b = false, size = 10) => { text(k, TX, y, { size, b, color: b ? INK : MUTE }); text(val, 0, y, { size, b, right: W - M - 6 }); y -= size + 7; };
+      row(GST ? 'Taxable value' : 'Subtotal', rupees(c.sub));
+      c.taxes.forEach((t) => row(t.label.replace(/ on .*/, ''), rupees(t.amt)));
+      if (c.round) row('Round off', (c.round > 0 ? '+' : '') + c.round.toFixed(2));
+      y -= 8; page.drawRectangle({ x: TX - 8, y: y - 8, width: W - M - TX + 8, height: 26, color: TINT });
+      row('Total', rupees(c.total), true, 13);
+      y -= 4; text('Amount in words', M, y, { size: 8, b: true, color: MUTE }); y -= 13;
+      wrap(amountInWords(c.total), font, 9.5, W - 2 * M).forEach((t) => { text(t, M, y, { size: 9.5, b: true }); y -= 13; });
+      // Payment and notes
+      y -= 10; const startY = y; let qrW = 0;
+      if (v('upi')) {
+        const link = `upi://pay?pa=${encodeURIComponent(v('upi')).replace(/%40/g, '@')}&pn=${encodeURIComponent(v('fromName'))}&am=${c.total.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Invoice ' + v('no'))}`;
+        const qc = qrCanvas(makeQr(link, 'M'), 400, 2), png = await new Promise<Blob>((r) => qc.toBlob((b) => r(b!), 'image/png'));
+        const im = await pdf.embedPng(await png.arrayBuffer()); qrW = 92;
+        page.drawImage(im, { x: W - M - qrW, y: y - qrW, width: qrW, height: qrW });
+        text('Scan to pay with UPI', 0, y - qrW - 12, { size: 8, color: MUTE, right: W - M });
+      }
+      const nw = W - 2 * M - (qrW ? qrW + 20 : 0);
+      if (v('bank')) { text('Bank details', M, y, { size: 8, b: true, color: MUTE }); y = block([v('bank')], M, y - 13, 9.5, nw) - 6; }
+      if (v('notes')) { text('Notes', M, y, { size: 8, b: true, color: MUTE }); y = block([v('notes')], M, y - 13, 9.5, nw) - 6; }
+      y = Math.min(y, startY - qrW - 24);
+      text(`For ${v('fromName')}`, 0, Math.max(y - 20, 60), { size: 9.5, b: true, right: W - M });
+      text('Authorised signatory', 0, Math.max(y - 64, 46), { size: 8.5, color: MUTE, right: W - M });
+      pdf.getPages().forEach((p, i, all) => { if (all.length > 1) p.drawText(`Page ${i + 1} of ${all.length}`, { x: W / 2 - 22, y: 22, size: 8, font, color: MUTE }); });
+      const blob = new Blob([await pdf.save()], { type: 'application/pdf' });
+      remember(true); recordUse(SLUG); say(`Invoice ${v('no')} is ready: ${rupees(c.total)}.`);
+      const name = `${v('no').replace(/[^\p{L}\p{N}._-]+/gu, '-')}.pdf`;
+      if (!(await saveFile(name, blob))) say('Download was cancelled. Tap the button again.', true);
+      else { f('no')!.value = JSON.parse(localStorage.getItem(KEY) || '{}').nextNo || v('no'); }
+    } catch { say('Couldn’t make the PDF. Check your connection and try again.', true); }
+  });
+  $('iv-keep').addEventListener('change', () => remember());
+  root.addEventListener('change', (e) => { if (SELF.includes((e.target as HTMLElement).dataset.k || '')) remember(); });
+  load(); drawItems(); totals();
+</script>

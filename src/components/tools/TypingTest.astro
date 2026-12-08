@@ -1,0 +1,102 @@
+<section class="work plate" aria-label="Typing speed test">
+  <style is:global>
+    .tt-text{font:600 20px/1.7 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;padding:16px;border-radius:var(--r-md);background:#fff;max-height:230px;overflow:auto;word-break:break-word}
+    .tt-text .ok{color:#1E7A3C}
+    .tt-text .bad{color:#fff;background:#D33A5C;border-radius:3px}
+    .tt-text .cur{border-left:2px solid var(--peri-700);animation:tt 1s steps(1) infinite}
+    @keyframes tt{50%{border-color:transparent}}
+    .tt-text .todo{color:#8F8DB0}
+    .tt-in{width:100%;min-height:90px;font:600 18px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+    .tt-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .tt-stats div{padding:12px;border-radius:var(--r-md);background:#fff;text-align:center}
+    .tt-stats b{display:block;font:800 30px/1 var(--display)}
+    .tt-stats small{font-weight:800;color:var(--ink-muted)}
+  </style>
+  <div style="display:grid;gap:14px">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+      <div class="chips" role="group" aria-label="Test length">
+        {[1, 2, 5].map((m) => <button class="chip" type="button" data-min={m} aria-pressed={m === 1 ? 'true' : 'false'} style="background:var(--peri-100)">{m} min</button>)}
+      </div>
+      <button class="btn ghost small" type="button" id="tt-new">New text</button>
+    </div>
+    <div class="tt-stats" aria-live="polite">
+      <div><b id="tt-time">1:00</b><small>Time left</small></div>
+      <div><b id="tt-wpm">0</b><small>Words/min</small></div>
+      <div><b id="tt-acc">100%</b><small>Accuracy</small></div>
+    </div>
+    <div class="tt-text" id="tt-text" aria-hidden="true"></div>
+    <label style="display:grid;gap:4px;font-size:13px">Type the text above here. The timer starts with your first key.<textarea class="field tt-in" id="tt-in" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>
+    <div class="done" id="tt-done" hidden>
+      <b id="tt-res"></b><span id="tt-best"></span>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="tt-again">Try again</button></div>
+    </div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  // Original practice passages written for Pencil Box.
+  const TEXTS = [
+    'The first train to the city leaves at six, but the platform is already full by half past five. Students with heavy bags, office workers holding steel tiffins and a tea seller with a tall kettle all wait together. When the train arrives, everyone moves at once, and somehow, without a single word, they all fit inside.',
+    'Good notes are short. Write the main idea in your own words, add one example, and leave space to add more later. Before an exam, read only these notes, not the whole book. You will be surprised how much you already remember when the idea is written the way you think.',
+    'Our small shop opens at nine every morning. Before the shutter goes up, we count the cash, check the stock and clean the glass counter. Regular customers know where everything is kept, so they often help new ones find what they need. A shop runs on trust as much as on money.',
+    'A good email has three parts. The first line says what you need. The middle gives only the details that help the reader act. The last line says what happens next and by when. Keep it short, read it once out loud, and then press send without worrying too much.',
+    'The monsoon came early this year. Children ran out to float paper boats in the lane, and the old banyan tree near the school dripped for hours after the rain stopped. By evening, the air smelled of wet earth and hot pakoras, and nobody minded the muddy shoes at the door.',
+    'Saving money is easier when it happens first. On salary day, move a fixed amount into a separate account before you spend anything. Then live on what is left. Small amounts saved every month grow quietly, and one day they become the safety net you are very glad to have.',
+    'Practice beats talent when talent does not practise. Ten focused minutes every day will take you further than three hours once a week. Pick one skill, track your progress in a notebook, and be patient. Typing, like cricket or music, gets faster only after it gets accurate.',
+    'The library was quiet except for the ceiling fan and the soft turning of pages. In the corner, a girl was solving maths problems with a stubby pencil, checking each answer twice. When she finally closed her notebook, she smiled to herself, packed her bag and walked out into the bright afternoon.',
+  ];
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const inp = $<HTMLTextAreaElement>('tt-in'), box = $('tt-text');
+  let mins = 1, target = '', start = 0, timer = 0, done = false, typedTotal = 0, mistakes = 0, prevLen = 0, ti = Math.floor(Math.random() * TEXTS.length);
+  const esc = (c: string) => (c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '&' ? '&amp;' : c);
+  function newText() { target = TEXTS[ti % TEXTS.length]; let k = ti + 1; while (target.length < mins * 450) target += ' ' + TEXTS[k++ % TEXTS.length]; }
+  function reset(next = false) {
+    if (next) ti++;
+    clearInterval(timer); start = 0; done = false; typedTotal = mistakes = prevLen = 0;
+    inp.value = ''; inp.disabled = false; $('tt-done').hidden = true; newText(); paint(); stats();
+  }
+  function paint() {
+    const v = inp.value; let h = '';
+    for (let i = 0; i < target.length; i++) {
+      const c = esc(target[i]);
+      if (i < v.length) h += `<span class="${v[i] === target[i] ? 'ok' : 'bad'}">${target[i] === ' ' && v[i] !== ' ' ? '·' : c}</span>`;
+      else if (i === v.length) h += `<span class="cur">${c}</span>`;
+      else { h += `<span class="todo">${target.slice(i).replace(/[<>&]/g, esc)}</span>`; break; }
+    }
+    box.innerHTML = h;
+    box.querySelector('.cur')?.scrollIntoView({ block: 'nearest' });
+  }
+  function stats() {
+    const left = start ? Math.max(0, mins * 60 - (Date.now() - start) / 1000) : mins * 60;
+    const sec = Math.ceil(left); $('tt-time').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    const el = start ? Math.max(1, (Date.now() - start) / 1000) : 0, v = inp.value;
+    let ok = 0; for (let i = 0; i < v.length; i++) if (v[i] === target[i]) ok++;
+    const wpm = el ? Math.round((ok / 5) / (el / 60)) : 0, acc = typedTotal ? Math.max(0, Math.round(((typedTotal - mistakes) / typedTotal) * 100)) : 100;
+    $('tt-wpm').textContent = String(wpm); $('tt-acc').textContent = acc + '%';
+    if (start && left <= 0 && !done) finish(wpm, acc);
+  }
+  function finish(wpm: number, acc: number) {
+    done = true; clearInterval(timer); inp.disabled = true;
+    let best = 0; try { best = +(localStorage.getItem('pb.typing.best') || 0); } catch {}
+    const isBest = wpm > best; if (isBest) try { localStorage.setItem('pb.typing.best', String(wpm)); } catch {}
+    $('tt-res').textContent = `${wpm} words a minute at ${acc}% accuracy`;
+    $('tt-best').textContent = isBest && best ? 'New personal best on this device!' : `Your best on this device: ${Math.max(best, wpm)} wpm`;
+    $('tt-done').hidden = false; recordUse('typing-speed-test');
+  }
+  inp.addEventListener('input', () => {
+    if (done) return;
+    if (!start) { start = Date.now(); timer = window.setInterval(stats, 250); }
+    const v = inp.value;
+    if (v.length > prevLen) for (let i = prevLen; i < v.length; i++) { typedTotal++; if (v[i] !== target[i]) mistakes++; }
+    prevLen = v.length;
+    if (v.length >= target.length) { target += ' ' + TEXTS[(ti + Math.ceil(target.length / 300)) % TEXTS.length]; }
+    paint(); stats();
+  });
+  inp.addEventListener('paste', (e) => e.preventDefault());
+  document.querySelectorAll<HTMLButtonElement>('[data-min]').forEach((b) => b.addEventListener('click', () => {
+    mins = +b.dataset.min!; document.querySelectorAll('[data-min]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); reset();
+  }));
+  $('tt-new').addEventListener('click', () => reset(true));
+  $('tt-again').addEventListener('click', () => { reset(true); inp.focus(); });
+  reset();
+</script>

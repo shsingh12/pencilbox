@@ -1,0 +1,89 @@
+/* Pencil Box web — Clay Toys design system
+   VOICE  playful, bright, never childish; crisp for office users
+   IDEA   a stationery box: white clay plates on a periwinkle cover, tools as die-cut stickers
+   COLOUR periwinkle cover, white plates, ink text, one sunshine action per screen
+   TYPE   Baloo 2 800 for headings, Nunito 600–800 for everything else
+   LAYOUT one column on phones, plates widen and grids grow on laptops */
+:root{
+  --peri:#8C93FF;--peri-700:#4B45C9;--peri-100:#EEF0FF;--ink:#1E1B4B;--ink-muted:#4A4680;
+  --plate:#fff;--glass:rgba(255,255,255,.6);--glass-strong:rgba(255,255,255,.8);--sun:#FFD84D;--pink:#FF8AB3;--danger:#C7253E;--ok:#18804A;
+  --r-sm:12px;--r-md:20px;--r-lg:28px;--pill:999px;
+  --sh-plate:inset 0 1.5px 0 rgba(255,255,255,.85),inset 0 -5px 0 rgba(75,69,201,.08),0 14px 30px rgba(43,40,140,.16);
+  --sh-btn:inset 0 -4px 0 rgba(191,140,0,.35),0 6px 14px rgba(43,40,140,.25);
+  --sh-field:inset 0 3px 6px rgba(30,27,75,.12);
+  --display:'Baloo 2',ui-rounded,system-ui,sans-serif;--body:'Nunito',system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:84px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--peri);color:var(--ink);font:600 16px/1.55 var(--body);overflow-x:clip;min-height:100vh}
+a{color:inherit}
+h1,h2,h3{font-family:var(--display);font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,6vw,54px)}h2{font-size:clamp(22px,3vw,28px)}h3{font-size:19px}
+p{margin:0}
+img{display:block;max-width:100%}
+.wrap{width:min(1180px,100%);margin-inline:auto;padding-inline:max(16px,4vw)}
+@media(min-width:1180px){.wrap{padding-inline:24px}}
+.plate{background:var(--glass);border-radius:var(--r-lg);box-shadow:var(--sh-plate)}
+/* see-through plates let the periwinkle show; no blur, so it stays smooth on budget Android phones */
+.plate.solid{background:var(--plate)}
+.plate.work{background:var(--glass-strong)}
+.plate .field{background:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border:0;border-radius:var(--pill);font:800 16px var(--body);color:var(--ink);background:var(--sun);box-shadow:var(--sh-btn);cursor:pointer;text-decoration:none;transition:transform .12s}
+.btn:active{transform:translateY(2px)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:var(--peri-100);box-shadow:none}
+.btn.small{min-height:40px;padding:0 16px;font-size:14px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:8px}
+.muted{color:var(--ink-muted)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.field{width:100%;min-height:48px;padding:12px 16px;border:2px solid transparent;border-radius:var(--r-sm);background:var(--peri-100);box-shadow:var(--sh-field);font:700 16px var(--body);color:var(--ink)}
+.field:focus{outline:none;border-color:var(--peri-700)}
+label{font-weight:800;font-size:14px}
+/* sticker tile */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 8px}
+@media(min-width:640px){.tiles{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(min-width:1000px){.tiles{grid-template-columns:repeat(8,minmax(0,1fr))}}
+.tile{display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;text-align:center;padding:4px 2px;border-radius:var(--r-md)}
+.tile img{width:58px;height:58px;filter:drop-shadow(0 4px 4px rgba(30,27,75,.25));transition:transform .15s}
+.tile:nth-child(4n+1) img{transform:rotate(-5deg)}.tile:nth-child(4n+2) img{transform:rotate(4deg)}
+.tile:nth-child(4n+3) img{transform:rotate(-3deg)}.tile:nth-child(4n) img{transform:rotate(5deg)}
+.tile:hover img{transform:rotate(0) scale(1.08)}
+.tile span{font:800 13px/1.2 var(--body);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tile small{font:800 11px var(--body);color:var(--ink-muted);background:var(--peri-100);border-radius:var(--pill);padding:1px 8px}
+@media(min-width:640px){.tile img{width:64px;height:64px}}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 2px 8px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:44px;padding:0 18px;border-radius:var(--pill);border:0;background:rgba(255,255,255,.55);font:800 15px var(--body);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.chip[aria-selected=true],.chip[aria-pressed=true]{background:var(--plate);box-shadow:0 6px 14px rgba(43,40,140,.22)}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
+.section-head a{font-weight:800;color:var(--peri-700);white-space:nowrap}
+
+/* image tools (exam photo, compress to KB, passport photo) */
+    .im-grid{display:grid;gap:22px}
+    @media(min-width:900px){.im-grid{grid-template-columns:1fr 1fr;align-items:start}}
+    .im-row{display:grid;gap:10px}
+    .im-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .im-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+    .im-4 label,.im-2 label{display:grid;gap:4px;font-size:13px}
+    .im-4 .field{min-height:44px;padding:8px 10px}
+    select.field{appearance:auto}
+    .im-tip{padding:12px 14px;border-radius:var(--r-sm);background:#FFF3C7;font-weight:700;font-size:14px}
+    .im-drop{display:grid;place-items:center;gap:8px;text-align:center;padding:28px 16px;border:3px dashed #FFC2D9;border-radius:var(--r-md);background:#FFF7FA;cursor:pointer}
+    .im-drop.over{background:#FFE0EC;border-color:#C02D69}
+    .im-drop b{font:800 19px var(--display)}
+    .im-stage{display:grid;gap:10px;justify-items:center}
+    .im-stage canvas{width:100%;max-width:340px;height:auto;border-radius:12px;box-shadow:0 8px 20px rgba(43,40,140,.2);cursor:grab;background:#fff}
+    .im-stage canvas:focus-visible{outline:3px solid var(--ink)}
+    .im-zoom{display:flex;gap:10px;align-items:center;width:100%;max-width:340px;font-weight:800;font-size:14px}
+    .im-zoom input{flex:1;accent-color:var(--peri-700);min-height:32px}
+    .im-res{border-radius:var(--r-md);padding:18px;background:#DDF9E7;display:grid;gap:10px;justify-items:start}
+    .im-res img{max-width:100%;max-height:260px;border-radius:8px;box-shadow:0 6px 14px rgba(30,27,75,.18);background:#fff}
+    .im-res .facts{display:flex;flex-wrap:wrap;gap:6px 16px;font-weight:800}
+    .im-res.bad{background:#FFE4EA}
+    .im-check{display:flex;gap:8px;align-items:center;font-weight:800;font-size:14px;min-height:40px}
+    .im-check input{width:20px;height:20px;accent-color:var(--peri-700)}
+    .im-msg{font-weight:800}.im-msg.err{color:var(--danger)}
+    @media(max-width:520px){.im-4{grid-template-columns:1fr 1fr}}

@@ -1,0 +1,52 @@
+<section class="work plate" aria-label="CGPA to percentage converter">
+  <div class="tx">
+    <div class="tx-in">
+      <div class="chips" role="tablist" aria-label="Direction">
+        <button class="chip" type="button" role="tab" data-d="c2p" aria-selected="true">CGPA → %</button>
+        <button class="chip" type="button" role="tab" data-d="p2c" aria-selected="false">% → CGPA</button>
+      </div>
+      <label><span id="cp-l">Your CGPA (out of 10)</span><input class="field" id="cp-v" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="e.g. 8.2" /></label>
+      <label>Formula<select class="field" id="cp-f">
+        <option value="9.5,0">CGPA × 9.5 (CBSE and many universities)</option>
+        <option value="10,0">CGPA × 10</option>
+        <option value="10,-7.5">(CGPA − 0.75) × 10 (AICTE suggestion, many engineering colleges)</option>
+        <option value="10,-5">(CGPA − 0.5) × 10</option>
+        <option value="7.1,11">CGPA × 7.1 + 11 (some Mumbai University courses)</option>
+        <option value="custom">My own formula</option>
+      </select></label>
+      <div class="two" id="cp-cust" hidden>
+        <label>Multiply by<input class="field" id="cp-m" type="number" step="0.01" value="9.5" inputmode="decimal" /></label>
+        <label>Then add<input class="field" id="cp-a" type="number" step="0.01" value="0" inputmode="decimal" /></label>
+      </div>
+      <p class="im-tip">Universities use different formulas, and some don’t convert at all. The official one is usually printed on the back of your marksheet or in your university’s notice. Use that for job and admission forms.</p>
+    </div>
+    <div class="tx-out" id="cp-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let dir = 'c2p', used = false;
+  const opts = [...$<HTMLSelectElement>('cp-f').options].filter((o) => o.value !== 'custom');
+  const pair = (val: string): [number, number] => (val === 'custom' ? [+$('cp-m').value || 0, +$('cp-a').value || 0] : (val.split(',').map(Number) as [number, number]));
+  const cls = (p: number) => (p >= 75 ? 'First class with distinction' : p >= 60 ? 'First class' : p >= 50 ? 'Second class' : p >= 40 ? 'Pass class' : 'Below pass');
+  function draw() {
+    const out = $('cp-out'), x = +$('cp-v').value, [m, a] = pair($('cp-f').value);
+    $('cp-cust').hidden = $('cp-f').value !== 'custom';
+    if ($('cp-v').value === '' || !(x >= 0) || (dir === 'c2p' && x > 10) || (dir === 'p2c' && x > 100)) { out.innerHTML = `<p style="font-weight:800">Enter your ${dir === 'c2p' ? 'CGPA, from 0 to 10' : 'percentage, from 0 to 100'}.</p>`; return; }
+    if (!m) { out.innerHTML = '<p style="font-weight:800">Enter what to multiply by.</p>'; return; }
+    const conv = (mm: number, aa: number) => (dir === 'c2p' ? Math.max(0, Math.min(100, x * mm + aa)) : Math.max(0, Math.min(10, (x - aa) / mm)));
+    const main = conv(m, a);
+    out.innerHTML = `<div class="tx-card win"><h3>${dir === 'c2p' ? 'Percentage' : 'CGPA'}</h3><div class="amt">${dir === 'c2p' ? main.toFixed(2) + '%' : main.toFixed(2)}</div><small>${dir === 'c2p' ? cls(main) + ' (usual cut-offs)' : 'out of 10'}</small></div>
+      <table class="tx-break"><thead><tr><th>Same ${dir === 'c2p' ? 'CGPA' : '%'} with other formulas</th><th>${dir === 'c2p' ? '%' : 'CGPA'}</th></tr></thead><tbody>
+      ${opts.map((o) => { const [mm, aa] = pair(o.value), r = conv(mm, aa); return `<tr><td>${o.textContent!.replace(/ \(.*\)/, '')}</td><td>${dir === 'c2p' ? r.toFixed(2) + '%' : r.toFixed(2)}</td></tr>`; }).join('')}
+      </tbody></table>`;
+    if (!used) { recordUse('cgpa-to-percentage-converter'); used = true; }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) => b.addEventListener('click', () => {
+    dir = b.dataset.d!; document.querySelectorAll('[data-d]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    $('cp-l').textContent = dir === 'c2p' ? 'Your CGPA (out of 10)' : 'Your percentage'; $('cp-v').value = ''; draw();
+  }));
+  ['cp-v', 'cp-f', 'cp-m', 'cp-a'].forEach((i) => $(i).addEventListener('input', draw));
+  used = true; draw(); used = false;
+</script>

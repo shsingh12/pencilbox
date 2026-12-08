@@ -1,0 +1,48 @@
+---
+import SigPicker from './SigPicker.astro';
+---
+<section class="work plate" aria-label="Signature maker">
+  <div class="im-grid">
+    <div class="im-row"><SigPicker /></div>
+    <div class="im-row">
+      <div class="im-res" id="sm-res" hidden aria-live="polite">
+        <b style="font:800 19px var(--display)">Your signature is ready</b>
+        <span class="facts" id="sm-facts"></span>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn" type="button" id="sm-png">Download PNG (see-through)</button>
+          <button class="btn ghost" type="button" id="sm-jpg">JPG on white</button>
+        </div>
+        <label class="im-check"><input type="checkbox" id="sm-keep" /> Keep it on this device for Sign PDF</label>
+        <a class="btn ghost small" href="sign-pdf.html" id="sm-go" hidden>Sign a PDF with it →</a>
+      </div>
+      <p class="im-tip" id="sm-tip">Draw, type or photograph your signature. The see-through PNG sits neatly on documents; use JPG for forms that ask for one.</p>
+      <p class="im-msg" id="sm-msg" role="status"></p>
+    </div>
+  </div>
+</section>
+<script>
+  import { saveSig, savedSig, forgetSig } from '../../scripts/sign';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let sig: HTMLCanvasElement | null = null;
+  $('sm-keep').checked = !!savedSig();
+  $('sg-root').addEventListener('pb:sig', (e) => {
+    sig = (e as CustomEvent).detail.canvas;
+    $('sm-res').hidden = !sig;
+    if (sig) { $('sm-facts').textContent = `${sig.width} × ${sig.height} px`; if ($('sm-keep').checked) saveSig(sig); }
+  });
+  const blob = (c: HTMLCanvasElement, t: string) => new Promise<Blob>((r) => c.toBlob((b) => r(b!), t, 0.95));
+  $('sm-png').addEventListener('click', async () => { if (!sig) return; recordUse('signature-maker'); await saveFile('signature.png', await blob(sig, 'image/png')); });
+  $('sm-jpg').addEventListener('click', async () => {
+    if (!sig) return;
+    const c = document.createElement('canvas'); c.width = sig.width; c.height = sig.height;
+    const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(sig, 0, 0);
+    recordUse('signature-maker'); await saveFile('signature.jpg', await blob(c, 'image/jpeg'));
+  });
+  $('sm-keep').addEventListener('change', () => {
+    if ($('sm-keep').checked && sig) saveSig(sig); else if (!$('sm-keep').checked) forgetSig();
+    $('sm-go').hidden = !$('sm-keep').checked;
+  });
+  $('sm-go').hidden = !$('sm-keep').checked;
+</script>

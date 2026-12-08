@@ -1,0 +1,97 @@
+<section class="work plate" aria-label="ZIP creator">
+  <style is:global>
+    .zc-list{display:grid;gap:6px;margin:0;padding:0;list-style:none;max-height:340px;overflow:auto}
+    .zc-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-sm);background:#fff;font-weight:700;font-size:14px}
+    .zc-list li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .zc-list li small{color:var(--ink-muted);font-weight:800;white-space:nowrap}
+    .zc-list li button{border:0;background:var(--peri-100);border-radius:50%;width:32px;height:32px;font-weight:800;cursor:pointer;flex:none}
+    .zc-sum{font-weight:800}
+  </style>
+  <div class="im-grid">
+    <div class="im-row">
+      <label class="im-drop" id="zc-drop" for="zc-in"><img src="../icons/zip.svg" alt="" width="56" height="56" /><b>Add files</b><span class="muted">Any type. Add more any time.</span></label>
+      <input id="zc-in" class="sr" type="file" multiple />
+      <input id="zc-dir" class="sr" type="file" webkitdirectory multiple />
+      <button class="btn ghost small" type="button" id="zc-folder" style="justify-self:start">Add a whole folder</button>
+      <p class="im-msg" id="zc-msg" role="status"></p>
+    </div>
+    <div class="im-row">
+      <ul class="zc-list" id="zc-list"></ul>
+      <p class="zc-sum" id="zc-sum">No files yet</p>
+      <label style="display:grid;gap:4px;font-size:13px">ZIP name<input class="field" id="zc-name" value="files" maxlength="80" /></label>
+      <button class="btn" type="button" id="zc-go" disabled>Create ZIP</button>
+      <p class="tx-note">Photos, videos and PDFs are already compressed, so they shrink very little.</p>
+    </div>
+  </div>
+</section>
+<script>
+  import { zipSync, type Zippable } from 'fflate';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  type Item = { file: File; path: string };
+  let items: Item[] = [];
+  const LIMIT = 1024 * 1024 * 1024; // 1 GB: browsers run out of memory beyond this
+  const STORED = /\.(jpe?g|png|webp|gif|heic|mp4|mov|mkv|webm|mp3|m4a|aac|ogg|zip|rar|7z|gz|pdf|docx|xlsx|pptx)$/i;
+  const msg = $('zc-msg'); const say = (t: string, err = false) => { msg.textContent = t; msg.className = 'im-msg' + (err ? ' err' : ''); };
+  function unique(path: string) {
+    const taken = new Set(items.map((i) => i.path.toLowerCase()));
+    if (!taken.has(path.toLowerCase())) return path;
+    const m = path.match(/^(.*?)(\.[^./]*)?$/)!; let n = 2;
+    while (taken.has(`${m[1]} (${n})${m[2] || ''}`.toLowerCase())) n++;
+    return `${m[1]} (${n})${m[2] || ''}`;
+  }
+  function add(files: FileList | File[]) {
+    let skipped = 0;
+    for (const f of files) {
+      const path = ((f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name).replace(/^\/+/, '');
+      if (!f.size && !f.type && !/\.[^.]+$/.test(f.name)) { skipped++; continue; }
+      items.push({ file: f, path: unique(path) });
+    }
+    draw();
+    say(skipped ? `${skipped} item${skipped > 1 ? 's' : ''} skipped (folders can’t be dragged in; use “Add a whole folder”).` : '');
+  }
+  function draw() {
+    const ul = $('zc-list'); ul.innerHTML = '';
+    items.forEach((it, i) => {
+      const li = document.createElement('li'), sp = document.createElement('span'), sm = document.createElement('small'), b = document.createElement('button');
+      sp.textContent = it.path; sp.title = it.path; sm.textContent = prettySize(it.file.size);
+      b.type = 'button'; b.textContent = '✕'; b.setAttribute('aria-label', `Remove ${it.path}`);
+      b.addEventListener('click', () => { items.splice(i, 1); draw(); });
+      li.append(sp, sm, b); ul.append(li);
+    });
+    const total = items.reduce((s, i) => s + i.file.size, 0);
+    $('zc-sum').textContent = items.length ? `${items.length} file${items.length > 1 ? 's' : ''} · ${prettySize(total)}` : 'No files yet';
+    const btn = $<HTMLButtonElement>('zc-go');
+    btn.disabled = !items.length || total > LIMIT;
+    if (total > LIMIT) say('That’s over 1 GB. Split it into smaller ZIPs so your browser doesn’t run out of memory.', true);
+  }
+  $('zc-in').addEventListener('change', (e) => { const t = e.target as HTMLInputElement; if (t.files) add(t.files); t.value = ''; });
+  $('zc-dir').addEventListener('change', (e) => { const t = e.target as HTMLInputElement; if (t.files) add(t.files); t.value = ''; });
+  $('zc-folder').addEventListener('click', () => $('zc-dir').click());
+  const drop = $('zc-drop');
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); if ((e as DragEvent).dataTransfer?.files) add((e as DragEvent).dataTransfer!.files); });
+  $('zc-go').addEventListener('click', async () => {
+    const btn = $<HTMLButtonElement>('zc-go'); btn.disabled = true; say('Packing your files…');
+    try {
+      const tree: Zippable = {};
+      for (const it of items) {
+        const data = new Uint8Array(await it.file.arrayBuffer());
+        tree[it.path] = [data, { level: STORED.test(it.path) ? 0 : 6, mtime: it.file.lastModified || Date.now() }];
+      }
+      await new Promise((r) => setTimeout(r, 30)); // let the message paint first
+      const out = zipSync(tree);
+      const name = ($('zc-name').value.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'files').replace(/\.zip$/i, '') + '.zip';
+      const before = items.reduce((s, i) => s + i.file.size, 0);
+      await saveFile(name, new Blob([out], { type: 'application/zip' }));
+      const saved = before - out.length;
+      say(`Done: ${name} is ${prettySize(out.length)}${saved > 1024 ? `, ${Math.round((saved / before) * 100)}% smaller` : ''}.`);
+      recordUse('zip-creator');
+    } catch {
+      say('Couldn’t make the ZIP. Try fewer or smaller files.', true);
+    }
+    btn.disabled = false;
+  });
+</script>

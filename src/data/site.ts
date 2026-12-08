@@ -1,0 +1,61 @@
+import raw from './tools.json';
+
+export type ToolType = 'File in, file out' | 'Calculator' | 'Maker' | 'Text' | 'Live tool' | 'Reference';
+export interface Tool {
+  name: string; short: string; slug: string;
+  group: string; also: string[]; cat: string;
+  status: string; pr: 'P0' | 'P1' | 'P2' | 'Later (v2)';
+  type: ToolType; icon: string | null;
+}
+
+export const tools: Tool[] = raw as Tool[];
+
+/** Tools whose working code ships in this build. Everything else shows an honest "being built" state. */
+export const LIVE = new Set([
+  'merge-pdf', 'attendance-calculator-75-rule', 'word-counter',
+  'cgpa-sgpa-calculator', 'compress-pdf', 'resume-builder', 'pomodoro-timer', 'ipc-to-bns-section-mapper',
+  'exam-form-photo-and-signature-resizer', 'compress-image-to-exact-kb', 'compress-pdf-to-exact-size', 'passport-photo-maker', 'ctc-to-in-hand-salary', 'income-tax-calculator',
+  'images-to-pdf', 'image-to-pdf-from-phone-gallery', 'pdf-to-images', 'split-pdf', 'image-resizer', 'emi-calculator', 'gst-calculator',
+  'qr-code-generator', 'upi-payment-qr-generator', 'rotate-pages', 'unlock-pdf', 'protect-pdf', 'percentage-calculator', 'age-calculator',
+  'image-compressor', 'image-converter', 'image-cropper', 'signature-maker', 'sign-pdf', 'typing-speed-test',
+  'document-scanner', 'image-to-text', 'pdf-to-word', 'word-to-pdf', 'background-remover', 'notes-editor',
+  'invoice-generator', 'gst-invoice-generator', 'rent-receipt-generator', 'hra-calculator', 'pf-epf-calculator', 'sip-calculator',
+  'assignment-cover-page-maker', 'timetable-maker', 'marks-and-grade-calculator', 'cgpa-to-percentage-converter', 'exam-countdown', 'unit-converter', 'case-converter', 'password-generator', 'zip-creator', 'image-qr-code-scanner', 'compound-interest', 'break-even-calculator', 'scientific-calculator', 'graph-plotter', 'periodic-table', 'molar-mass-calculator', 'depreciation-calculator', 'npv-irr-calculator', 'citation-bibliography-generator', 'essay-outline-builder', 'case-study-frameworks', 'lab-report-practical-file-template', 'market-size-calculator', 'hindi-and-regional-typing', 'ai-content-checker', 'plagiarism-checker', 'screen-recorder', 'speech-to-text', 'photo-editor', 'pdf-editor', 'trim-video', 'compress-video',
+]);
+
+export const GROUPS = [
+  { id: 'everyone', name: 'Everyone', who: 'Daily tools for school, college and work' },
+  { id: 'science', name: 'Science', who: 'PCM, PCB, B.Tech, BCA, MBBS, nursing, B.Sc' },
+  { id: 'commerce', name: 'Commerce', who: 'Commerce, B.Com, M.Com, CA' },
+  { id: 'arts', name: 'Arts', who: 'Arts and humanities, BA, MA' },
+  { id: 'management', name: 'Management', who: 'BBA, MBA, PGDM' },
+  { id: 'others', name: 'Others', who: 'Law, jobs, freelancers and shops' },
+] as const;
+
+export const CATS = [
+  'PDF & Documents', 'Photos & Images', 'Study & Maths', 'Writing & Text', 'Time & Focus',
+  'Money & Finance', 'Billing & Business', 'Career & Office', 'Social & Content',
+  'Audio & Video', 'Files, QR & Privacy', 'Everyday Life', 'Coding Corner',
+];
+
+export const slugify = (s: string) =>
+  s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+export const groupId = (name: string) => slugify(name);
+export const inGroup = (t: Tool, g: string) => t.group === g || t.also.includes(g);
+const PRANK = { P0: 0, P1: 1, P2: 2, 'Later (v2)': 3 } as const;
+// Priority first, then compartment order (PDF, photos, study... before audio/video).
+export const byPriority = (a: Tool, b: Tool) => PRANK[a.pr] - PRANK[b.pr] || CATS.indexOf(a.cat) - CATS.indexOf(b.cat);
+
+/** Launchable list: v2 tools stay off the site. */
+export const siteTools = tools.filter((t) => t.pr !== 'Later (v2)');
+export const toolsInGroup = (g: string) => siteTools.filter((t) => inGroup(t, g)).sort(byPriority);
+export const toolsInCat = (c: string) => siteTools.filter((t) => t.cat === c).sort(byPriority);
+
+export const iconFor = (t: Tool) => `icons/${t.icon ?? 'cat-' + slugify(t.cat)}.svg`;
+
+/** Popular tools on the home page: the same for every visitor, live tools only, most-searched first. */
+export const POPULAR = [
+  'merge-pdf', 'compress-pdf', 'exam-form-photo-and-signature-resizer', 'compress-image-to-exact-kb',
+  'passport-photo-maker', 'ctc-to-in-hand-salary', 'cgpa-sgpa-calculator', 'attendance-calculator-75-rule',
+];

@@ -1,0 +1,152 @@
+<section class="work plate" aria-label="Essay outline builder">
+  <style is:global>
+    .eo-top{display:grid;gap:12px}
+    @media(min-width:900px){.eo-top{grid-template-columns:2fr 1fr 1fr;align-items:end}}
+    .eo-top label{display:grid;gap:4px;font-size:13px;font-weight:800}
+    .eo-sec{border-radius:var(--r-md);background:#fff;padding:16px;display:grid;gap:10px}
+    .eo-sec header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+    .eo-sec h3{font-size:17px}
+    .eo-wc{font-size:12px;font-weight:800;padding:3px 10px;border-radius:var(--pill);background:var(--peri-100)}
+    .eo-wc.over{background:#FFE0DA;color:#8A2A16}.eo-wc.ok{background:#DDF9E7;color:#145C3A}
+    .eo-f{display:grid;gap:4px}
+    .eo-f span{font-size:13px;font-weight:800}
+    .eo-f small{font-size:12px;color:var(--ink-muted);font-weight:600}
+    .eo-f textarea{min-height:64px;resize:vertical;font:500 15px/1.5 var(--body)}
+    .eo-secs{display:grid;gap:12px;margin-top:14px}
+    .eo-bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-top:14px}
+  </style>
+  <div class="eo-top">
+    <label>Essay topic or question<input class="field" id="eo-topic" placeholder="e.g. Should mobile phones be allowed in schools?" /></label>
+    <label>Essay type<select class="field" id="eo-type">
+      <option value="arg">Argumentative / opinion</option><option value="exp">Explanatory</option><option value="cmp">Compare &amp; contrast</option>
+      <option value="cause">Cause &amp; effect</option><option value="nar">Narrative / story</option><option value="exam">Exam long answer</option>
+    </select></label>
+    <div class="two">
+      <label>Words<input class="field" id="eo-words" type="number" min="100" max="10000" step="50" inputmode="numeric" value="800" /></label>
+      <label>Body paras<input class="field" id="eo-paras" type="number" min="1" max="8" inputmode="numeric" value="3" /></label>
+    </div>
+  </div>
+  <p class="tx-note" id="eo-tip" style="margin-top:10px"></p>
+  <div class="eo-secs" id="eo-secs"></div>
+  <div class="eo-bar">
+    <span class="tx-note" id="eo-total" aria-live="polite"></span>
+    <span style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn small ghost" type="button" id="eo-reset">Start over</button>
+      <button class="btn small ghost" type="button" id="eo-copy">Copy outline</button>
+      <button class="btn small" type="button" id="eo-docx">Download Word</button>
+    </span>
+  </div>
+</section>
+<script>
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  type F = [string, string]; // label, hint
+  type Sec = { id: string; title: string; share: number; fields: F[]; body?: boolean };
+  const INTRO = (thesis: string): F[] => [['Hook', 'A question, fact, short story or quote that makes them want to read on'], ['Background', 'One or two lines of context the reader needs'], ['Thesis', thesis]];
+  const T: Record<string, { tip: string; secs: Sec[] }> = {
+    arg: { tip: 'Take one clear side. Every body paragraph gives one reason, backed by evidence.', secs: [
+      { id: 'intro', title: 'Introduction', share: 0.1, fields: INTRO('Your position and the 2–3 reasons you’ll give') },
+      { id: 'body', title: 'Reason', share: 0.65, body: true, fields: [['Topic sentence', 'One reason that supports your thesis'], ['Evidence', 'A fact, statistic, example or expert view'], ['Explanation', 'How this evidence proves your reason'], ['Link', 'Tie it back to your thesis']] },
+      { id: 'counter', title: 'Counter-argument', share: 0.15, fields: [['The other side', 'The strongest point someone who disagrees would make'], ['Your reply', 'Why your view still holds']] },
+      { id: 'end', title: 'Conclusion', share: 0.1, fields: [['Restate', 'Your thesis in new words'], ['Sum up', 'Your reasons in one or two lines'], ['Final thought', 'A call to action, warning or look ahead. No new points.']] },
+    ] },
+    exp: { tip: 'Explain, don’t argue. Each body paragraph covers one part of the topic.', secs: [
+      { id: 'intro', title: 'Introduction', share: 0.12, fields: INTRO('What you’ll explain, in one sentence') },
+      { id: 'body', title: 'Main point', share: 0.76, body: true, fields: [['Topic sentence', 'The one idea this paragraph explains'], ['Facts and examples', 'Details, data or a real example'], ['Explanation', 'What it means and why it matters'], ['Transition', 'A line that leads into the next point']] },
+      { id: 'end', title: 'Conclusion', share: 0.12, fields: [['Summary', 'The key points in brief'], ['Why it matters', 'The takeaway for the reader']] },
+    ] },
+    cmp: { tip: 'Pick 2–3 points to compare. Cover both sides in every paragraph.', secs: [
+      { id: 'intro', title: 'Introduction', share: 0.12, fields: INTRO('The main similarity or difference you found') },
+      { id: 'body', title: 'Point of comparison', share: 0.76, body: true, fields: [['Point', 'What you’re comparing (e.g. cost, history, effect)'], ['First subject', 'How it works for the first one'], ['Second subject', 'How it works for the second one'], ['So what?', 'What this similarity or difference shows']] },
+      { id: 'end', title: 'Conclusion', share: 0.12, fields: [['Summary', 'The biggest similarities and differences'], ['Verdict', 'Which is better for what, or what we learn']] },
+    ] },
+    cause: { tip: 'Show the chain clearly: this happened, so that happened.', secs: [
+      { id: 'intro', title: 'Introduction', share: 0.12, fields: INTRO('The main cause(s) and effect(s) you’ll discuss') },
+      { id: 'body', title: 'Cause / effect', share: 0.76, body: true, fields: [['Cause or effect', 'One cause or one effect'], ['Evidence', 'Data, events or examples that prove it'], ['Chain', 'How it leads to the next step or result']] },
+      { id: 'end', title: 'Conclusion', share: 0.12, fields: [['Summary', 'The chain in one or two lines'], ['Way forward', 'What could be done about it']] },
+    ] },
+    nar: { tip: 'Show, don’t tell: use the senses and what people said and felt.', secs: [
+      { id: 'intro', title: 'Opening', share: 0.15, fields: [['Hook', 'Start in the middle of something happening'], ['Setting', 'Where and when'], ['Characters', 'Who is involved']] },
+      { id: 'body', title: 'Event', share: 0.6, body: true, fields: [['What happens', 'One moment in the story'], ['Details', 'What you saw, heard and felt'], ['Turn', 'What changes because of it']] },
+      { id: 'climax', title: 'Climax', share: 0.13, fields: [['The big moment', 'The highest point of tension']] },
+      { id: 'end', title: 'Ending', share: 0.12, fields: [['Resolution', 'How it ends'], ['Lesson', 'What you or the character learned']] },
+    ] },
+    exam: { tip: 'Examiners scan for structure: define, explain in points, give examples, end with a way forward.', secs: [
+      { id: 'intro', title: 'Introduction', share: 0.12, fields: [['Define', 'Define the key term or give the context in 1–2 lines'], ['Data or fact', 'One number, report or current example']] },
+      { id: 'body', title: 'Point', share: 0.73, body: true, fields: [['Sub-heading', 'A short heading for this point'], ['Explain', '2–3 lines of explanation'], ['Example', 'A scheme, case, report or real event']] },
+      { id: 'end', title: 'Way forward / conclusion', share: 0.15, fields: [['Way forward', 'Practical steps or suggestions'], ['Conclusion', 'A balanced closing line']] },
+    ] },
+  };
+  const KEY = 'pb.essay';
+  let data: Record<string, string> = {}, used = false;
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { data = s.data || {}; $('eo-topic').value = s.topic || ''; $<HTMLSelectElement>('eo-type').value = s.type || 'arg'; $('eo-words').value = s.words || '800'; $('eo-paras').value = s.paras || '3'; } } catch { /* none */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ data, topic: $('eo-topic').value, type: $<HTMLSelectElement>('eo-type').value, words: $('eo-words').value, paras: $('eo-paras').value })); } catch { /* full */ } };
+  const wc = (s: string) => (s.trim().match(/\S+/g) || []).length;
+  function blocks() {
+    const t = T[$<HTMLSelectElement>('eo-type').value], n = Math.min(8, Math.max(1, Math.round(+$('eo-paras').value || 3))), W = Math.max(100, +$('eo-words').value || 800);
+    const out: { key: string; title: string; target: number; fields: F[] }[] = [];
+    for (const s of t.secs) {
+      if (s.body) for (let i = 1; i <= n; i++) out.push({ key: `${s.id}${i}`, title: `${s.title} ${i}`, target: Math.round((W * s.share) / n / 10) * 10, fields: s.fields });
+      else out.push({ key: s.id, title: s.title, target: Math.round((W * s.share) / 10) * 10, fields: s.fields });
+    }
+    return { tip: t.tip, list: out };
+  }
+  function draw() {
+    const { tip, list } = blocks(), box = $('eo-secs'); box.innerHTML = '';
+    $('eo-tip').textContent = tip;
+    list.forEach((b) => {
+      const sec = document.createElement('div'); sec.className = 'eo-sec';
+      sec.innerHTML = `<header><h3></h3><span class="eo-wc" data-wc="${b.key}" data-target="${b.target}"></span></header>`;
+      sec.querySelector('h3')!.textContent = b.title;
+      b.fields.forEach(([label, hint]) => {
+        const k = `${b.key}.${label}`, w = document.createElement('label'); w.className = 'eo-f';
+        w.innerHTML = '<span></span><small></small><textarea class="field"></textarea>';
+        w.querySelector('span')!.textContent = label; w.querySelector('small')!.textContent = hint;
+        const ta = w.querySelector('textarea')!; ta.value = data[k] || ''; ta.dataset.k = k; ta.dataset.sec = b.key;
+        ta.addEventListener('input', () => { data[k] = ta.value; save(); count(); if (!used) { recordUse('essay-outline-builder'); used = true; } });
+        sec.append(w);
+      });
+      box.append(sec);
+    });
+    count();
+  }
+  function count() {
+    let total = 0;
+    document.querySelectorAll<HTMLElement>('[data-wc]').forEach((el) => {
+      const k = el.dataset.wc!, tgt = +el.dataset.target!;
+      const n = [...document.querySelectorAll<HTMLTextAreaElement>(`textarea[data-sec="${k}"]`)].reduce((s, t) => s + wc(t.value), 0);
+      total += n;
+      el.textContent = `${n} / ~${tgt} words`;
+      el.className = 'eo-wc' + (n > tgt * 1.25 ? ' over' : n >= tgt * 0.75 ? ' ok' : '');
+    });
+    $('eo-total').textContent = `${total} of ~${$('eo-words').value} words written`;
+  }
+  function outline() {
+    const { list } = blocks(), topic = $('eo-topic').value.trim();
+    return { topic, list: list.map((b) => ({ title: b.title, target: b.target, items: b.fields.map(([l]) => [l, (data[`${b.key}.${l}`] || '').trim()] as [string, string]) })) };
+  }
+  $('eo-copy').addEventListener('click', async () => {
+    const o = outline();
+    const txt = (o.topic ? o.topic + '\n\n' : '') + o.list.map((b) => `${b.title.toUpperCase()} (~${b.target} words)\n` + b.items.map(([l, v]) => `- ${l}: ${v || '…'}`).join('\n')).join('\n\n');
+    const btn = $('eo-copy'); try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copied ✓'; } catch { btn.textContent = 'Couldn’t copy'; }
+    setTimeout(() => (btn.textContent = 'Copy outline'), 1500);
+  });
+  $('eo-docx').addEventListener('click', async () => {
+    const { Document, Packer, Paragraph, TextRun, HeadingLevel } = await import('docx');
+    const o = outline(), ch: InstanceType<typeof Paragraph>[] = [];
+    ch.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: o.topic || 'Essay outline' })] }));
+    ch.push(new Paragraph({ children: [new TextRun({ text: `${($<HTMLSelectElement>('eo-type').selectedOptions[0].text)} · about ${$('eo-words').value} words`, italics: true, color: '666666' })] }));
+    o.list.forEach((b) => {
+      ch.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: `${b.title}  (~${b.target} words)` })] }));
+      b.items.forEach(([l, v]) => ch.push(new Paragraph({ bullet: { level: 0 }, children: [new TextRun({ text: l + ': ', bold: true }), new TextRun({ text: v || '…' })] })));
+    });
+    await saveFile('essay-outline.docx', await Packer.toBlob(new Document({ sections: [{ children: ch }] })));
+    recordUse('essay-outline-builder'); used = true;
+  });
+  $('eo-reset').addEventListener('click', () => { if (!Object.values(data).some((v) => v.trim()) || confirm('Clear everything you’ve written?')) { data = {}; $('eo-topic').value = ''; save(); draw(); } });
+  ['eo-type', 'eo-paras', 'eo-words'].forEach((i) => $(i).addEventListener('change', () => { save(); draw(); }));
+  $('eo-words').addEventListener('input', () => { save(); draw(); });
+  $('eo-topic').addEventListener('input', save);
+  draw();
+</script>

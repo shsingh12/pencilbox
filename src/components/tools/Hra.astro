@@ -1,0 +1,47 @@
+<section class="work plate" aria-label="HRA calculator">
+  <div class="tx">
+    <div class="tx-in">
+      <div class="two">
+        <label>Basic salary + DA (₹/month)<input class="field" id="hr-b" type="number" min="0" inputmode="numeric" placeholder="e.g. 40000" /></label>
+        <label>HRA you get (₹/month)<input class="field" id="hr-h" type="number" min="0" inputmode="numeric" placeholder="e.g. 20000" /></label>
+      </div>
+      <label>Rent you pay (₹/month)<input class="field" id="hr-r" type="number" min="0" inputmode="numeric" placeholder="e.g. 25000" /></label>
+      <label>City you live in<select class="field" id="hr-c">
+        <option value="50">Delhi, Mumbai, Kolkata or Chennai</option>
+        <option value="50">Bengaluru, Hyderabad, Pune or Ahmedabad</option>
+        <option value="40">Any other city</option>
+      </select></label>
+      <label>Months you paid rent this year<input class="field" id="hr-m" type="number" min="1" max="12" value="12" inputmode="numeric" /></label>
+      <p class="tx-note">HRA exemption works only under the old tax regime. From 1 April 2026 (FY 2026-27), Bengaluru, Hyderabad, Pune and Ahmedabad get the same 50% limit as the four older metros. Keep rent receipts, and your landlord’s PAN if rent is over ₹1 lakh a year.</p>
+    </div>
+    <div class="tx-out" id="hr-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { inr } from '../../scripts/tax';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const KEY = 'pb.hra', ids = ['hr-b', 'hr-h', 'hr-r', 'hr-m'];
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); ids.forEach((i) => { if (s[i] != null) $(i).value = s[i]; }); if (s.city != null) $<HTMLSelectElement>('hr-c').selectedIndex = s.city; } catch {}
+  let used = false;
+  function draw() {
+    const out = $('hr-out'), m = Math.min(12, Math.max(1, +$('hr-m').value || 12));
+    const B = (+$('hr-b').value || 0) * m, H = (+$('hr-h').value || 0) * m, R = (+$('hr-r').value || 0) * m, pct = +$('hr-c').value;
+    if (!B || !H) { out.innerHTML = '<p style="font-weight:800">Enter your basic salary and HRA.</p>'; return; }
+    const a = H, b = Math.max(0, R - 0.1 * B), c = (pct / 100) * B, ex = Math.min(a, b, c), taxable = H - ex;
+    const low = [a, b, c].indexOf(ex);
+    const why = !R ? 'You pay no rent, so no HRA is exempt.' : low === 1 ? 'Rent minus 10% of basic is the lowest, so paying more rent would raise your exemption.' : low === 2 ? `${pct}% of basic is the lowest, so this is the most you can claim.` : 'Your full HRA is exempt.';
+    const row = (l: string, x: number, on: boolean) => `<tr${on ? ' style="font-weight:800;background:#F2FCF6"' : ''}><td>${l}</td><td>${inr(x)}</td></tr>`;
+    out.innerHTML = `<div class="tx-cards">
+        <div class="tx-card win"><h3>HRA exempt</h3><div class="amt">${inr(ex)}</div><small>for ${m} month${m === 1 ? '' : 's'}</small></div>
+        <div class="tx-card"><h3>HRA taxed</h3><div class="amt">${inr(taxable)}</div><small>added to your income</small></div>
+      </div>
+      <table class="tx-break"><thead><tr><th>Exempt HRA is the lowest of</th><th>₹</th></tr></thead><tbody>
+        ${row('HRA you get', a, low === 0)}${row('Rent paid minus 10% of basic', b, low === 1)}${row(`${pct}% of basic (${pct === 50 ? 'metro' : 'other city'})`, c, low === 2)}
+      </tbody></table><p class="tx-note">${why}</p>`;
+    try { localStorage.setItem(KEY, JSON.stringify({ ...Object.fromEntries(ids.map((i) => [i, $(i).value])), city: $<HTMLSelectElement>('hr-c').selectedIndex })); } catch {}
+    if (!used) { recordUse('hra-calculator'); used = true; }
+  }
+  [...ids, 'hr-c'].forEach((i) => $(i).addEventListener('input', draw));
+  used = true; draw(); used = false;
+</script>

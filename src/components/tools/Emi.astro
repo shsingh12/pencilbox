@@ -1,0 +1,71 @@
+<section class="work plate" aria-label="EMI calculator">
+  <style is:global>
+    .emi-bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#fff}
+    .emi-bar i{display:block;background:var(--peri-700)}
+    .emi-bar b{display:block;background:#FF9F6B}
+    .emi-key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;font-weight:800}
+    .emi-key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--peri-700)}
+    .emi-key span+span::before{background:#FF9F6B}
+    .emi-tbl{max-height:360px;overflow:auto;border-radius:var(--r-md)}
+  </style>
+  <div class="tx">
+    <div class="tx-in">
+      <label>Loan amount (₹)<input class="field" id="em-p" type="number" inputmode="numeric" min="0" step="10000" placeholder="e.g. 2500000" /></label>
+      <label>Interest rate (% a year)<input class="field" id="em-r" type="number" inputmode="decimal" min="0" max="50" step="0.05" placeholder="e.g. 8.5" /></label>
+      <div class="two">
+        <label>Tenure<input class="field" id="em-n" type="number" inputmode="numeric" min="1" max="480" placeholder="e.g. 20" /></label>
+        <label>In<select class="field" id="em-u"><option value="y">Years</option><option value="m">Months</option></select></label>
+      </div>
+      <div class="chips" role="group" aria-label="Loan type examples" style="flex-wrap:wrap">
+        <button class="chip" type="button" data-ex="2500000,8.5,20,y">Home loan</button>
+        <button class="chip" type="button" data-ex="800000,9.5,5,y">Car loan</button>
+        <button class="chip" type="button" data-ex="300000,13,3,y">Personal loan</button>
+        <button class="chip" type="button" data-ex="1000000,9,7,y">Education loan</button>
+      </div>
+      <p class="tx-note">Examples use typical rates only. Your bank’s rate, processing fee and insurance can change the real cost. This assumes a fixed rate for the whole loan.</p>
+    </div>
+    <div class="tx-out" id="em-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { inr } from '../../scripts/tax';
+  import { recordUse } from '../../scripts/store';
+  const KEY = 'pb.emi';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const ids = ['em-p', 'em-r', 'em-n', 'em-u'];
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); ids.forEach((i) => { if (s[i] != null) $(i).value = s[i]; }); } catch {}
+  let used = false;
+  function draw() {
+    const out = $('em-out'), P = +$('em-p').value, R = +$('em-r').value, N0 = +$('em-n').value;
+    const n = Math.round($('em-u').value === 'y' ? N0 * 12 : N0);
+    if (!(P > 0) || !(R >= 0) || !(n >= 1) || n > 480 || $('em-r').value === '') {
+      out.innerHTML = `<p style="font-weight:800">${n > 480 ? 'Tenure can be up to 40 years.' : 'Enter the loan amount, rate and tenure.'}</p>`; return;
+    }
+    const r = R / 1200;
+    const emi = r === 0 ? P / n : (P * r * (1 + r) ** n) / ((1 + r) ** n - 1);
+    const total = emi * n, interest = total - P;
+    // Year-by-year schedule.
+    let bal = P, rows = '';
+    for (let y = 0; y * 12 < n; y++) {
+      let pp = 0, ii = 0;
+      for (let m = y * 12; m < Math.min(n, y * 12 + 12); m++) { const int = bal * r; const pr = Math.min(bal, emi - int); ii += int; pp += pr; bal -= pr; }
+      rows += `<tr><td>${y + 1}</td><td>${inr(pp)}</td><td>${inr(ii)}</td><td>${inr(Math.max(0, bal))}</td></tr>`;
+    }
+    const ip = Math.round((interest / total) * 100);
+    out.innerHTML = `<div class="tx-card win"><h3>Monthly EMI</h3><div class="amt">${inr(emi)}</div><small>for ${n} months${n % 12 === 0 ? ` (${n / 12} years)` : ''}</small></div>
+      <div class="tx-cards">
+        <div class="tx-card"><h3>Total interest</h3><div class="amt" style="font-size:24px">${inr(interest)}</div></div>
+        <div class="tx-card"><h3>Total you pay</h3><div class="amt" style="font-size:24px">${inr(total)}</div></div>
+      </div>
+      <div class="emi-bar" role="img" aria-label="${100 - ip}% principal, ${ip}% interest"><i style="width:${100 - ip}%"></i><b style="width:${ip}%"></b></div>
+      <div class="emi-key"><span>Loan ${100 - ip}%</span><span>Interest ${ip}%</span></div>
+      <div class="emi-tbl"><table class="tx-break"><thead><tr><th>Year</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(ids.map((i) => [i, $(i).value])))); } catch {}
+    if (!used) { recordUse('emi-calculator'); used = true; }
+  }
+  ids.forEach((i) => $(i).addEventListener('input', draw));
+  document.querySelectorAll<HTMLButtonElement>('[data-ex]').forEach((b) => b.addEventListener('click', () => {
+    const [p, r, n, u] = b.dataset.ex!.split(','); $('em-p').value = p; $('em-r').value = r; $('em-n').value = n; $('em-u').value = u; draw();
+  }));
+  used = true; draw(); used = false; // a saved loan on page load is not a new use
+</script>

@@ -1,0 +1,78 @@
+<section class="work plate" aria-label="Word to PDF">
+  <style is:global>
+    .wp-stage{position:fixed;left:-10000px;top:0;background:#fff}
+    .wp-prev{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:12px}
+    .wp-prev img{width:100%;border-radius:4px;box-shadow:0 3px 10px rgba(30,27,75,.18);background:#fff}
+  </style>
+  <label class="drop" id="wp-drop" for="wp-in">
+    <img src="../icons/wordtopdf.svg" alt="" width="64" height="64" />
+    <b>Add a Word file (.docx)</b>
+    <span class="muted">Get a PDF that looks the same everywhere</span>
+  </label>
+  <input id="wp-in" class="sr" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+  <p class="msg" id="wp-msg" role="status"></p>
+  <div class="cp-prog" id="wp-prog" hidden><i id="wp-pi"></i></div>
+  <div class="done" id="wp-done" hidden>
+    <b>Done! Your PDF is ready.</b>
+    <span id="wp-out"></span>
+    <div class="wp-prev" id="wp-prev"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="wp-dl">Download again</button></div>
+  </div>
+  <p class="im-tip" style="margin-top:14px">Check the preview before sending. Most letters, resumes and assignments convert well; complex layouts, unusual fonts and charts may shift. Pages are saved as images, so text in the PDF can’t be selected. Old .doc files need to be saved as .docx first.</p>
+  <div class="wp-stage" id="wp-stage" aria-hidden="true"></div>
+</section>
+<script>
+  import { PDFDocument } from 'pdf-lib';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const msg = $('wp-msg'); const say = (t: string, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
+  const prog = (p: number) => { $('wp-prog').hidden = p < 0; $('wp-pi').style.width = `${Math.round(p * 100)}%`; };
+  let out: Blob | null = null, outName = '';
+
+  async function convert(f: File) {
+    $('wp-done').hidden = true;
+    if (/\.doc$/i.test(f.name)) return say('This is an old .doc file. Open it in Word or Google Docs and save it as .docx first.', true);
+    if (!/\.docx$/i.test(f.name)) return say('Choose a .docx Word file.', true);
+    say('Opening your document…'); prog(0.05);
+    const stage = $('wp-stage'); stage.innerHTML = '';
+    try {
+      const [{ renderAsync }, { default: html2canvas }] = await Promise.all([import('docx-preview'), import('html2canvas')]);
+      await renderAsync(await f.arrayBuffer(), stage, undefined, { inWrapper: false, breakPages: true, ignoreLastRenderedPageBreak: false, ignoreWidth: false, ignoreHeight: false, renderHeaders: true, renderFooters: true, experimental: true });
+      await document.fonts.ready;
+      const sections = [...stage.querySelectorAll<HTMLElement>('section.docx')];
+      if (!sections.length) throw new Error('empty');
+      const pdf = await PDFDocument.create(), shots: string[] = [];
+      for (const [i, sec] of sections.entries()) {
+        say(`Making page ${i + 1} of ${sections.length}…`); prog(0.1 + (i / sections.length) * 0.85);
+        const pageW = sec.offsetWidth, pageH = Math.round(pageW * 1.4142); // A4 shape at the document's width
+        const c = await html2canvas(sec, { scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true });
+        // A section taller than one page (no saved page breaks) is cut into page-sized slices.
+        const sliceH = Math.round(pageH * (c.width / pageW));
+        for (let y = 0; y < c.height - 4; y += sliceH) {
+          const s = document.createElement('canvas'); s.width = c.width; s.height = sliceH; // a short last slice still gets a full white page
+          const g = s.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, s.width, s.height); g.drawImage(c, 0, -y);
+          const jpg = await new Promise<Blob>((r) => s.toBlob((b) => r(b!), 'image/jpeg', 0.88));
+          const im = await pdf.embedJpg(await jpg.arrayBuffer()), W = 595.28, H = W * (s.height / s.width);
+          pdf.addPage([W, H]).drawImage(im, { x: 0, y: 0, width: W, height: H });
+          if (shots.length < 8) shots.push(URL.createObjectURL(jpg));
+        }
+      }
+      out = new Blob([await pdf.save()], { type: 'application/pdf' }); outName = f.name.replace(/\.docx$/i, '') + '.pdf';
+      recordUse('word-to-pdf'); prog(1); say('');
+      $('wp-out').textContent = `${outName} · ${pdf.getPageCount()} page${pdf.getPageCount() === 1 ? '' : 's'} · ${prettySize(out.size)}`;
+      $('wp-prev').innerHTML = shots.map((u, i) => `<img src="${u}" alt="Page ${i + 1}">`).join('');
+      $('wp-done').hidden = false;
+      if (!(await saveFile(outName, out))) say('Download was cancelled. Tap “Download again”.', true);
+    } catch {
+      say('Couldn’t convert this file. It may be damaged or password-protected.', true);
+    } finally { stage.innerHTML = ''; setTimeout(() => prog(-1), 400); }
+  }
+  const inp = $<HTMLInputElement>('wp-in');
+  inp.addEventListener('change', () => { const f = inp.files?.[0]; inp.value = ''; if (f) convert(f); });
+  const drop = $('wp-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); const f = (e as DragEvent).dataTransfer?.files?.[0]; if (f) convert(f); });
+  $('wp-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+</script>

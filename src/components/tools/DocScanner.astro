@@ -1,0 +1,191 @@
+<section class="work plate" aria-label="Document scanner">
+  <style is:global>
+    .ds-edit{position:relative;max-width:520px;margin:0 auto;touch-action:none;user-select:none}
+    .ds-edit canvas{display:block;width:100%;height:auto;border-radius:8px}
+    .ds-edit svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+    .ds-dot{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(255,255,255,.85);border:3px solid var(--peri-700);touch-action:none;cursor:grab}
+    .ds-pages{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+    .ds-pages li{position:relative;padding:6px;border-radius:var(--r-sm);background:var(--peri-100)}
+    .ds-pages img{width:100%;aspect-ratio:1/1.41;object-fit:contain;background:#fff;border-radius:4px;display:block}
+    .ds-pages button{position:absolute;top:2px;right:2px;width:30px;height:30px;border:0;border-radius:50%;background:var(--ink);color:#fff;font:800 13px var(--body);cursor:pointer}
+  </style>
+  <div class="im-grid">
+    <div class="im-row">
+      <label class="im-drop" for="ds-cam"><img src="../icons/scan.svg" alt="" width="56" height="56" /><b>Take a photo of the page</b><span class="muted">Or pick one from your gallery</span></label>
+      <input id="ds-cam" class="sr" type="file" accept="image/*" capture="environment" />
+      <label class="btn ghost small" for="ds-gal" style="justify-self:start">Choose from gallery</label>
+      <input id="ds-gal" class="sr" type="file" accept="image/jpeg,image/png,image/webp" multiple />
+      <p class="im-msg" id="ds-msg" role="status"></p>
+      <div id="ds-step" hidden class="im-row">
+        <p style="font-weight:800">Drag the 4 dots to the page corners</p>
+        <div class="ds-edit" id="ds-edit"><canvas id="ds-cv"></canvas><svg id="ds-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon id="ds-poly" fill="rgba(140,147,255,.18)" stroke="#4B45C9" stroke-width="0.6" vector-effect="non-scaling-stroke"/></svg></div>
+        <div>
+          <p style="font-weight:800;margin-bottom:6px">Look</p>
+          <div class="chips" role="group" aria-label="Look" style="flex-wrap:wrap">
+            <button class="chip" type="button" data-fx="doc" aria-pressed="true" style="background:var(--peri-100)">Clean document</button>
+            <button class="chip" type="button" data-fx="bw" aria-pressed="false" style="background:var(--peri-100)">Black & white</button>
+            <button class="chip" type="button" data-fx="gray" aria-pressed="false" style="background:var(--peri-100)">Grey</button>
+            <button class="chip" type="button" data-fx="color" aria-pressed="false" style="background:var(--peri-100)">Original colour</button>
+          </div>
+        </div>
+        <button class="btn" type="button" id="ds-add">Add page</button>
+      </div>
+    </div>
+    <div class="im-row">
+      <div id="ds-out" hidden>
+        <b style="font:800 19px var(--display)" id="ds-count"></b>
+        <ul class="ds-pages" id="ds-pages"></ul>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+          <button class="btn" type="button" id="ds-pdf">Download PDF</button>
+          <button class="btn ghost" type="button" id="ds-jpg">Download images</button>
+        </div>
+      </div>
+      <p class="im-tip">Place the page on a dark table, hold the phone straight above it, and use daylight. Avoid your shadow on the page.</p>
+    </div>
+  </div>
+</section>
+<script>
+  import { PDFDocument } from 'pdf-lib';
+  import { zipSync } from 'fflate';
+  import { loadImage } from '../../scripts/imaging';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  type Pt = { x: number; y: number };
+  let src: HTMLCanvasElement | null = null, pts: Pt[] = [], fx = 'doc', queue: File[] = [];
+  const pagesOut: { c: HTMLCanvasElement; url: string }[] = [];
+  const msg = $('ds-msg'); const say = (t: string, err = false) => { msg.textContent = t; msg.className = 'im-msg' + (err ? ' err' : ''); };
+  const edit = $('ds-edit'), cv = $<HTMLCanvasElement>('ds-cv');
+
+  /** Guess the page: the largest bright area's bounding box, a little inside the photo edges. */
+  function guess(c: HTMLCanvasElement): Pt[] {
+    const s = 160 / Math.max(c.width, c.height), w = Math.round(c.width * s), h = Math.round(c.height * s);
+    const t = document.createElement('canvas'); t.width = w; t.height = h;
+    const g = t.getContext('2d', { willReadFrequently: true })!; g.drawImage(c, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data, L = new Float32Array(w * h);
+    for (let i = 0; i < L.length; i++) L[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+    const sorted = Float32Array.from(L).sort(), thr = (sorted[Math.floor(L.length * 0.5)] + sorted[Math.floor(L.length * 0.95)]) / 2;
+    // Corners: bright pixels that go furthest towards each photo corner.
+    const best = [[-1e9, 0, 0], [-1e9, 0, 0], [-1e9, 0, 0], [-1e9, 0, 0]];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (L[y * w + x] > thr) {
+      const sc = [-x - y, x - y, x + y, -x + y];
+      for (let k = 0; k < 4; k++) if (sc[k] > best[k][0]) best[k] = [sc[k], x, y];
+    }
+    const out = best.map(([, x, y]) => ({ x: x / w, y: y / h }));
+    const area = Math.abs((out[2].x - out[0].x) * (out[3].y - out[1].y) - (out[3].x - out[1].x) * (out[2].y - out[0].y)) / 2;
+    return area > 0.15 ? out : [{ x: 0.06, y: 0.06 }, { x: 0.94, y: 0.06 }, { x: 0.94, y: 0.94 }, { x: 0.06, y: 0.94 }];
+  }
+  function drawEdit() {
+    edit.querySelectorAll('.ds-dot').forEach((n) => n.remove());
+    pts.forEach((p, i) => {
+      const d = document.createElement('div'); d.className = 'ds-dot'; d.dataset.i = String(i);
+      d.style.left = `${p.x * 100}%`; d.style.top = `${p.y * 100}%`; d.setAttribute('aria-label', `Corner ${i + 1}`); edit.appendChild(d);
+    });
+    $('ds-poly').setAttribute('points', pts.map((p) => `${p.x * 100},${p.y * 100}`).join(' '));
+  }
+  let drag = -1;
+  edit.addEventListener('pointerdown', (e) => { const d = (e.target as HTMLElement).closest<HTMLElement>('.ds-dot'); if (!d) return; drag = +d.dataset.i!; d.setPointerCapture(e.pointerId); e.preventDefault(); });
+  edit.addEventListener('pointermove', (e) => {
+    if (drag < 0) return; const r = cv.getBoundingClientRect();
+    pts[drag] = { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) }; drawEdit();
+  });
+  edit.addEventListener('pointerup', () => (drag = -1)); edit.addEventListener('pointercancel', () => (drag = -1));
+
+  async function load(f: File) {
+    try {
+      const img = await loadImage(f), k = Math.min(1, 3000 / Math.max(img.naturalWidth, img.naturalHeight));
+      src = document.createElement('canvas'); src.width = Math.round(img.naturalWidth * k); src.height = Math.round(img.naturalHeight * k);
+      src.getContext('2d')!.drawImage(img, 0, 0, src.width, src.height);
+      const pk = 900 / Math.max(src.width, src.height); cv.width = Math.round(src.width * pk); cv.height = Math.round(src.height * pk);
+      cv.getContext('2d')!.drawImage(src, 0, 0, cv.width, cv.height);
+      pts = guess(src); drawEdit(); $('ds-step').hidden = false; say(queue.length ? `${queue.length} more photo${queue.length === 1 ? '' : 's'} waiting.` : '');
+      edit.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    } catch (e) { say((e as Error).message, true); }
+  }
+
+  /** Perspective-correct the 4-corner area into a flat page. */
+  function solve(A: number[][], b: number[]) {
+    const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      [M[c], M[p]] = [M[p], M[c]];
+      for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+    }
+    return M.map((r, i) => r[n] / r[i]);
+  }
+  function warp(): HTMLCanvasElement {
+    const P = pts.map((p) => ({ x: p.x * src!.width, y: p.y * src!.height }));
+    const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
+    let W = Math.max(dist(P[0], P[1]), dist(P[3], P[2])), H = Math.max(dist(P[0], P[3]), dist(P[1], P[2]));
+    const k = Math.min(1, 2000 / Math.max(W, H)); W = Math.round(W * k); H = Math.round(H * k);
+    // Homography from output (u,v) to source (x,y).
+    const D = [[0, 0], [W, 0], [W, H], [0, H]], A: number[][] = [], b: number[] = [];
+    D.forEach(([u, v], i) => { const { x, y } = P[i]; A.push([u, v, 1, 0, 0, 0, -u * x, -v * x]); b.push(x); A.push([0, 0, 0, u, v, 1, -u * y, -v * y]); b.push(y); });
+    const [a, bb, c, d, e, f, g, h] = solve(A, b);
+    const sd = src!.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, src!.width, src!.height).data, SW = src!.width, SH = src!.height;
+    const o = document.createElement('canvas'); o.width = W; o.height = H;
+    const og = o.getContext('2d')!, od = og.createImageData(W, H), q = od.data;
+    for (let v = 0; v < H; v++) for (let u = 0; u < W; u++) {
+      const z = g * u + h * v + 1, x = (a * u + bb * v + c) / z, y = (d * u + e * v + f) / z;
+      const x0 = Math.max(0, Math.min(SW - 2, Math.floor(x))), y0 = Math.max(0, Math.min(SH - 2, Math.floor(y))), fx1 = x - x0, fy1 = y - y0, o4 = (v * W + u) * 4;
+      for (let ch = 0; ch < 3; ch++) {
+        const i00 = (y0 * SW + x0) * 4 + ch, i10 = i00 + 4, i01 = i00 + SW * 4, i11 = i01 + 4;
+        q[o4 + ch] = (sd[i00] * (1 - fx1) + sd[i10] * fx1) * (1 - fy1) + (sd[i01] * (1 - fx1) + sd[i11] * fx1) * fy1;
+      }
+      q[o4 + 3] = 255;
+    }
+    og.putImageData(od, 0, 0);
+    return o;
+  }
+  /** Even out shadows and make paper white: divide by a blurred copy (background), then stretch. */
+  function look(c: HTMLCanvasElement): HTMLCanvasElement {
+    if (fx === 'color') return c;
+    const W = c.width, H = c.height, g = c.getContext('2d', { willReadFrequently: true })!, img = g.getImageData(0, 0, W, H), d = img.data;
+    // A tiny copy scaled back up is a cheap blur that works in every browser: it keeps the light, loses the text.
+    const sm = document.createElement('canvas'); sm.width = Math.max(1, Math.round(W / 40)); sm.height = Math.max(1, Math.round(H / 40));
+    const sg = sm.getContext('2d')!; sg.imageSmoothingQuality = 'high'; sg.drawImage(c, 0, 0, sm.width, sm.height);
+    const bgc = document.createElement('canvas'); bgc.width = W; bgc.height = H;
+    const bg = bgc.getContext('2d', { willReadFrequently: true })!; bg.imageSmoothingQuality = 'high'; bg.drawImage(sm, 0, 0, W, H);
+    const b = bg.getImageData(0, 0, W, H).data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (fx === 'gray' ) { const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; d[i] = d[i + 1] = d[i + 2] = l; continue; }
+      for (let ch = 0; ch < 3; ch++) d[i + ch] = Math.min(255, (d[i + ch] / Math.max(1, b[i + ch])) * 255);
+      if (fx === 'bw') { const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, v = l > 200 ? 255 : l < 140 ? 0 : (l - 140) * 4.25; d[i] = d[i + 1] = d[i + 2] = v; }
+      else for (let ch = 0; ch < 3; ch++) d[i + ch] = Math.max(0, Math.min(255, (d[i + ch] - 40) * 1.2));
+    }
+    g.putImageData(img, 0, 0); return c;
+  }
+  function drawPages() {
+    $('ds-out').hidden = !pagesOut.length;
+    $('ds-count').textContent = `${pagesOut.length} page${pagesOut.length === 1 ? '' : 's'} scanned`;
+    $('ds-pages').innerHTML = pagesOut.map((p, i) => `<li><img src="${p.url}" alt="Page ${i + 1}"><button type="button" data-rm="${i}" aria-label="Remove page ${i + 1}">✕</button></li>`).join('');
+  }
+  $('ds-pages').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-rm]'); if (b) { pagesOut.splice(+b.dataset.rm!, 1); drawPages(); } });
+  $('ds-add').addEventListener('click', async () => {
+    if (!src) return; say('Flattening the page…'); await new Promise((r) => setTimeout(r, 30));
+    const c = look(warp()), url = c.toDataURL('image/jpeg', 0.85);
+    pagesOut.push({ c, url }); drawPages(); $('ds-step').hidden = true; src = null;
+    const next = queue.shift(); if (next) load(next); else say('Page added. Take another photo, or download.');
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-fx]').forEach((b) => b.addEventListener('click', () => { fx = b.dataset.fx!; document.querySelectorAll('[data-fx]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); }));
+  const take = (list?: FileList | null) => { if (!list?.length) return; queue.push(...list); const f = queue.shift(); if (f) load(f); };
+  $('ds-cam').addEventListener('change', () => { take($('ds-cam').files); $('ds-cam').value = ''; });
+  $('ds-gal').addEventListener('change', () => { take($('ds-gal').files); $('ds-gal').value = ''; });
+  const jpg = (c: HTMLCanvasElement) => new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.85));
+  $('ds-pdf').addEventListener('click', async () => {
+    const pdf = await PDFDocument.create(), A4 = [595.28, 841.89];
+    for (const p of pagesOut) {
+      const im = await pdf.embedJpg(await (await jpg(p.c)).arrayBuffer()), land = p.c.width > p.c.height;
+      const [pw, ph] = land ? [A4[1], A4[0]] : A4, s = Math.min((pw - 24) / p.c.width, (ph - 24) / p.c.height);
+      pdf.addPage([pw, ph]).drawImage(im, { x: (pw - p.c.width * s) / 2, y: (ph - p.c.height * s) / 2, width: p.c.width * s, height: p.c.height * s });
+    }
+    recordUse('document-scanner'); await saveFile('scan.pdf', new Blob([await pdf.save()], { type: 'application/pdf' }));
+  });
+  $('ds-jpg').addEventListener('click', async () => {
+    recordUse('document-scanner');
+    if (pagesOut.length === 1) return saveFile('scan.jpg', await jpg(pagesOut[0].c));
+    const files: Record<string, Uint8Array> = {};
+    for (const [i, p] of pagesOut.entries()) files[`scan-page-${i + 1}.jpg`] = new Uint8Array(await (await jpg(p.c)).arrayBuffer());
+    await saveFile('scan-pages.zip', new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' }));
+  });
+</script>

@@ -1,0 +1,120 @@
+<section class="work plate" aria-label="Timetable maker">
+  <style is:global>
+    .tt-set{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+    .tt-set label{display:grid;gap:4px;font-size:13px}
+    @media(max-width:700px){.tt-set{grid-template-columns:1fr 1fr}}
+    .tt-wrap{overflow:auto;border-radius:var(--r-md);background:#fff;margin-top:14px}
+    .tt-grid{border-collapse:collapse;min-width:640px;width:100%;font-size:14px}
+    .tt-grid th,.tt-grid td{border:1px solid #E3E5F7;padding:0;text-align:center}
+    .tt-grid thead th{background:var(--ink);color:#fff;padding:8px 6px;font-weight:800;font-size:12px;line-height:1.3}
+    .tt-grid tbody th{background:var(--peri-100);padding:8px;font-weight:800;white-space:nowrap}
+    .tt-grid input{width:100%;min-width:76px;border:0;background:transparent;padding:12px 6px;font:700 14px var(--body);text-align:center;color:var(--ink)}
+    .tt-grid input:focus{outline:2px solid var(--peri-700);outline-offset:-2px}
+    .tt-grid td.brk{background:#FFF3C7;font-weight:800;font-size:12px;color:#8A6100;writing-mode:vertical-rl;transform:rotate(180deg)}
+  </style>
+  <div class="tt-set">
+    <label>Title<input class="field" id="tm-title" value="My timetable" /></label>
+    <label>Days<select class="field" id="tm-days"><option value="5">Mon–Fri</option><option value="6" selected>Mon–Sat</option><option value="7">Mon–Sun</option></select></label>
+    <label>Periods a day<input class="field" id="tm-n" type="number" min="1" max="12" value="7" inputmode="numeric" /></label>
+    <label>Starts at<input class="field" id="tm-start" type="time" value="09:00" /></label>
+    <label>Period length (min)<input class="field" id="tm-len" type="number" min="10" max="180" value="45" inputmode="numeric" /></label>
+    <label>Break after period<input class="field" id="tm-brk" type="number" min="0" max="12" value="4" inputmode="numeric" /></label>
+    <label>Break length (min)<input class="field" id="tm-blen" type="number" min="0" max="120" value="30" inputmode="numeric" /></label>
+    <label style="align-self:end"><button class="btn ghost small" type="button" id="tm-clear">Clear all</button></label>
+  </div>
+  <div class="tt-wrap"><table class="tt-grid" id="tm-grid"></table></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+    <button class="btn" type="button" id="tm-png">Download image</button>
+    <button class="btn ghost" type="button" id="tm-pdf">Download PDF</button>
+  </div>
+  <p class="tx-note" style="margin-top:8px">Type a subject in any box; the same subject gets the same colour everywhere. Your timetable is saved on this device as you type.</p>
+</section>
+<script>
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const KEY = 'pb.timetable', DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const SET = ['tm-title', 'tm-days', 'tm-n', 'tm-start', 'tm-len', 'tm-brk', 'tm-blen'];
+  let cells: Record<string, string> = {}, used = false;
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); SET.forEach((k) => { if (s[k] != null) $(k).value = s[k]; }); cells = s.cells || {}; } catch {}
+  const PAL = ['#FFE0E6', '#DDEBFF', '#DFF5E3', '#FFF0CC', '#EDE4FF', '#FFE4D1', '#D9F4F4', '#F3E6D8', '#E6E8FF', '#F9DDF2'];
+  const colour = (t: string) => { let h = 0; for (const c of t.toLowerCase().trim()) h = (h * 31 + c.charCodeAt(0)) >>> 0; return t.trim() ? PAL[h % PAL.length] : 'transparent'; };
+  function slots() {
+    const n = Math.min(12, Math.max(1, +$('tm-n').value || 1)), len = +$('tm-len').value || 45, brk = +$('tm-brk').value, blen = +$('tm-blen').value || 0;
+    let [h, m] = ($('tm-start').value || '09:00').split(':').map(Number), t = h * 60 + m;
+    const fmt = (x: number) => { const hh = Math.floor(x / 60) % 24, mm = x % 60, ap = hh >= 12 ? 'pm' : 'am'; return `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${ap}`; };
+    const out: { label: string; time: string; brk?: boolean }[] = [];
+    for (let i = 1; i <= n; i++) {
+      out.push({ label: `Period ${i}`, time: `${fmt(t)} – ${fmt(t + len)}` }); t += len;
+      if (brk === i && blen && i < n) { out.push({ label: 'Break', time: `${fmt(t)} – ${fmt(t + blen)}`, brk: true }); t += blen; }
+    }
+    return out;
+  }
+  function draw() {
+    const s = slots(), days = DAYS.slice(0, +$('tm-days').value);
+    let pi = 0; const keys = s.map((x) => (x.brk ? null : ++pi));
+    $('tm-grid').innerHTML = `<thead><tr><th>Day</th>${s.map((x) => `<th>${x.label}<br><span style="font-weight:700;opacity:.8">${x.time}</span></th>`).join('')}</tr></thead>
+      <tbody>${days.map((d, di) => `<tr><th>${d.slice(0, 3)}</th>${s.map((x, si) => x.brk ? (di === 0 ? `<td class="brk" rowspan="${days.length}">${x.label}</td>` : '') : `<td><input data-c="${d}-${keys[si]}" aria-label="${d}, period ${keys[si]}" maxlength="24" /></td>`).join('')}</tr>`).join('')}</tbody>`;
+    $('tm-grid').querySelectorAll<HTMLInputElement>('[data-c]').forEach((i) => { i.value = cells[i.dataset.c!] || ''; i.parentElement!.style.background = colour(i.value); });
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...Object.fromEntries(SET.map((k) => [k, $(k).value])), cells })); } catch {} }
+  $('tm-grid').addEventListener('input', (e) => {
+    const i = e.target as HTMLInputElement; if (!i.dataset.c) return;
+    cells[i.dataset.c] = i.value; save();
+    $('tm-grid').querySelectorAll<HTMLInputElement>('[data-c]').forEach((x) => (x.parentElement!.style.background = colour(x.value)));
+    if (!used && i.value) { recordUse('timetable-maker'); used = true; }
+  });
+  // Enter moves to the same period on the next day, like a spreadsheet.
+  $('tm-grid').addEventListener('keydown', (e) => {
+    const i = e.target as HTMLInputElement; if (e.key !== 'Enter' || !i.dataset.c) return; e.preventDefault();
+    const all = [...$('tm-grid').querySelectorAll<HTMLInputElement>('[data-c]')], per = all.filter((x) => x.closest('tr') === i.closest('tr')).length;
+    all[(all.indexOf(i) + per) % all.length]?.focus();
+  });
+  SET.forEach((k) => $(k).addEventListener('input', () => { draw(); save(); }));
+  $('tm-clear').addEventListener('click', () => { if (confirm('Clear every subject from the timetable?')) { cells = {}; save(); draw(); } });
+
+  /** Draw the timetable on a canvas, so the image and PDF don't depend on the page's look. */
+  function render(): HTMLCanvasElement {
+    const s = slots(), days = DAYS.slice(0, +$('tm-days').value), cw = 150, dw = 120, rh = 70, hh = 66, top = 90, pad = 30;
+    const W = pad * 2 + dw + s.reduce((a, x) => a + (x.brk ? 60 : cw), 0), H = top + hh + rh * days.length + pad;
+    const c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const g = c.getContext('2d')!; g.scale(2, 2);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#1E1B4B'; g.font = '800 30px Nunito, system-ui, sans-serif'; g.fillText($('tm-title').value || 'Timetable', pad, 56);
+    let x = pad + dw; g.font = '800 14px Nunito, system-ui, sans-serif';
+    g.fillStyle = '#1E1B4B'; g.fillRect(pad, top, W - pad * 2, hh);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText('Day', pad + dw / 2, top + 38);
+    let pi = 0;
+    s.forEach((sl) => {
+      const w = sl.brk ? 60 : cw;
+      if (sl.brk) {
+        g.fillStyle = '#FFF3C7'; g.fillRect(x, top, w, hh + rh * days.length);
+        g.save(); g.translate(x + w / 2, top + (hh + rh * days.length) / 2); g.rotate(-Math.PI / 2); g.fillStyle = '#8A6100'; g.fillText(`Break  ${sl.time}`, 0, 5); g.restore();
+      } else {
+        pi++; g.fillStyle = '#fff'; g.font = '800 14px Nunito, system-ui, sans-serif'; g.fillText(sl.label, x + w / 2, top + 28);
+        g.font = '700 12px Nunito, system-ui, sans-serif'; g.fillText(sl.time, x + w / 2, top + 48);
+        days.forEach((d, di) => {
+          const t = cells[`${d}-${pi}`] || '', y = top + hh + di * rh;
+          g.fillStyle = t ? colour(t) : '#fff'; g.fillRect(x, y, w, rh);
+          g.fillStyle = '#1E1B4B'; g.font = '800 15px Nunito, system-ui, sans-serif';
+          let tt = t; while (g.measureText(tt).width > w - 14 && tt.length > 1) tt = tt.slice(0, -2) + '…';
+          g.fillText(tt, x + w / 2, y + rh / 2 + 5);
+        });
+      }
+      x += w;
+    });
+    g.textAlign = 'center';
+    days.forEach((d, di) => { const y = top + hh + di * rh; g.fillStyle = '#EEF0FF'; g.fillRect(pad, y, dw, rh); g.fillStyle = '#1E1B4B'; g.font = '800 16px Nunito, system-ui, sans-serif'; g.fillText(d, pad + dw / 2, y + rh / 2 + 6); });
+    g.strokeStyle = '#D6D9F2'; g.lineWidth = 1;
+    for (let i = 0; i <= days.length; i++) { g.beginPath(); g.moveTo(pad, top + hh + i * rh); g.lineTo(W - pad, top + hh + i * rh); g.stroke(); }
+    return c;
+  }
+  const png = (c: HTMLCanvasElement) => new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'));
+  $('tm-png').addEventListener('click', async () => { recordUse('timetable-maker'); await saveFile('timetable.png', await png(render())); });
+  $('tm-pdf').addEventListener('click', async () => {
+    const { PDFDocument } = await import('pdf-lib'), c = render(), pdf = await PDFDocument.create();
+    const im = await pdf.embedPng(await (await png(c)).arrayBuffer()), PW = 841.89, PH = 595.28, s = Math.min((PW - 40) / (c.width / 2), (PH - 40) / (c.height / 2));
+    const w = (c.width / 2) * s, h = (c.height / 2) * s; pdf.addPage([PW, PH]).drawImage(im, { x: (PW - w) / 2, y: (PH - h) / 2, width: w, height: h });
+    recordUse('timetable-maker'); await saveFile('timetable.pdf', new Blob([await pdf.save()], { type: 'application/pdf' }));
+  });
+  draw();
+</script>

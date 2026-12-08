@@ -1,0 +1,67 @@
+<section class="work plate" aria-label="Background remover">
+  <div class="im-grid">
+    <div class="im-row">
+      <label class="im-drop" id="bg-drop" for="bg-in"><img src="../icons/bgremove.svg" alt="" width="56" height="56" /><b>Add a photo of a person</b><span class="muted">Selfies, portraits, profile photos</span></label>
+      <input id="bg-in" class="sr" type="file" accept="image/jpeg,image/png,image/webp" />
+      <div>
+        <p style="font-weight:800;margin-bottom:6px">New background</p>
+        <div class="chips" role="group" aria-label="New background" style="flex-wrap:wrap;align-items:center">
+          <button class="chip" type="button" data-bg="none" aria-pressed="true" style="background:var(--peri-100)">See-through</button>
+          <button class="chip" type="button" data-bg="#ffffff" aria-pressed="false" style="background:var(--peri-100)">White</button>
+          <button class="chip" type="button" data-bg="#DDE7FF" aria-pressed="false" style="background:var(--peri-100)">Light blue</button>
+          <label class="chip" style="background:var(--peri-100);display:flex;gap:6px;align-items:center">Colour <input type="color" id="bg-col" value="#8C93FF" style="width:30px;height:24px;border:0;padding:0;background:none" /></label>
+        </div>
+      </div>
+      <p class="im-msg" id="bg-msg" role="status"></p>
+      <p class="im-tip">Made for photos of people. Products, pets and objects aren’t supported yet. Hair edges can look soft, so check the preview.</p>
+    </div>
+    <div class="im-row">
+      <div class="sg-prev" id="bg-prev" hidden style="min-height:240px"><img id="bg-img" alt="Photo without background" style="max-height:420px" /></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap" id="bg-acts" hidden>
+        <button class="btn" type="button" id="bg-dl">Download</button>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+  import { cutoutPerson } from '../../scripts/cutout';
+  import { loadImage } from '../../scripts/imaging';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let cut: HTMLCanvasElement | null = null, bg = 'none', file: File | null = null, out: Blob | null = null;
+  const msg = $('bg-msg'); const say = (t: string, err = false) => { msg.textContent = t; msg.className = 'im-msg' + (err ? ' err' : ''); };
+  async function compose() {
+    if (!cut) return;
+    const c = document.createElement('canvas'); c.width = cut.width; c.height = cut.height;
+    const g = c.getContext('2d')!; if (bg !== 'none') { g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); } g.drawImage(cut, 0, 0);
+    out = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), bg === 'none' ? 'image/png' : 'image/jpeg', 0.92));
+    $<HTMLImageElement>('bg-img').src = URL.createObjectURL(out);
+    $('bg-prev').hidden = $('bg-acts').hidden = false;
+    $('bg-dl').textContent = bg === 'none' ? 'Download PNG (see-through)' : 'Download JPG';
+  }
+  async function pick(f?: File) {
+    if (!f) return;
+    try {
+      const img = await loadImage(f); file = f; cut = null; $('bg-prev').hidden = $('bg-acts').hidden = true;
+      say('Removing the background… first time takes a few seconds');
+      cut = await cutoutPerson(img); say('Done. Check the edges, then download.'); compose();
+    } catch (e) {
+      const m = (e as Error).message;
+      say(m === 'noperson' ? 'Couldn’t find a person in this photo. This tool works on photos of people.' : m.startsWith('Choose') || m.startsWith('iPhone') || m.startsWith('Couldn') ? m : 'Couldn’t remove the background on this device.', true);
+    }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-bg]').forEach((b) => b.addEventListener('click', () => {
+    bg = b.dataset.bg!; document.querySelectorAll('[data-bg]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); compose();
+  }));
+  $('bg-col').addEventListener('input', () => { bg = $('bg-col').value; document.querySelectorAll('[data-bg]').forEach((x) => x.setAttribute('aria-pressed', 'false')); compose(); });
+  const inp = $('bg-in'); inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('bg-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+  $('bg-dl').addEventListener('click', async () => {
+    if (!out || !file) return; recordUse('background-remover');
+    await saveFile(file.name.replace(/\.[^.]+$/, '') + (bg === 'none' ? '-no-bg.png' : '-new-bg.jpg'), out);
+  });
+</script>

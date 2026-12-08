@@ -1,0 +1,85 @@
+<section class="work plate" aria-label="NPV and IRR calculator">
+  <style is:global>
+    .ni-flows{display:grid;gap:6px}
+    .ni-flow{display:grid;grid-template-columns:70px 1fr 36px;gap:8px;align-items:center}
+    .ni-flow span{font-weight:800;font-size:14px}
+    .ni-flow .field{min-height:44px;padding:8px 12px}
+    .ni-flow button{width:36px;height:36px;border:0;border-radius:50%;background:var(--peri-100);font-weight:800;cursor:pointer}
+  </style>
+  <div class="tx">
+    <div class="tx-in">
+      <label>Initial investment (₹, year 0)<input class="field" id="ni-i" type="number" min="0" step="1000" inputmode="numeric" value="500000" /></label>
+      <label>Discount rate / cost of capital (% a year)<input class="field" id="ni-r" type="number" min="0" max="100" step="0.25" inputmode="decimal" value="10" /></label>
+      <div>
+        <p style="font-weight:800;font-size:13px;margin-bottom:6px">Cash coming in each year (₹). Use a minus for a year with a loss.</p>
+        <div class="ni-flows" id="ni-flows"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+          <button class="btn small ghost" type="button" id="ni-add">+ Add year</button>
+          <button class="btn small ghost" type="button" id="ni-same">Same every year</button>
+        </div>
+      </div>
+    </div>
+    <div class="tx-out" id="ni-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { inr } from '../../scripts/tax';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let flows = [150000, 150000, 150000, 150000, 150000], used = true;
+  function rows() {
+    const box = $('ni-flows'); box.innerHTML = '';
+    flows.forEach((v, i) => {
+      const r = document.createElement('div'); r.className = 'ni-flow';
+      const l = document.createElement('span'); l.textContent = `Year ${i + 1}`;
+      const inp = document.createElement('input'); inp.className = 'field'; inp.type = 'number'; inp.step = '1000'; inp.inputMode = 'numeric'; inp.value = String(v); inp.setAttribute('aria-label', `Cash flow year ${i + 1}`);
+      inp.addEventListener('input', () => { flows[i] = +inp.value || 0; draw(); });
+      const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', `Remove year ${i + 1}`); x.disabled = flows.length < 2;
+      x.addEventListener('click', () => { flows.splice(i, 1); rows(); draw(); });
+      r.append(l, inp, x); box.append(r);
+    });
+  }
+  const npvAt = (cf: number[], r: number) => cf.reduce((s, c, t) => s + c / Math.pow(1 + r, t), 0);
+  /** IRR by bisection over a wide range; null if NPV never changes sign. */
+  function irr(cf: number[]): number | null {
+    let lo = -0.99, hi = 10, flo = npvAt(cf, lo), fhi = npvAt(cf, hi);
+    if (flo * fhi > 0) return null;
+    for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2, fm = npvAt(cf, m); if (flo * fm <= 0) { hi = m; fhi = fm; } else { lo = m; flo = fm; } }
+    return (lo + hi) / 2;
+  }
+  function payback(cf: number[], disc?: number): string {
+    let cum = cf[0];
+    for (let t = 1; t < cf.length; t++) {
+      const c = disc != null ? cf[t] / Math.pow(1 + disc, t) : cf[t];
+      if (cum + c >= 0 && c > 0) { const yrs = t - 1 + -cum / c; return `${yrs.toFixed(2)} years`; }
+      cum += c;
+    }
+    return 'Not within these years';
+  }
+  function draw() {
+    const out = $('ni-out'), I = +$('ni-i').value || 0, R = +$('ni-r').value;
+    if (!(I > 0) || $('ni-r').value === '' || R < 0) { out.innerHTML = '<p style="font-weight:800">Enter the investment and discount rate.</p>'; return; }
+    const r = R / 100, cf = [-I, ...flows];
+    const npv = npvAt(cf, r), pvIn = npv + I, pi = pvIn / I;
+    const nz = cf.filter((c) => c !== 0), signs = nz.slice(1).filter((c, i) => Math.sign(c) !== Math.sign(nz[i])).length;
+    const ir = irr(cf);
+    let tbl = '', cum = -I;
+    flows.forEach((c, i) => { const pv = c / Math.pow(1 + r, i + 1); cum += pv; tbl += `<tr><td>${i + 1}</td><td>${inr(c)}</td><td>${(1 / Math.pow(1 + r, i + 1)).toFixed(4)}</td><td>${inr(pv)}</td><td>${inr(cum)}</td></tr>`; });
+    out.innerHTML = `<div class="tx-card ${npv >= 0 ? 'win' : ''}"><h3>Net present value (NPV)</h3><div class="amt">${inr(npv)}</div><small>${npv >= 0 ? 'Positive: earns more than ' + R + '% a year. Worth considering.' : 'Negative: earns less than ' + R + '% a year.'}</small></div>
+      <div class="tx-cards">
+        <div class="tx-card"><h3>IRR</h3><div class="amt" style="font-size:24px">${ir == null ? '—' : (ir * 100).toFixed(2) + '%'}</div><small>${ir == null ? 'No rate makes NPV zero' : ir * 100 >= R ? 'Above your ' + R + '% hurdle' : 'Below your ' + R + '% hurdle'}</small></div>
+        <div class="tx-card"><h3>Profitability index</h3><div class="amt" style="font-size:24px">${pi.toFixed(2)}</div><small>${pi >= 1 ? 'Above 1: accept' : 'Below 1: reject'}</small></div>
+        <div class="tx-card"><h3>Payback</h3><div class="amt" style="font-size:22px">${payback(cf)}</div></div>
+        <div class="tx-card"><h3>Discounted payback</h3><div class="amt" style="font-size:22px">${payback(cf, r)}</div></div>
+      </div>
+      ${signs > 1 ? '<p class="tx-note" style="color:#8A4B00">Cash flows change sign more than once, so there may be more than one IRR. Go by NPV.</p>' : ''}
+      <div class="emi-tbl"><table class="tx-break"><thead><tr><th>Year</th><th>Cash flow</th><th>PV factor</th><th>Present value</th><th>Cumulative</th></tr></thead>
+        <tbody><tr><td>0</td><td>${inr(-I)}</td><td>1.0000</td><td>${inr(-I)}</td><td>${inr(-I)}</td></tr>${tbl}</tbody></table></div>
+      <p class="tx-note">Assumes cash flows come at the end of each year. PV factor = 1 ÷ (1 + rate)<sup>year</sup>, as in textbook tables.</p>`;
+    if (!used) { recordUse('npv-irr-calculator'); used = true; }
+  }
+  $('ni-add').addEventListener('click', () => { if (flows.length < 40) { flows.push(flows[flows.length - 1] || 0); rows(); draw(); } });
+  $('ni-same').addEventListener('click', () => { flows = flows.map(() => flows[0]); rows(); draw(); });
+  ['ni-i', 'ni-r'].forEach((i) => $(i).addEventListener('input', draw));
+  rows(); draw(); used = false;
+</script>

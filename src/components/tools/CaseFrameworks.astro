@@ -1,0 +1,152 @@
+<section class="work plate" aria-label="Case study frameworks">
+  <style is:global>
+    .cf-pick{display:flex;flex-wrap:wrap;gap:6px}
+    .cf-pick .chip{background:#fff}
+    .cf-pick .chip[aria-selected=true]{background:var(--ink);color:#fff;box-shadow:none}
+    .cf-head{display:grid;gap:8px;margin:14px 0}
+    @media(min-width:900px){.cf-head{grid-template-columns:1fr 1.2fr;align-items:start}}
+    .cf-what{padding:12px 14px;border-radius:var(--r-md);background:rgba(255,255,255,.7);font-size:14px;line-height:1.5}
+    .cf-what b{font-family:var(--display)}
+    .cf-grid{display:grid;gap:10px}
+    .cf-box{border-radius:var(--r-md);padding:14px;display:grid;gap:8px;align-content:start;background:#fff;border-top:6px solid var(--c,#8C93FF)}
+    .cf-box h3{font-size:16px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+    .cf-box h3 select{font:800 12px var(--body);border:2px solid #DDE0FF;border-radius:var(--pill);padding:4px 8px;background:#fff}
+    .cf-box small{font-size:12.5px;color:var(--ink-muted);font-weight:600;line-height:1.45}
+    .cf-box textarea{min-height:110px;resize:vertical;font:500 14.5px/1.5 var(--body)}
+    .cf-axis{font-size:12px;font-weight:800;color:var(--ink-muted);text-align:center}
+    @media(max-width:640px){.cf-grid{grid-template-columns:1fr!important}.cf-box{grid-column:auto!important;grid-row:auto!important}}
+  </style>
+  <div class="cf-pick" role="tablist" aria-label="Framework" id="cf-pick"></div>
+  <div class="cf-head">
+    <label style="display:grid;gap:4px;font-size:13px;font-weight:800">Company or case name<input class="field" id="cf-name" placeholder="e.g. Zomato in 2026" /></label>
+    <div class="cf-what" id="cf-what"></div>
+  </div>
+  <div class="cf-grid" id="cf-grid"></div>
+  <div class="cf-box" style="margin-top:10px;--c:#FFD54A"><h3>Key takeaway / recommendation</h3><small>What should the company do, and why? One or two lines.</small><textarea class="field" id="cf-rec"></textarea></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">
+    <button class="btn small ghost" type="button" id="cf-clear">Clear this framework</button>
+    <button class="btn small ghost" type="button" id="cf-copy">Copy as text</button>
+    <button class="btn small" type="button" id="cf-docx">Download Word</button>
+  </div>
+</section>
+<script>
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  type Box = { t: string; q: string; c: string; rate?: boolean; area?: string };
+  type FW = { name: string; what: string; when: string; cols: string; boxes: Box[]; axes?: [string, string] };
+  const G = '#7ED6A5', R = '#FF8F7A', B = '#8C93FF', Y = '#FFC857', P = '#C9A7FF', T = '#6FD3D3';
+  const FWS: Record<string, FW> = {
+    swot: { name: 'SWOT', what: 'Strengths and weaknesses are inside the company. Opportunities and threats come from outside.', when: 'A quick first look at any company or decision.', cols: '1fr 1fr', boxes: [
+      { t: 'Strengths', q: 'What does it do well? Brand, team, tech, costs, loyal customers?', c: G },
+      { t: 'Weaknesses', q: 'Where does it fall short? Gaps in skills, money, products, reach?', c: R },
+      { t: 'Opportunities', q: 'What trends, markets, policies or partners could it use?', c: B },
+      { t: 'Threats', q: 'Competitors, regulation, changing habits, economic risks?', c: Y } ] },
+    pestle: { name: 'PESTLE', what: 'Six outside forces that shape an industry.', when: 'Entering a new market or country, or checking long-term risks.', cols: '1fr 1fr 1fr', boxes: [
+      { t: 'Political', q: 'Government policy, stability, schemes, trade rules, taxes.', c: R },
+      { t: 'Economic', q: 'Growth, inflation, interest rates, income levels, exchange rates.', c: Y },
+      { t: 'Social', q: 'Population, age, culture, lifestyle and buying habits.', c: G },
+      { t: 'Technological', q: 'New tech, digital adoption, automation, R&D.', c: B },
+      { t: 'Legal', q: 'Laws on data, labour, consumer protection, licences, competition.', c: P },
+      { t: 'Environmental', q: 'Climate, pollution rules, sustainability, ESG pressure.', c: T } ] },
+    porter: { name: 'Porter’s 5 Forces', what: 'How attractive and profitable an industry is. Rate each force Low, Medium or High.', when: 'Judging an industry before entering it, or explaining why margins are low.', cols: '1fr 1fr 1fr', boxes: [
+      { t: 'New entrants', q: 'How easy is it to start? Money needed, licences, brand loyalty, scale.', c: B, rate: true, area: '1 / 2 / 2 / 3' },
+      { t: 'Supplier power', q: 'Few suppliers? Hard to switch? Unique inputs?', c: Y, rate: true, area: '2 / 1 / 3 / 2' },
+      { t: 'Rivalry', q: 'How many competitors? Price wars? Slow growth? Similar products?', c: R, rate: true, area: '2 / 2 / 3 / 3' },
+      { t: 'Buyer power', q: 'Can customers switch easily? Big buyers? Price-sensitive?', c: G, rate: true, area: '2 / 3 / 3 / 4' },
+      { t: 'Substitutes', q: 'Other ways to meet the same need, even from other industries.', c: P, rate: true, area: '3 / 2 / 4 / 3' } ] },
+    fourp: { name: '4Ps', what: 'The marketing mix: what you sell, for how much, where and how people hear about it.', when: 'Launching or fixing a product’s marketing.', cols: '1fr 1fr', boxes: [
+      { t: 'Product', q: 'Features, quality, design, variants, packaging. What need does it meet?', c: B },
+      { t: 'Price', q: 'Price level, discounts, EMI, how it compares with rivals.', c: Y },
+      { t: 'Place', q: 'Where it’s sold: stores, online, quick commerce, distributors, cities.', c: G },
+      { t: 'Promotion', q: 'Ads, social media, influencers, offers, PR, word of mouth.', c: R } ] },
+    threec: { name: '3Cs', what: 'Company, customers and competitors: where they overlap is your edge.', when: 'Strategy questions like “how should X win in Y market?”', cols: '1fr 1fr 1fr', boxes: [
+      { t: 'Company', q: 'Strengths, resources, goals, what it does better than others.', c: B },
+      { t: 'Customers', q: 'Who are they, what do they need, how do they buy, what do they pay?', c: G },
+      { t: 'Competitors', q: 'Who else serves them? Their strengths, prices, weak spots.', c: R } ] },
+    ansoff: { name: 'Ansoff Matrix', what: 'Four ways to grow, from safest (top left) to riskiest (bottom right).', when: 'A “how should the company grow?” question.', cols: '1fr 1fr', axes: ['← Existing products · New products →', '↑ Existing markets · New markets ↓'], boxes: [
+      { t: 'Market penetration', q: 'Sell more of what you have to people you already reach: offers, ads, loyalty.', c: G },
+      { t: 'Product development', q: 'New products for current customers.', c: B },
+      { t: 'Market development', q: 'Current products in new places or for new customer groups.', c: Y },
+      { t: 'Diversification', q: 'New products in new markets. Highest risk.', c: R } ] },
+    bcg: { name: 'BCG Matrix', what: 'Sorts a company’s products by market growth and market share.', when: 'Deciding which products to invest in, keep or drop.', cols: '1fr 1fr', axes: ['← High market share · Low market share →', '↑ High growth · Low growth ↓'], boxes: [
+      { t: 'Stars', q: 'High growth, high share. Invest to keep leading.', c: Y },
+      { t: 'Question marks', q: 'High growth, low share. Invest heavily or drop.', c: P },
+      { t: 'Cash cows', q: 'Low growth, high share. Earns steady cash to fund others.', c: G },
+      { t: 'Dogs', q: 'Low growth, low share. Fix, sell or shut.', c: R } ] },
+    why: { name: '5 Whys', what: 'Ask “why?” again and again until you reach the root cause, not just the symptom.', when: 'A problem case: falling sales, delays, complaints.', cols: '1fr', boxes: [
+      { t: 'The problem', q: 'What exactly is going wrong? Use numbers if you can.', c: R },
+      { t: 'Why 1', q: 'Why does this happen?', c: Y }, { t: 'Why 2', q: 'And why is that?', c: Y }, { t: 'Why 3', q: 'And why is that?', c: Y },
+      { t: 'Why 4', q: 'And why is that?', c: Y }, { t: 'Why 5', q: 'Keep going until it’s something you can fix.', c: Y },
+      { t: 'Root cause and fix', q: 'The real cause, and what to change.', c: G } ] },
+    bmc: { name: 'Business Model Canvas', what: 'How a business creates, delivers and earns from value, on one page.', when: 'Explaining or designing a startup or a new business line.', cols: 'repeat(5,1fr)', boxes: [
+      { t: 'Key partners', q: 'Suppliers, alliances, who you depend on.', c: P, area: '1 / 1 / 3 / 2' },
+      { t: 'Key activities', q: 'What you must do well every day.', c: B, area: '1 / 2 / 2 / 3' },
+      { t: 'Key resources', q: 'People, tech, money, brand, data.', c: B, area: '2 / 2 / 3 / 3' },
+      { t: 'Value proposition', q: 'What problem you solve and why customers pick you.', c: Y, area: '1 / 3 / 3 / 4' },
+      { t: 'Customer relationships', q: 'Self-serve, personal, community, subscriptions.', c: G, area: '1 / 4 / 2 / 5' },
+      { t: 'Channels', q: 'How customers find, buy and get it.', c: G, area: '2 / 4 / 3 / 5' },
+      { t: 'Customer segments', q: 'Who exactly you serve.', c: G, area: '1 / 5 / 3 / 6' },
+      { t: 'Cost structure', q: 'Biggest costs: fixed and variable.', c: R, area: '3 / 1 / 4 / 4' },
+      { t: 'Revenue streams', q: 'How you make money: sales, fees, ads, commission.', c: T, area: '3 / 4 / 4 / 6' } ] },
+  };
+  const KEY = 'pb.cases';
+  let cur = 'swot', store: Record<string, Record<string, string>> = {}, used = false;
+  try { store = JSON.parse(localStorage.getItem(KEY) || '{}'); if (store._?.cur && FWS[store._.cur]) cur = store._.cur; } catch { /* none */ }
+  const d = () => (store[cur] ||= {});
+  const save = () => { (store._ ||= {}).cur = cur; try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* full */ } };
+  const touched = () => { if (!used) { recordUse('case-study-frameworks'); used = true; } };
+  const pick = $('cf-pick');
+  Object.entries(FWS).forEach(([k, f]) => {
+    const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.fw = k; b.textContent = f.name;
+    b.addEventListener('click', () => { cur = k; save(); draw(); }); pick.append(b);
+  });
+  function draw() {
+    const f = FWS[cur];
+    pick.querySelectorAll<HTMLElement>('[data-fw]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.fw === cur)));
+    $('cf-what').innerHTML = `<b>${f.name}.</b> ${f.what}<br><span style="color:var(--ink-muted)">Use it for: ${f.when}</span>`;
+    $('cf-name').value = store._?.name || '';
+    $<HTMLTextAreaElement>('cf-rec').value = d()._rec || '';
+    const g = $('cf-grid'); g.innerHTML = ''; g.style.gridTemplateColumns = f.cols;
+    if (f.axes) { const a = document.createElement('p'); a.className = 'cf-axis'; a.style.gridColumn = '1/-1'; a.textContent = f.axes[0] + '   ·   ' + f.axes[1]; g.append(a); }
+    f.boxes.forEach((bx) => {
+      const el = document.createElement('div'); el.className = 'cf-box'; el.style.setProperty('--c', bx.c);
+      if (bx.area) { const [r1, c1, r2, c2] = bx.area.split('/').map((x) => x.trim()); const off = f.axes ? 1 : 0; el.style.gridArea = `${+r1 + off} / ${c1} / ${+r2 + off} / ${c2}`; }
+      el.innerHTML = `<h3><span></span>${bx.rate ? '<select aria-label="Rating"><option value="">Rate</option><option>Low</option><option>Medium</option><option>High</option></select>' : ''}</h3><small></small><textarea class="field"></textarea>`;
+      el.querySelector('h3 span')!.textContent = bx.t; el.querySelector('small')!.textContent = bx.q;
+      const ta = el.querySelector('textarea')!; ta.value = d()[bx.t] || ''; ta.setAttribute('aria-label', bx.t);
+      ta.addEventListener('input', () => { d()[bx.t] = ta.value; save(); touched(); });
+      const sel = el.querySelector('select'); if (sel) { sel.value = d()[bx.t + '#rate'] || ''; sel.addEventListener('change', () => { d()[bx.t + '#rate'] = sel.value; save(); touched(); }); }
+      g.append(el);
+    });
+  }
+  $('cf-name').addEventListener('input', () => { (store._ ||= {}).name = $('cf-name').value; save(); });
+  $('cf-rec').addEventListener('input', () => { d()._rec = $<HTMLTextAreaElement>('cf-rec').value; save(); touched(); });
+  $('cf-clear').addEventListener('click', () => { if (confirm(`Clear your ${FWS[cur].name}?`)) { store[cur] = {}; save(); draw(); } });
+  const rows = () => FWS[cur].boxes.map((b) => ({ t: b.t + (d()[b.t + '#rate'] ? ` (${d()[b.t + '#rate']})` : ''), v: (d()[b.t] || '').trim() }));
+  $('cf-copy').addEventListener('click', async () => {
+    const f = FWS[cur], title = `${f.name}${(store._?.name || '') ? ': ' + (store._?.name || '') : ''}`;
+    const txt = [title, '', ...rows().map((r) => `${r.t.toUpperCase()}\n${r.v || '—'}\n`), d()._rec ? `KEY TAKEAWAY\n${d()._rec}` : ''].join('\n').trim();
+    const btn = $('cf-copy'); try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copied ✓'; } catch { btn.textContent = 'Couldn’t copy'; }
+    setTimeout(() => (btn.textContent = 'Copy as text'), 1500); touched();
+  });
+  $('cf-docx').addEventListener('click', async () => {
+    const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, ShadingType } = await import('docx');
+    const f = FWS[cur], r = rows();
+    const cell = (i: number) => {
+      const x = r[i], hex = f.boxes[i].c.replace('#', '');
+      return new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, color: 'auto', fill: hex }, margins: { top: 120, bottom: 120, left: 140, right: 140 },
+        children: [new Paragraph({ children: [new TextRun({ text: x.t, bold: true })] }), ...(x.v || '—').split('\n').map((l) => new Paragraph({ children: [new TextRun({ text: l })] }))] });
+    };
+    const perRow = f.cols === '1fr 1fr' ? 2 : f.cols === '1fr 1fr 1fr' && cur !== 'porter' ? 3 : 1;
+    const trs: InstanceType<typeof TableRow>[] = [];
+    for (let i = 0; i < r.length; i += perRow) trs.push(new TableRow({ children: Array.from({ length: Math.min(perRow, r.length - i) }, (_, k) => cell(i + k)) }));
+    const ch: any[] = [new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: `${f.name}${(store._?.name || '') ? ': ' + (store._?.name || '') : ''}` })] }),
+      new Paragraph({ children: [new TextRun({ text: f.what, italics: true, color: '555555' })] }),
+      new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: trs })];
+    if (d()._rec) ch.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: 'Key takeaway' })] }), new Paragraph({ children: [new TextRun({ text: d()._rec })] }));
+    await saveFile(`${f.name.replace(/[^\w]+/g, '-')}${(store._?.name || '') ? '-' + (store._?.name || '').replace(/[^\w]+/g, '-') : ''}.docx`, await Packer.toBlob(new Document({ sections: [{ children: ch }] })));
+    touched();
+  });
+  draw();
+</script>

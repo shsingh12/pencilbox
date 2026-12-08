@@ -1,0 +1,91 @@
+---
+/** One component for both Protect PDF and Unlock PDF. */
+const { slug } = Astro.props;
+const lock = slug === 'protect-pdf';
+---
+<section class="work plate" aria-label={lock ? 'Protect PDF' : 'Unlock PDF'} id="lk-root" data-mode={lock ? 'lock' : 'unlock'} data-slug={slug}>
+  <label class="drop" id="lk-drop" for="lk-in">
+    <img src={`../icons/${lock ? 'protect' : 'unlock'}.svg`} alt="" width="64" height="64" />
+    <b>{lock ? 'Add a PDF to lock' : 'Add your locked PDF'}</b>
+    <span class="muted">{lock ? 'Only people with the password can open it' : 'You’ll need its password'}</span>
+  </label>
+  <input id="lk-in" class="sr" type="file" accept="application/pdf,.pdf" />
+  <p class="msg" id="lk-msg" role="status"></p>
+  <div id="lk-form" hidden>
+    <p style="font-weight:800;margin-top:14px" id="lk-file"></p>
+    <div class="opts" style="grid-template-columns:1fr 1fr">
+      <label>{lock ? 'Set a password' : 'Password'}<input class="field" id="lk-pw" type="password" autocomplete={lock ? 'new-password' : 'current-password'} /></label>
+      {lock ? <label>Type it again<input class="field" id="lk-pw2" type="password" autocomplete="new-password" /></label> : <span></span>}
+    </div>
+    <label class="im-check"><input type="checkbox" id="lk-show" /> Show password</label>
+    {lock && <label class="im-check"><input type="checkbox" id="lk-limit" /> Also stop printing, copying and editing</label>}
+    {lock && <p class="im-tip">Write the password down somewhere safe. If it’s lost, nobody can open this PDF, and we can’t recover it.</p>}
+    <div class="bar">
+      <span class="muted">{lock ? 'Strong AES-256 lock' : 'Makes a copy with no password'}</span>
+      <button class="btn go" type="button" id="lk-go">{lock ? 'Lock PDF' : 'Unlock PDF'}</button>
+    </div>
+  </div>
+  <div class="done" id="lk-done" hidden>
+    <b id="lk-dt"></b>
+    <span id="lk-out"></span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="lk-dl">Download again</button></div>
+  </div>
+</section>
+<script>
+  import { unlock, protect } from '../../scripts/qpdf';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const root = document.getElementById('lk-root')!, LOCK = root.dataset.mode === 'lock', SLUG = root.dataset.slug!;
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const msg = $('lk-msg'), go = $<HTMLButtonElement>('lk-go');
+  const say = (t: string, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
+  let file: File | null = null, out: Blob | null = null, outName = '';
+  const base = () => (file?.name || 'document').replace(/\.pdf$/i, '').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'document';
+
+  function pick(f?: File) {
+    if (!f) return;
+    $('lk-done').hidden = true; say('');
+    if (!(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) return say('Choose a PDF file.', true);
+    file = f; $('lk-file').textContent = `${f.name} · ${prettySize(f.size)}`; $('lk-form').hidden = false; $('lk-pw').focus();
+  }
+  const inp = $('lk-in');
+  inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('lk-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+  $('lk-show').addEventListener('change', () => document.querySelectorAll<HTMLInputElement>('#lk-pw, #lk-pw2').forEach((i) => (i.type = $('lk-show').checked ? 'text' : 'password')));
+  $('lk-pw').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !LOCK) go.click(); });
+
+  async function finish(bytes: Uint8Array, title: string, name: string) {
+    out = new Blob([bytes], { type: 'application/pdf' }); outName = name;
+    $('lk-dt').textContent = title; $('lk-out').textContent = `${outName} · ${prettySize(out.size)}`;
+    $('lk-done').hidden = false; recordUse(SLUG);
+    if (!(await saveFile(outName, out))) say('Download was cancelled. Tap “Download again”.', true);
+  }
+  go.addEventListener('click', async () => {
+    if (!file) return;
+    const pw = $('lk-pw').value;
+    say(''); $('lk-done').hidden = true;
+    if (LOCK) {
+      if (pw.length < 4) return say('Use at least 4 characters.', true);
+      if (pw !== $('lk-pw2').value) return say('The two passwords don’t match.', true);
+    }
+    go.disabled = true; go.textContent = LOCK ? 'Locking…' : 'Unlocking…';
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (LOCK) {
+        const r = await protect(bytes, pw, $('lk-limit').checked);
+        if (!r) return say('Couldn’t lock this PDF. It may be damaged, or already locked.', true);
+        await finish(r, 'Done! Your PDF is locked.', `${base()}-locked.pdf`);
+      } else {
+        const r = await unlock(bytes, pw);
+        if (!r.ok) return say(r.reason === 'notlocked' ? 'This PDF isn’t locked. You can open it as it is.' : r.reason === 'password' ? (pw ? 'Wrong password. Check caps lock and try again.' : 'Type the PDF’s password first.') : 'Can’t read this PDF. It may be damaged.', true);
+        await finish(r.bytes, r.hadOpenPassword ? 'Done! Your PDF is unlocked.' : 'Done! Print and copy limits removed.', `${base()}-unlocked.pdf`);
+      }
+    } catch {
+      say('Couldn’t load the PDF tool. Check your connection and try again.', true);
+    } finally { go.disabled = false; go.textContent = LOCK ? 'Lock PDF' : 'Unlock PDF'; }
+  });
+  $('lk-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+</script>

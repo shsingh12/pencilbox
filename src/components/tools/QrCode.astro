@@ -1,0 +1,100 @@
+<section class="work plate" aria-label="QR code generator">
+  <style is:global>
+    .qr-out{display:grid;gap:12px;justify-items:center;padding:18px;border-radius:var(--r-md);background:#fff}
+    .qr-out img{width:100%;max-width:280px;image-rendering:pixelated;border-radius:8px}
+    .qr-cols{display:flex;gap:12px;flex-wrap:wrap}
+    .qr-cols label{display:flex;gap:8px;align-items:center;font-weight:800;font-size:14px}
+    .qr-cols input[type=color]{width:44px;height:36px;border:0;background:none;padding:0;cursor:pointer}
+  </style>
+  <div class="tx">
+    <div class="tx-in">
+      <div class="chips" role="tablist" aria-label="QR type" style="flex-wrap:wrap">
+        <button class="chip" type="button" role="tab" data-k="text" aria-selected="true">Link or text</button>
+        <button class="chip" type="button" role="tab" data-k="wifi" aria-selected="false">Wi-Fi</button>
+        <button class="chip" type="button" role="tab" data-k="phone" aria-selected="false">Phone or WhatsApp</button>
+      </div>
+      <div data-p="text"><label>Link or text<textarea class="field" id="qr-t" rows="3" placeholder="https://… or any text"></textarea></label></div>
+      <div data-p="wifi" hidden class="tx-in">
+        <label>Wi-Fi name<input class="field" id="qr-ssid" autocomplete="off" /></label>
+        <div class="two">
+          <label>Password<input class="field" id="qr-wpw" autocomplete="off" /></label>
+          <label>Security<select class="field" id="qr-wsec"><option value="WPA">WPA/WPA2</option><option value="WEP">WEP</option><option value="nopass">No password</option></select></label>
+        </div>
+      </div>
+      <div data-p="phone" hidden class="tx-in">
+        <label>Mobile number<input class="field" id="qr-ph" type="tel" inputmode="tel" placeholder="98765 43210" /></label>
+        <label>Opens<select class="field" id="qr-pk"><option value="call">Phone call</option><option value="wa">WhatsApp chat</option><option value="sms">Text message</option></select></label>
+        <label>Message (optional)<input class="field" id="qr-pm" /></label>
+      </div>
+      <div class="two">
+        <label>Size<select class="field" id="qr-sz"><option value="512">Small (512 px)</option><option value="1024" selected>Medium (1024 px)</option><option value="2048">Large, for print (2048 px)</option></select></label>
+        <label>Error check<select class="field" id="qr-ecc"><option value="M">Normal</option><option value="Q">High</option><option value="H">Highest (survives smudges)</option><option value="L">Low (fits more text)</option></select></label>
+      </div>
+      <div class="qr-cols">
+        <label><input type="color" id="qr-fg" value="#1E1B4B" /> Code colour</label>
+        <label><input type="color" id="qr-bg" value="#FFFFFF" /> Background</label>
+      </div>
+    </div>
+    <div class="tx-out">
+      <div class="qr-out" id="qr-box">
+        <img id="qr-img" alt="Your QR code" hidden />
+        <p id="qr-msg" style="font-weight:800;text-align:center">Type something to make a QR code.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+          <button class="btn" type="button" id="qr-png" disabled>Download PNG</button>
+          <button class="btn ghost" type="button" id="qr-svg" disabled>Download SVG</button>
+        </div>
+      </div>
+      <p class="tx-note">Scan it with your phone camera before you print or share it. SVG stays sharp at any size, so it’s best for posters.</p>
+    </div>
+  </div>
+</section>
+<script>
+  import { makeQr, qrCanvas, qrSvg, contrast, type Ecc } from '../../scripts/qr';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let kind = 'text', png: Blob | null = null, svg = '', t = 0;
+  const wifiEsc = (s: string) => s.replace(/([\\;,:"])/g, '\\$1');
+  function payload(): string {
+    if (kind === 'text') return $<HTMLTextAreaElement>('qr-t').value.trim();
+    if (kind === 'wifi') {
+      const ssid = $('qr-ssid').value; if (!ssid) return '';
+      const sec = $('qr-wsec').value;
+      return `WIFI:T:${sec};S:${wifiEsc(ssid)};${sec === 'nopass' ? '' : `P:${wifiEsc($('qr-wpw').value)};`};`;
+    }
+    let ph = $('qr-ph').value.replace(/[^\d+]/g, ''); if (ph.replace('+', '').length < 6) return '';
+    if (/^\d{10}$/.test(ph)) ph = '+91' + ph; // a bare 10-digit number is taken as Indian
+    const m = $('qr-pm').value.trim(), k = $('qr-pk').value;
+    if (k === 'wa') return `https://wa.me/${ph.replace('+', '')}${m ? `?text=${encodeURIComponent(m)}` : ''}`;
+    if (k === 'sms') return `SMSTO:${ph}:${m}`;
+    return `tel:${ph}`;
+  }
+  function draw() {
+    const text = payload(), img = $<HTMLImageElement>('qr-img'), msg = $('qr-msg');
+    const fg = $('qr-fg').value, bg = $('qr-bg').value;
+    const off = (m: string) => { img.hidden = true; msg.hidden = false; msg.textContent = m; png = null; ($('qr-png') as HTMLButtonElement).disabled = ($('qr-svg') as HTMLButtonElement).disabled = true; };
+    if (!text) return off(kind === 'phone' ? 'Type a mobile number.' : kind === 'wifi' ? 'Type the Wi-Fi name.' : 'Type something to make a QR code.');
+    const cr = contrast(fg, bg);
+    try {
+      const qr = makeQr(text, $('qr-ecc').value as Ecc);
+      const c = qrCanvas(qr, +$('qr-sz').value, 4, fg, bg);
+      svg = qrSvg(qr, 4, fg, bg);
+      const run = ++t;
+      c.toBlob((b) => { if (run !== t || !b) return; png = b; img.src = URL.createObjectURL(b); });
+      img.hidden = false;
+      const lightOnDark = contrast(fg, '#ffffff') < contrast(bg, '#ffffff'); // code lighter than its background
+      msg.hidden = !(cr < 4 || lightOnDark);
+      msg.textContent = cr < 4 ? 'Colours are too close. Some phones may not scan it.' : 'A light code on a dark background doesn’t scan on every phone.';
+      ($('qr-png') as HTMLButtonElement).disabled = ($('qr-svg') as HTMLButtonElement).disabled = false;
+    } catch { off('Too much text for one QR code. Shorten it, or pick “Low” error check.'); }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-k]').forEach((b) => b.addEventListener('click', () => {
+    kind = b.dataset.k!;
+    document.querySelectorAll('[data-k]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    document.querySelectorAll<HTMLElement>('[data-p]').forEach((p) => (p.hidden = p.dataset.p !== kind)); draw();
+  }));
+  ['qr-t', 'qr-ssid', 'qr-wpw', 'qr-wsec', 'qr-ph', 'qr-pk', 'qr-pm', 'qr-sz', 'qr-ecc', 'qr-fg', 'qr-bg'].forEach((i) => $(i).addEventListener('input', draw));
+  $('qr-png').addEventListener('click', async () => { if (png) { recordUse('qr-code-generator'); await saveFile('qr-code.png', png); } });
+  $('qr-svg').addEventListener('click', async () => { if (svg) { recordUse('qr-code-generator'); await saveFile('qr-code.svg', new Blob([svg], { type: 'image/svg+xml' })); } });
+  draw();
+</script>

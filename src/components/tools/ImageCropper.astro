@@ -1,0 +1,86 @@
+<section class="work plate" aria-label="Image cropper">
+  <div class="im-grid">
+    <div class="im-row">
+      <label class="im-drop" id="ic-drop" for="ic-in"><img src="../icons/crop.svg" alt="" width="56" height="56" /><b>Add an image</b><span class="muted">JPG, PNG or WebP</span></label>
+      <input id="ic-in" class="sr" type="file" accept="image/jpeg,image/png,image/webp" />
+      <div>
+        <p style="font-weight:800;margin-bottom:6px">Shape</p>
+        <div class="chips" role="group" aria-label="Crop shape" style="flex-wrap:wrap" id="ic-ratios">
+          {[['orig', 'Original'], ['1:1', 'Square 1:1'], ['4:5', 'Portrait 4:5'], ['3:4', '3:4'], ['16:9', 'Wide 16:9'], ['9:16', 'Story 9:16'], ['custom', 'Custom']].map(([v, l]) =>
+            <button class="chip" type="button" data-r={v} aria-pressed={v === 'orig' ? 'true' : 'false'} style="background:var(--peri-100)">{l}</button>)}
+        </div>
+        <div class="im-2" id="ic-cust" hidden style="margin-top:8px">
+          <label>Width part<input class="field" id="ic-cw" type="number" min="1" value="3" inputmode="numeric" /></label>
+          <label>Height part<input class="field" id="ic-ch" type="number" min="1" value="2" inputmode="numeric" /></label>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="chip" type="button" id="ic-rot">↻ Rotate</button>
+        <button class="chip" type="button" id="ic-flip">⇋ Flip</button>
+      </div>
+      <p class="im-msg" id="ic-msg" role="status"></p>
+    </div>
+    <div class="im-row">
+      <div class="im-stage" id="ic-stage" hidden>
+        <canvas id="ic-cv" width="560" tabindex="0" aria-label="Crop area. Drag or use arrow keys to move the photo."></canvas>
+        <div class="im-zoom"><span>Zoom</span><input type="range" id="ic-zoom" aria-label="Zoom" /></div>
+        <button class="btn" type="button" id="ic-go">Crop and download</button>
+        <p class="muted" id="ic-size" style="font-weight:700"></p>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+  import { loadImage, cropper, kb } from '../../scripts/imaging';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let file: File | null = null, src: HTMLCanvasElement | null = null, ratio = 'orig', crop: ReturnType<typeof cropper> | null = null;
+  const msg = $('ic-msg'); const say = (t: string, err = false) => { msg.textContent = t; msg.className = 'im-msg' + (err ? ' err' : ''); };
+  const aspect = () => {
+    if (!src) return 1;
+    if (ratio === 'orig') return src.width / src.height;
+    const [a, b] = ratio === 'custom' ? [+$('ic-cw').value, +$('ic-ch').value] : ratio.split(':').map(Number);
+    return a > 0 && b > 0 ? a / b : 1;
+  };
+  function size() { if (!crop) return; const r = crop(); $('ic-size').textContent = `Result: ${Math.round(r.sw)} × ${Math.round(r.sh)} px`; }
+  function start() { if (!src) return; crop = cropper($<HTMLCanvasElement>('ic-cv'), $('ic-zoom'), src, aspect(), size); $('ic-stage').hidden = false; size(); }
+  function transform(rot: boolean) {
+    if (!src) return;
+    const c = document.createElement('canvas'); c.width = rot ? src.height : src.width; c.height = rot ? src.width : src.height;
+    const g = c.getContext('2d')!;
+    if (rot) { g.translate(c.width, 0); g.rotate(Math.PI / 2); } else { g.translate(c.width, 0); g.scale(-1, 1); }
+    g.drawImage(src, 0, 0); src = c; start();
+  }
+  async function pick(f?: File) {
+    if (!f) return;
+    try {
+      const img = await loadImage(f); file = f; say('');
+      src = document.createElement('canvas'); src.width = img.naturalWidth; src.height = img.naturalHeight; src.getContext('2d')!.drawImage(img, 0, 0);
+      start();
+    } catch (e) { say((e as Error).message, true); }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-r]').forEach((b) => b.addEventListener('click', () => {
+    ratio = b.dataset.r!; document.querySelectorAll('[data-r]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    $('ic-cust').hidden = ratio !== 'custom'; start();
+  }));
+  ['ic-cw', 'ic-ch'].forEach((i) => $(i).addEventListener('input', start));
+  $('ic-rot').addEventListener('click', () => transform(true));
+  $('ic-flip').addEventListener('click', () => transform(false));
+  const inp = $('ic-in'); inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('ic-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+  $('ic-go').addEventListener('click', async () => {
+    if (!crop || !src || !file) return;
+    const { sx, sy, sw, sh } = crop(), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw)); c.height = Math.max(1, Math.round(sh));
+    const png = /png/i.test(file.type), webp = /webp/i.test(file.type), mime = png ? 'image/png' : webp ? 'image/webp' : 'image/jpeg';
+    const g = c.getContext('2d')!; if (!png && !webp) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+    g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const b = await new Promise<Blob>((r) => c.toBlob((x) => r(x!), mime, 0.92));
+    recordUse('image-cropper'); say(`Cropped to ${c.width} × ${c.height} px · ${kb(b.size)}`);
+    if (!(await saveFile(file.name.replace(/\.[^.]+$/, '') + `-cropped.${png ? 'png' : webp ? 'webp' : 'jpg'}`, b))) say('Download was cancelled.', true);
+  });
+</script>

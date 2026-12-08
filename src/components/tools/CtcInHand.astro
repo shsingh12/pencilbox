@@ -1,0 +1,56 @@
+<section class="work plate" aria-label="CTC to in-hand salary">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Annual CTC (₹)<input class="field" id="ct-ctc" type="number" inputmode="numeric" min="0" step="10000" placeholder="e.g. 900000" /></label>
+      <div class="two">
+        <label>Basic pay (% of fixed CTC)<input class="field" id="ct-basic" type="number" inputmode="numeric" min="10" max="100" value="50" /></label>
+        <label>Variable pay or bonus in CTC (₹/yr)<input class="field" id="ct-var" type="number" inputmode="numeric" min="0" placeholder="0" /></label>
+      </div>
+      <div class="two">
+        <label>PF<select class="field" id="ct-pf">
+          <option value="cap">12% of basic up to ₹25,000</option>
+          <option value="full">12% of full basic</option>
+          <option value="none">No PF</option>
+        </select></label>
+        <label>Gratuity inside CTC?<select class="field" id="ct-gr"><option value="1">Yes (4.81% of basic)</option><option value="0">No</option></select></label>
+      </div>
+      <label>Professional tax (₹/yr)<input class="field" id="ct-pt" type="number" inputmode="numeric" min="0" max="2500" value="2500" /></label>
+      <p class="tx-note">Most states charge up to ₹2,500 a year; some, like Delhi, charge none. Your offer letter or HR can tell you the exact basic %, PF rule and variable pay. Tax uses the new regime for FY 2026-27; compare regimes in the Income Tax Calculator.</p>
+    </div>
+    <div class="tx-out" id="ct-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { computeTax, inr } from '../../scripts/tax';
+  import { recordUse } from '../../scripts/store';
+  const KEY = 'pb.ctc';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const ids = ['ct-ctc', 'ct-basic', 'ct-var', 'ct-pf', 'ct-gr', 'ct-pt'];
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); ids.forEach((i) => { if (s[i] != null) $(i).value = s[i]; }); } catch {}
+  const num = (id: string) => Math.max(0, Number($(id).value) || 0);
+  let used = false;
+  function draw() {
+    const out = $('ct-out'), ctc = num('ct-ctc');
+    if (!ctc) { out.innerHTML = '<p style="font-weight:800">Enter your CTC to see your monthly take-home.</p>'; return; }
+    const variable = Math.min(num('ct-var'), ctc), fixed = ctc - variable;
+    const basic = fixed * Math.min(100, Math.max(10, num('ct-basic') || 50)) / 100;
+    const pfMode = $('ct-pf').value;
+    const pf = pfMode === 'none' ? 0 : 0.12 * (pfMode === 'cap' ? Math.min(basic, 300000) : basic);
+    const gratuity = $('ct-gr').value === '1' ? basic * 0.0481 : 0;
+    const gross = ctc - pf - gratuity;                 // salary paid to you, before deductions (includes variable)
+    const pt = Math.min(2500, num('ct-pt'));
+    const tax = computeTax({ income: gross, salaried: true, age: 'below60', d80c: 0, d80d: 0, hra: 0, homeLoan: 0, nps: 0, other: 0, employerNps: 0 }, 'new').total;
+    const yearly = gross - pf - pt - tax;              // employee PF equals employer PF
+    const monthly = (yearly - variable) / 12;          // variable is paid separately, usually once or twice a year
+    const row = (l: string, v: number, strong = false) => `<tr>${strong ? `<th>${l}</th><th>${inr(v)}</th>` : `<td>${l}</td><td>${inr(v)}</td>`}</tr>`;
+    out.innerHTML = `<div class="tx-card win"><h3>Monthly in-hand</h3><div class="amt">${inr(monthly)}</div><small>${inr(monthly * 12)} a year${variable ? ` + ${inr(variable)} variable pay when it’s paid out` : ''}</small></div>
+      <table class="tx-break"><thead><tr><th>Breakdown (yearly)</th><th>₹</th></tr></thead><tbody>
+        ${row('CTC', ctc)}${pf ? row('Employer PF (goes to your PF account)', -pf) : ''}${gratuity ? row('Gratuity (paid after 5 years)', -gratuity) : ''}
+        ${row('Gross salary', gross, true)}${pf ? row('Your PF', -pf) : ''}${pt ? row('Professional tax', -pt) : ''}${row('Income tax (new regime)', -tax)}
+        ${row('Take-home for the year', yearly, true)}</tbody></table>
+      <p class="tx-note">Your PF (${inr(pf * 2)} a year with your employer’s share) is still your money: it builds up in your PF account. Basic pay assumed at ${inr(basic / 12)} a month.</p>`;
+    try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(ids.map((i) => [i, $(i).value])))); } catch {}
+  }
+  ids.forEach((i) => $(i).addEventListener('input', () => { if (!used && num('ct-ctc')) { recordUse('ctc-to-in-hand-salary'); used = true; } draw(); }));
+  draw();
+</script>

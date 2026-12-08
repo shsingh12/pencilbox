@@ -1,0 +1,127 @@
+<section class="work plate" aria-label="Scientific calculator">
+  <style is:global>
+    .sc{display:grid;gap:18px}
+    @media(min-width:900px){.sc{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}}
+    .sc-main{display:grid;gap:10px;max-width:640px}
+    .sc-disp{background:#1E1F4B;border-radius:var(--r-md);padding:14px 16px;display:grid;gap:4px}
+    .sc-disp input{width:100%;background:transparent;border:0;color:#fff;font:700 22px/1.3 ui-monospace,Menlo,Consolas,monospace;outline:none;text-align:right}
+    .sc-res{min-height:40px;color:#C9CCFF;font:800 30px/1.2 var(--display);text-align:right;word-break:break-all}
+    .sc-res.err{color:#FFB4A8;font-size:15px;font-family:var(--body)}
+    .sc-modes{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .sc-modes .chip{min-height:36px;background:#fff}
+    .sc-modes .chip[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
+    .sc-pads{display:grid;gap:8px;grid-template-columns:1fr}
+    @media(min-width:560px){.sc-pads{grid-template-columns:5fr 4fr}}
+    .sc-pad{display:grid;gap:6px}
+    .sc-fn{grid-template-columns:repeat(5,1fr)}.sc-num{grid-template-columns:repeat(4,1fr)}
+    .sc-pad button{min-height:48px;border:0;border-radius:12px;background:#fff;font:800 16px var(--body);color:var(--ink);cursor:pointer;box-shadow:0 2px 0 rgba(43,40,140,.12)}
+    .sc-pad button:active{transform:translateY(1px)}
+    .sc-fn button{background:var(--peri-100);font-size:14px}
+    .sc-num .op{background:#DDE0FF}
+    .sc-num .eq{background:var(--sun)}
+    .sc-num .ac{background:#FFE0DA}
+    .sc-hist{display:grid;gap:6px}
+    .sc-hist ol{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:420px;overflow:auto}
+    .sc-hist li button{width:100%;text-align:right;border:0;border-radius:10px;background:rgba(255,255,255,.7);padding:8px 12px;cursor:pointer;font:700 14px ui-monospace,Menlo,monospace;color:var(--ink-muted)}
+    .sc-hist li b{display:block;font:800 18px var(--display);color:var(--ink)}
+  </style>
+  <div class="sc">
+    <div class="sc-main">
+      <div class="sc-modes">
+        <div class="chips" role="group" aria-label="Angle unit" style="padding:0">
+          <button class="chip" type="button" data-ang="deg" aria-pressed="true">DEG</button>
+          <button class="chip" type="button" data-ang="rad" aria-pressed="false">RAD</button>
+        </div>
+        <span class="tx-note">Tap or type</span>
+      </div>
+      <div class="sc-disp">
+        <label class="sr" for="sc-in">Expression</label>
+        <input id="sc-in" autocomplete="off" spellcheck="false" placeholder="0" />
+        <div class="sc-res" id="sc-res" aria-live="polite"></div>
+      </div>
+      <div class="sc-pads">
+        <div class="sc-pad sc-fn">
+          {[['sin', 'sin('], ['cos', 'cos('], ['tan', 'tan('], ['π', 'π'], ['e', 'e'],
+            ['sin⁻¹', 'asin('], ['cos⁻¹', 'acos('], ['tan⁻¹', 'atan('], ['ln', 'ln('], ['log', 'log('],
+            ['x²', '^2'], ['x³', '^3'], ['xʸ', '^'], ['√', '√('], ['∛', '∛('],
+            ['eˣ', 'e^('], ['10ˣ', '10^('], ['1/x', '^(-1)'], ['n!', '!'], ['%', '%'],
+            ['(', '('], [')', ')'], [',', ','], ['nCr', 'nCr('], ['nPr', 'nPr(']].map(([l, v]) => <button type="button" data-k={v}>{l}</button>)}
+        </div>
+        <div class="sc-pad sc-num">
+          <button type="button" class="ac" data-act="ac">AC</button><button type="button" data-act="del" aria-label="Delete">⌫</button><button type="button" data-k="Ans">Ans</button><button type="button" class="op" data-k="÷">÷</button>
+          <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" class="op" data-k="×">×</button>
+          <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" class="op" data-k="−">−</button>
+          <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" class="op" data-k="+">+</button>
+          <button type="button" data-k="0">0</button><button type="button" data-k=".">.</button><button type="button" data-k="×10^(" aria-label="Times ten to the power">×10ˣ</button><button type="button" class="eq" data-act="eq">=</button>
+        </div>
+      </div>
+    </div>
+    <div class="sc-hist">
+      <h3 style="font-size:16px">History</h3>
+      <ol id="sc-h"><li class="tx-note">Your answers show here. Tap one to use it again.</li></ol>
+    </div>
+  </div>
+</section>
+<script>
+  import { parse, compile, fmt, type Angle } from '../../scripts/expr';
+  import { recordUse } from '../../scripts/store';
+  const inp = document.getElementById('sc-in') as HTMLInputElement, res = document.getElementById('sc-res')!, hist = document.getElementById('sc-h')!;
+  let angle: Angle = 'deg', ans = 0, used = false, done = false;
+  const KEY = 'pb.calc';
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (s.angle) angle = s.angle; if (typeof s.ans === 'number') ans = s.ans; } catch { /* no storage */ }
+  if (matchMedia('(pointer: coarse)').matches) inp.inputMode = 'none'; // keypad instead of the phone keyboard
+  function evaluate(src: string): number { return compile(parse(src), angle, ans)(0); }
+  function preview() {
+    const s = inp.value.trim();
+    res.classList.remove('err');
+    if (!s) { res.textContent = ''; return; }
+    try { const v = evaluate(s); res.textContent = '= ' + fmt(v); } catch { res.textContent = ''; }
+  }
+  function insert(t: string) {
+    if (done && /^[0-9.(πe√∛a-z]/i.test(t)) inp.value = '';
+    if (done && /^[+\-−×÷^!%)]/.test(t)) inp.value = 'Ans';
+    done = false;
+    const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? inp.value.length;
+    inp.value = inp.value.slice(0, a) + t + inp.value.slice(b);
+    const pos = a + t.length; inp.setSelectionRange(pos, pos);
+    preview();
+  }
+  function equals() {
+    const s = inp.value.trim(); if (!s) return;
+    try {
+      const v = evaluate(s);
+      if (Number.isNaN(v)) throw new Error('Not a number. Check the input, e.g. √ of a negative or tan 90°.');
+      res.classList.remove('err'); res.textContent = '= ' + fmt(v);
+      ans = v; done = true;
+      const li = document.createElement('li'), b = document.createElement('button');
+      b.type = 'button'; b.innerHTML = `<span></span><b></b>`; b.querySelector('span')!.textContent = s; b.querySelector('b')!.textContent = fmt(v);
+      b.addEventListener('click', () => { inp.value = s; done = false; preview(); inp.focus(); });
+      li.append(b);
+      if (hist.querySelector('.tx-note')) hist.innerHTML = '';
+      hist.prepend(li); while (hist.children.length > 20) hist.lastElementChild!.remove();
+      try { localStorage.setItem(KEY, JSON.stringify({ angle, ans })); } catch { /* ignore */ }
+      if (!used) { recordUse('scientific-calculator'); used = true; }
+    } catch (e) { res.classList.add('err'); res.textContent = (e as Error).message; }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-k]').forEach((b) => b.addEventListener('click', () => { insert(b.dataset.k!); if (!matchMedia('(pointer: coarse)').matches) inp.focus(); }));
+  document.querySelector('[data-act="eq"]')!.addEventListener('click', equals);
+  document.querySelector('[data-act="ac"]')!.addEventListener('click', () => { inp.value = ''; res.textContent = ''; done = false; });
+  document.querySelector('[data-act="del"]')!.addEventListener('click', () => {
+    if (done) { done = false; }
+    const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? a;
+    if (a !== b) inp.value = inp.value.slice(0, a) + inp.value.slice(b);
+    else if (a > 0) { const m = inp.value.slice(0, a).match(/(asin\(|acos\(|atan\(|sin\(|cos\(|tan\(|log\(|ln\(|nCr\(|nPr\(|Ans|×10\^\(|.)$/)!; inp.value = inp.value.slice(0, a - m[0].length) + inp.value.slice(a); inp.setSelectionRange(a - m[0].length, a - m[0].length); }
+    preview();
+  });
+  inp.addEventListener('input', () => { done = false; preview(); });
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || (e.key === '=' && !e.shiftKey)) { e.preventDefault(); equals(); }
+    else if (e.key === 'Escape') { inp.value = ''; res.textContent = ''; }
+    else if (done && e.key.length === 1 && /[+\-*/^!%]/.test(e.key)) { e.preventDefault(); insert(e.key === '*' ? '×' : e.key === '/' ? '÷' : e.key); }
+    else if (done && e.key.length === 1) { inp.value = ''; done = false; }
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-ang]').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.ang === angle));
+    b.addEventListener('click', () => { angle = b.dataset.ang as Angle; document.querySelectorAll('[data-ang]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); preview(); try { localStorage.setItem(KEY, JSON.stringify({ angle, ans })); } catch { /* ignore */ } });
+  });
+</script>
