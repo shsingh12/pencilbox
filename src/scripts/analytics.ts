@@ -1,0 +1,44 @@
+// Google Analytics 4 events. Only tool names, file types and search words are sent:
+// never file names, file contents or text typed into a tool.
+type Gtag = (...a: unknown[]) => void;
+const g = () => (window as unknown as { gtag?: Gtag }).gtag;
+const toolSlug = () => (location.pathname.match(/tools\/([a-z0-9-]+)\.html/) || [])[1] || '';
+const sent = new Set<string>();
+
+export function track(name: string, params: Record<string, string | number> = {}) {
+  try { g()?.('event', name, params); } catch { /* analytics must never break a tool */ }
+}
+/** First real use of a tool on this page. */
+export function trackUse(slug: string) {
+  if (sent.has('use:' + slug)) return;
+  sent.add('use:' + slug);
+  track('tool_used', { tool_name: slug });
+}
+export function trackDownload(filename: string) {
+  const ext = (filename.match(/\.([a-z0-9]{2,5})$/i) || [])[1]?.toLowerCase() || 'file';
+  track('file_downloaded', { tool_name: toolSlug() || 'home', file_type: ext });
+}
+
+/** Searches (after the person pauses typing) and error messages shown by tools. */
+export function initAnalytics() {
+  let t = 0;
+  document.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (!el || (el.id !== 'q' && !el.hasAttribute('data-search-input'))) return;
+    clearTimeout(t);
+    const term = el.value.trim().toLowerCase().slice(0, 60);
+    if (term.length < 2) return;
+    t = window.setTimeout(() => { if (!sent.has('s:' + term)) { sent.add('s:' + term); track('search', { search_term: term }); } }, 1500);
+  });
+  const tool = toolSlug();
+  if (!tool) return;
+  // A tool showing an error message (only the fact that it happened, not the message)
+  new MutationObserver((ms) => {
+    for (const m of ms) {
+      const el = m.target as HTMLElement;
+      if (el.classList?.contains('im-msg') && el.classList.contains('err') && el.textContent?.trim()) {
+        if (!sent.has('err:' + tool)) { sent.add('err:' + tool); track('tool_error', { tool_name: tool }); }
+      }
+    }
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+}

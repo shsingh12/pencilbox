@@ -1,8 +1,10 @@
+import { trackDownload } from './analytics';
 // Save a generated file. On the real site this is a normal browser download.
 // Inside a Claude artifact preview, normal downloads are blocked, so we use the preview's download hook.
 type Claude = { use: (n: string) => Promise<any> };
 
 export async function saveFile(filename: string, data: Blob): Promise<boolean> {
+  trackDownload(filename);
   const claude = (window as unknown as { claude?: Claude }).claude;
   if (claude?.use) {
     try {

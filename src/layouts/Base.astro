@@ -16,6 +16,14 @@ const { title, description, root = '' } = Astro.props;
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <!-- Google Analytics: visits and which tools are used. Files and typed text are never sent. -->
+  <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-25Y16EN1V3"></script>
+  <script is:inline>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-25Y16EN1V3', { allow_google_signals: false, allow_ad_personalization_signals: false });
+  </script>
 </head>
 <body data-root={root}>
   <style is:global>
@@ -75,12 +83,14 @@ const { title, description, root = '' } = Astro.props;
         <div><h3>Browse</h3><a href={`${root}all-tools.html`}>All tools A–Z</a><a href={`${root}index.html#groups`}>By stream</a><a href={`${root}index.html#compartments`}>By compartment</a></div>
         <div><h3>Pencil Box</h3><a href={`${root}index.html#about`}>About</a><a href={`${root}index.html#about`}>Privacy</a><a href={`${root}index.html#request`}>Request a tool</a></div>
       </div>
-      <p class="legal">© 2026 Pencil Box. Most tools run in your browser, so your files stay on your device.</p>
+      <p class="legal">© 2026 Pencil Box. Tools run in your browser, so your files stay on your device. We use Google Analytics to count visits and which tools are used; it never sees your files or what you type in a tool.</p>
     </div>
   </footer>
   <script>
     import { initSearch } from '../scripts/search';
+    import { initAnalytics } from '../scripts/analytics';
     initSearch();
+    initAnalytics();
   </script>
 </body>
 </html>

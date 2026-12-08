@@ -1,3 +1,4 @@
+import { trackUse } from './analytics';
 // On-device storage: pins, usage counts (for a future Recently used row) and the chosen group.
 // Nothing here leaves the browser. Every call is wrapped: storage can be missing or full.
 const KEY = 'pb.v1';
@@ -19,6 +20,7 @@ export function togglePin(slug: string): boolean {
 }
 /** Count a real use (a result produced), not a page view. */
 export function recordUse(slug: string) {
+  trackUse(slug);
   const s = load();
   s.uses[slug] = (s.uses[slug] || 0) + 1;
   s.last[slug] = Date.now();
