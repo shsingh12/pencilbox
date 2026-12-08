@@ -1330,7 +1330,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Maker",
-  "icon": null
+  "icon": "expense"
  },
  {
   "name": "Freelance Rate Calculator",
@@ -1354,7 +1354,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Maker",
-  "icon": null
+  "icon": "po"
  },
  {
   "name": "Quote / Estimate Generator",
@@ -1366,7 +1366,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Maker",
-  "icon": null
+  "icon": "quote"
  },
  {
   "name": "Receipt Generator",
@@ -1378,7 +1378,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Maker",
-  "icon": null
+  "icon": "receipt"
  },
  {
   "name": "Barcode Generator",
@@ -2530,7 +2530,7 @@
   "status": "New",
   "pr": "P2",
   "type": "Maker",
-  "icon": null
+  "icon": "letter"
  },
  {
   "name": "PF / EPF Calculator",

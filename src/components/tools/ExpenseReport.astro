@@ -1,0 +1,193 @@
+<section class="work plate" aria-label="Expense report">
+  <style is:global>
+    .er{display:grid;gap:16px}
+    .er fieldset{border:0;margin:0;padding:14px;border-radius:var(--r-md);background:rgba(255,255,255,.7);display:grid;gap:10px}
+    .er legend{font:800 17px var(--display);padding:0;float:left;width:100%;margin-bottom:6px}
+    .er label{display:grid;gap:4px;font-size:13px}
+    .er .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .er .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    @media(min-width:900px){.er-top{display:grid;grid-template-columns:1fr 1fr;gap:16px}}
+    .er-rows{display:grid;gap:8px}
+    .er-row{display:grid;grid-template-columns:1.1fr 1.2fr 2fr 1fr 1fr auto;gap:6px;align-items:end;padding:8px;border-radius:var(--r-sm);background:#fff}
+    .er-row .field{min-height:42px;padding:8px 10px}
+    .er-row .x{width:36px;height:42px;border:0;border-radius:10px;background:var(--peri-100);cursor:pointer;font:800 14px var(--body)}
+    .er-row .rc{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:12.5px;font-weight:700;color:var(--ink-muted)}
+    .er-row .rc label{display:inline-flex;cursor:pointer;color:var(--peri-700,#4A50D6);text-decoration:underline}
+    @media(max-width:760px){.er-row{grid-template-columns:1fr 1fr}.er-row .d{grid-column:1/-1}.er .g3{grid-template-columns:1fr 1fr}}
+    .er-sum{display:grid;gap:4px;justify-items:end;font-weight:800}
+    .er-sum .big{font:800 26px var(--display)}
+  </style>
+  <div class="er" id="er-root">
+    <div class="er-top">
+      <fieldset>
+        <legend>You</legend>
+        <div class="g2">
+          <label>Your name *<input class="field" data-k="name" autocomplete="name" /></label>
+          <label>Employee ID<input class="field" data-k="emp" /></label>
+        </div>
+        <div class="g2">
+          <label>Company *<input class="field" data-k="company" autocomplete="organization" /></label>
+          <label>Department<input class="field" data-k="dept" /></label>
+        </div>
+        <label>Manager / approver<input class="field" data-k="manager" /></label>
+        <label class="im-check"><input type="checkbox" id="er-keep" checked /> Remember my details on this device</label>
+      </fieldset>
+      <fieldset>
+        <legend>This claim</legend>
+        <label>Purpose *<input class="field" data-k="purpose" placeholder="e.g. Client visit to Pune, 3–5 Dec" /></label>
+        <div class="g3">
+          <label>From *<input class="field" data-k="from" type="date" /></label>
+          <label>To *<input class="field" data-k="to" type="date" /></label>
+          <label>Advance taken (₹)<input class="field" data-k="advance" type="number" min="0" inputmode="numeric" placeholder="0" /></label>
+        </div>
+      </fieldset>
+    </div>
+    <fieldset>
+      <legend>Expenses</legend>
+      <div class="er-rows" id="er-rows"></div>
+      <button class="btn ghost small" type="button" id="er-add" style="justify-self:start">+ Add expense</button>
+    </fieldset>
+    <div class="er-top">
+      <div class="tx-card"><h3>By category</h3><div id="er-cats" style="display:grid;gap:4px;font-weight:700;margin-top:6px"></div></div>
+      <div style="display:grid;gap:12px;align-content:start">
+        <div class="tx-card win"><div class="er-sum" id="er-sum"></div></div>
+        <button class="btn" type="button" id="er-go">Download expense report PDF</button>
+        <p class="im-msg" id="er-msg" role="status"></p>
+        <p class="tx-note">Receipt photos are added as pages at the end of the PDF. Check your company’s claim limits and rules before you submit.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+  import { rupees, amountInWords, pdfWithFonts, wrap } from '../../scripts/money';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const root = $('er-root'), KEY = 'pb.expense';
+  const f = (k: string) => root.querySelector<HTMLInputElement>(`[data-k="${k}"]`)!;
+  const v = (k: string) => (f(k)?.value || '').trim();
+  const CATS = ['Travel (flight, train, bus)', 'Cab / auto / local', 'Fuel', 'Hotel / stay', 'Food', 'Phone / internet', 'Office supplies', 'Client entertainment', 'Other'];
+  type Row = { date: string; cat: string; d: string; amt: number; by: string; rc: File | null };
+  const today = () => new Date().toISOString().slice(0, 10);
+  let rows: Row[] = [{ date: today(), cat: CATS[0], d: '', amt: 0, by: 'Self', rc: null }], used = false;
+  const SELF = ['name', 'emp', 'company', 'dept', 'manager'];
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); SELF.forEach((k) => s[k] && (f(k).value = s[k])); } catch { /* none */ }
+  f('from').value = f('from').value || today(); f('to').value = f('to').value || today();
+  const remember = () => { if (!$('er-keep').checked) { try { localStorage.removeItem(KEY); } catch {} return; } const s: Record<string, string> = {}; SELF.forEach((k) => (s[k] = v(k))); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+  const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  function draw() {
+    $('er-rows').innerHTML = rows.map((r, i) => `<div class="er-row" data-i="${i}">
+      <label>Date<input class="field" type="date" data-f="date" value="${r.date}" /></label>
+      <label>Category<select class="field" data-f="cat">${CATS.map((c) => `<option ${c === r.cat ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <label class="d">Details<input class="field" data-f="d" value="${esc(r.d)}" placeholder="e.g. Delhi → Pune flight" /></label>
+      <label>Amount (₹)<input class="field" type="number" min="0" step="any" inputmode="decimal" data-f="amt" value="${r.amt || ''}" /></label>
+      <label>Paid by<select class="field" data-f="by">${['Self', 'Company card'].map((c) => `<option ${c === r.by ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      <button class="x" type="button" aria-label="Remove expense" ${rows.length === 1 ? 'disabled' : ''}>✕</button>
+      <div class="rc"><label>${r.rc ? '📎 Change receipt' : '📎 Attach receipt photo'}<input class="sr" type="file" accept="image/*" data-f="rc" /></label>${r.rc ? `<span>${esc(r.rc.name)}</span>` : ''}</div></div>`).join('');
+  }
+  $('er-rows').addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement, row = t.closest<HTMLElement>('.er-row'); if (!row || !t.dataset.f || t.dataset.f === 'rc') return;
+    const r = rows[+row.dataset.i!], k = t.dataset.f as keyof Row;
+    (r as any)[k] = k === 'amt' ? +t.value || 0 : t.value; sum(); touch();
+  });
+  $('er-rows').addEventListener('change', (e) => {
+    const t = e.target as HTMLInputElement, row = t.closest<HTMLElement>('.er-row'); if (!row || t.dataset.f !== 'rc') return;
+    rows[+row.dataset.i!].rc = t.files?.[0] || null; draw();
+  });
+  $('er-rows').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('.x'); if (!b || rows.length === 1) return; rows.splice(+b.closest<HTMLElement>('.er-row')!.dataset.i!, 1); draw(); sum(); });
+  $('er-add').addEventListener('click', () => { const last = rows[rows.length - 1]; rows.push({ date: last?.date || today(), cat: last?.cat || CATS[0], d: '', amt: 0, by: 'Self', rc: null }); draw(); sum(); });
+  const touch = () => { if (!used) { recordUse('expense-report'); used = true; } };
+  function calc() {
+    const list = rows.filter((r) => r.amt > 0);
+    const total = list.reduce((s, r) => s + r.amt, 0), card = list.filter((r) => r.by !== 'Self').reduce((s, r) => s + r.amt, 0);
+    const self = total - card, adv = +v('advance') || 0, net = Math.round((self - adv) * 100) / 100;
+    const cats = new Map<string, number>(); list.forEach((r) => cats.set(r.cat, (cats.get(r.cat) || 0) + r.amt));
+    return { list, total, card, self, adv, net, cats };
+  }
+  function sum() {
+    const c = calc();
+    $('er-sum').innerHTML = `<span>Total spent ${rupees(c.total)}</span>${c.card ? `<span>Paid on company card −${rupees(c.card)}</span>` : ''}${c.adv ? `<span>Advance taken −${rupees(c.adv)}</span>` : ''}
+      <span class="big">${c.net >= 0 ? 'To be paid to you' : 'You return'} ${rupees(Math.abs(c.net))}</span>`;
+    $('er-cats').innerHTML = c.cats.size ? [...c.cats].sort((a, b) => b[1] - a[1]).map(([k, a]) => `<div style="display:flex;justify-content:space-between;gap:10px"><span>${esc(k)}</span><span>${rupees(a)}</span></div>`).join('') : '<span class="tx-note">Add expenses to see the split.</span>';
+  }
+  root.addEventListener('input', (e) => { if ((e.target as HTMLElement).dataset.k) { sum(); touch(); } });
+  root.addEventListener('change', (e) => { if (SELF.includes((e.target as HTMLElement).dataset.k || '')) remember(); });
+  $('er-keep').addEventListener('change', remember);
+  const say = (t: string, err = false) => { $('er-msg').textContent = t; $('er-msg').className = 'im-msg' + (err ? ' err' : ''); };
+  const nice = (d: string) => (d ? new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '');
+
+  $('er-go').addEventListener('click', async () => {
+    const c = calc();
+    const miss = [!v('name') && 'your name', !v('company') && 'company', !v('purpose') && 'purpose', !c.list.length && 'at least one expense with an amount'].filter(Boolean);
+    if (miss.length) return say(`Add ${miss.join(', ')}.`, true);
+    say('Making your report…');
+    try {
+      const { pdf, rgb, font, bold } = await pdfWithFonts();
+      const W = 595.28, H = 841.89, M = 40, INK = rgb(0.12, 0.11, 0.29), MUTE = rgb(0.38, 0.37, 0.52), LINE = rgb(0.86, 0.87, 0.95), TINT = rgb(0.95, 0.95, 1);
+      let page = pdf.addPage([W, H]), y = H - M;
+      const text = (t: string, x: number, yy: number, o: { size?: number; b?: boolean; color?: any; right?: number } = {}) => {
+        const s = o.size ?? 10, fnt = o.b ? bold : font, w = fnt.widthOfTextAtSize(t, s);
+        page.drawText(t, { x: o.right !== undefined ? o.right - w : x, y: yy, size: s, font: fnt, color: o.color ?? INK });
+      };
+      text(v('company'), M, y - 8, { size: 14, b: true });
+      text('EXPENSE REPORT', 0, y - 8, { size: 17, b: true, right: W - M });
+      y -= 34;
+      page.drawRectangle({ x: M, y: y - 62, width: W - 2 * M, height: 66, color: TINT });
+      const info: [string, string][] = [['Name', v('name') + (v('emp') ? `  (${v('emp')})` : '')], ['Department', v('dept') || '—'], ['Approver', v('manager') || '—'],
+        ['Purpose', v('purpose')], ['Period', `${nice(v('from'))} to ${nice(v('to'))}`], ['Submitted', nice(today())]];
+      info.forEach(([k, val], i) => {
+        const x = i < 3 ? M + 12 : W / 2 + 6, yy = y - 12 - (i % 3) * 18;
+        text(k, x, yy, { size: 8, b: true, color: MUTE }); const vv = wrap(val, font, 9.5, W / 2 - 100)[0]; text(vv, x + 70, yy, { size: 9.5, b: true });
+      });
+      y -= 84;
+      const cols = [{ h: '#', x: M + 6 }, { h: 'Date', x: M + 24 }, { h: 'Category', x: M + 92 }, { h: 'Details', x: M + 200 }, { h: 'Paid by', x: M + 382 }, { h: 'Amount', r: W - M - 6 }];
+      const head = () => { page.drawRectangle({ x: M, y: y - 6, width: W - 2 * M, height: 22, color: INK }); cols.forEach((col: any) => text(col.h, col.x ?? 0, y, { size: 8.5, b: true, color: rgb(1, 1, 1), right: col.r })); y -= 24; };
+      head();
+      const sorted = [...c.list].sort((a, b) => a.date.localeCompare(b.date));
+      sorted.forEach((r, i) => {
+        const dl = wrap(r.d || '—', font, 9, 176), cl = wrap(r.cat, font, 9, 104), n = Math.max(dl.length, cl.length), h = n * 12 + 11;
+        if (y - h < 150) { page = pdf.addPage([W, H]); y = H - M; head(); }
+        text(String(i + 1), M + 6, y, { size: 9, color: MUTE });
+        text(new Date(r.date + 'T00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }), M + 24, y, { size: 9 });
+        cl.forEach((t, k) => text(t, M + 92, y - k * 12, { size: 9 })); dl.forEach((t, k) => text(t, M + 200, y - k * 12, { size: 9 }));
+        text(r.by === 'Self' ? 'Self' : 'Company', M + 382, y, { size: 9, color: MUTE }); text(rupees(r.amt), 0, y, { size: 9.5, right: W - M - 6 });
+        const ly = y - (n - 1) * 12 - 6; page.drawLine({ start: { x: M, y: ly }, end: { x: W - M, y: ly }, thickness: 0.6, color: LINE }); y -= h;
+      });
+      if (y < 260) { page = pdf.addPage([W, H]); y = H - M; }
+      y -= 10;
+      // category split (left) and totals (right)
+      let cy = y; text('BY CATEGORY', M, cy, { size: 8, b: true, color: MUTE }); cy -= 14;
+      [...c.cats].sort((a, b) => b[1] - a[1]).forEach(([k, a]) => { text(k, M, cy, { size: 9, color: MUTE }); text(rupees(a), 0, cy, { size: 9, right: M + 230 }); cy -= 13; });
+      const TX = W - M - 230;
+      const row = (k: string, val: string, b = false, size = 10) => { text(k, TX, y, { size, b, color: b ? INK : MUTE }); text(val, 0, y, { size, b, right: W - M - 6 }); y -= size + 7; };
+      row('Total spent', rupees(c.total)); if (c.card) row('Paid on company card', '−' + rupees(c.card)); if (c.adv) row('Advance taken', '−' + rupees(c.adv));
+      y -= 6; page.drawRectangle({ x: TX - 8, y: y - 8, width: W - M - TX + 8, height: 26, color: TINT });
+      row(c.net >= 0 ? 'Payable to employee' : 'Employee to return', rupees(Math.abs(c.net)), true, 12);
+      y = Math.min(y, cy) - 6; text(amountInWords(Math.abs(Math.round(c.net))), M, y, { size: 9, b: true }); y -= 50;
+      const sig = (label: string, x: number) => { page.drawLine({ start: { x, y }, end: { x: x + 160, y }, thickness: 0.8, color: INK }); text(label, x, y - 13, { size: 8.5, color: MUTE }); };
+      if (y < 70) { page = pdf.addPage([W, H]); y = H - 120; }
+      sig(`Employee: ${v('name')}`, M); sig(`Approved by${v('manager') ? ': ' + v('manager') : ''}`, W - M - 160);
+      // receipts appended
+      const withRc = sorted.map((r, i) => ({ r, i })).filter((x) => x.r.rc);
+      for (const { r, i } of withRc) {
+        try {
+          const bmp = await createImageBitmap(r.rc!), s = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+          const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s); cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height);
+          const jpg = await new Promise<Blob>((res) => cv.toBlob((b) => res(b!), 'image/jpeg', 0.82));
+          const im = await pdf.embedJpg(await jpg.arrayBuffer());
+          page = pdf.addPage([W, H]);
+          text(`Receipt for expense #${i + 1}: ${r.cat}, ${rupees(r.amt)}`, M, H - M, { size: 11, b: true });
+          const k = Math.min((W - 2 * M) / im.width, (H - 2 * M - 30) / im.height);
+          page.drawImage(im, { x: (W - im.width * k) / 2, y: H - M - 24 - im.height * k, width: im.width * k, height: im.height * k });
+        } catch { /* skip a receipt that can't be read */ }
+      }
+      pdf.getPages().forEach((p, i, all) => { if (all.length > 1) p.drawText(`Page ${i + 1} of ${all.length}`, { x: W / 2 - 22, y: 22, size: 8, font, color: MUTE }); });
+      const blob = new Blob([await pdf.save()], { type: 'application/pdf' });
+      remember(); recordUse('expense-report'); used = true;
+      say(`Report ready: ${c.list.length} expense${c.list.length > 1 ? 's' : ''}, ${rupees(c.total)}${withRc.length ? `, ${withRc.length} receipt${withRc.length > 1 ? 's' : ''} attached` : ''}.`);
+      const name = `Expense-report-${v('name').split(' ')[0] || 'claim'}-${v('from')}.pdf`.replace(/[^\p{L}\p{N}._-]+/gu, '-');
+      if (!(await saveFile(name, blob))) say('Download was cancelled. Tap the button again.', true);
+    } catch { say('Couldn’t make the PDF. Try again.', true); }
+  });
+  draw(); sum();
+</script>

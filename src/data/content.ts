@@ -797,6 +797,56 @@ export const CONTENT: Record<string, Content> = {
       { q: 'Why didn’t it get smaller?', a: 'Some videos are already well compressed. Lower the resolution to 720p or 480p to shrink them more.' },
     ],
   },
+  'quote-estimate-generator': {
+    tagline: 'Send a neat quotation PDF with items, GST and terms in a minute.',
+    privacy: 'Made on your device. Your details stay in this browser only.',
+    steps: ['Add your details and the client', 'List items, rates and GST', 'Download the quote PDF'],
+    faq: [
+      { q: 'What’s the difference between a quote and an invoice?', a: 'A quote is a price offer before the work. An invoice asks for payment after it. Once the client agrees, make the invoice with Invoice Generator.' },
+      { q: 'Can I add GST?', a: 'Yes. Pick a GST rate for the total. For a full CGST/SGST breakup by item, use GST Invoice Generator.' },
+      { q: 'Does the quote number go up automatically?', a: 'Yes. After each download the next number is ready, like QT-2026-002.' },
+    ],
+  },
+  'purchase-order-generator': {
+    tagline: 'Make a purchase order to send to your supplier, with items and delivery date.',
+    privacy: 'Made on your device. Your details stay in this browser only.',
+    steps: ['Add your company and the vendor', 'List items, quantities and rates', 'Download the PO PDF'],
+    faq: [
+      { q: 'Why use a purchase order?', a: 'It confirms exactly what you’re buying, at what price and by when. The supplier quotes your PO number on their invoice, which makes payments easy to match.' },
+      { q: 'Can I ship to a different address?', a: 'Yes. Fill “Deliver to” and it prints next to the vendor details.' },
+      { q: 'Is a PO a tax document?', a: 'No. The supplier’s invoice is the tax document. The PO is your order.' },
+    ],
+  },
+  'receipt-generator': {
+    tagline: 'Give customers a payment receipt with items, mode of payment and a PAID stamp.',
+    privacy: 'Made on your device. Your details stay in this browser only.',
+    steps: ['Add your details and the customer', 'List what they paid for', 'Pick how they paid and download'],
+    faq: [
+      { q: 'When should I give a receipt?', a: 'After you’ve been paid. It’s proof of payment for the customer. To ask for payment, send an invoice instead.' },
+      { q: 'Can I add a UPI reference?', a: 'Yes. Pick UPI as the mode and add the UTR or transaction ID as the reference.' },
+      { q: 'Is this a GST invoice?', a: 'No. If you’re GST-registered and need a tax invoice, use GST Invoice Generator.' },
+    ],
+  },
+  'expense-report': {
+    tagline: 'Turn your travel and work expenses into a claim PDF, with receipts attached.',
+    privacy: 'Made on your device. Your receipts aren’t uploaded.',
+    steps: ['Add your details and the trip or purpose', 'List expenses and attach receipt photos', 'Download one PDF to submit'],
+    faq: [
+      { q: 'How does the advance work?', a: 'Enter any advance you took. The report shows how much the company owes you, or how much you need to return.' },
+      { q: 'What about things paid on a company card?', a: 'Mark them “Company card”. They’re listed in the report but not counted in what you’re owed.' },
+      { q: 'Will my company accept it?', a: 'It covers what most claim forms ask for. If your company has its own format, copy the totals across.' },
+    ],
+  },
+  'offer-letter-experience-letter-template': {
+    tagline: 'Make offer, experience and relieving letters on your company letterhead.',
+    privacy: 'Made on your device. Employee details aren’t uploaded.',
+    steps: ['Pick the letter type', 'Fill company and employee details', 'Edit the text and download the PDF'],
+    faq: [
+      { q: 'Can I change the wording?', a: 'Yes. The text fills in from your details, then you can edit any line before downloading.' },
+      { q: 'Can I add our logo and a signature?', a: 'Yes. Add your logo for the letterhead and a signature image above the signatory’s name.' },
+      { q: 'Is this legally checked?', a: 'It’s a standard template, not legal advice. Check terms like notice period and probation against your company policy.' },
+    ],
+  },
 };
 
 const TYPE_LINE: Record<ToolType, string> = {

@@ -75,7 +75,7 @@ export function initSearch() {
       const hits = rank(await index(root), term);
       heroBox.innerHTML = hits.length
         ? hits.map((r) => `<a href="${root}tools/${esc(r.s)}.html"><img src="${root}${esc(r.i)}" alt="" width="36" height="36"><span>${esc(r.n)}<small>${esc(r.c)}</small></span></a>`).join('')
-        : `<p>No tool called “${esc(term)}” yet. <a href="#request" style="display:inline;padding:0;color:var(--peri-700)">Ask us for it</a></p>`;
+        : `<p>No tool called “${esc(term)}” yet. <a href="${root}index.html#request" style="display:inline;padding:0;color:var(--peri-700)">Ask us for it</a></p>`;
       heroBox.classList.add('open');
     });
     hero.addEventListener('keydown', (e) => {

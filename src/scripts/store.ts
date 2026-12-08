@@ -27,6 +27,9 @@ export function recordUse(slug: string) {
   save(s);
 }
 export function pins(): string[] { return load().pins; }
+/** Tools used on this device, newest first. */
+export function recent(limit = 8): string[] { const l = load().last || {}; return Object.keys(l).sort((a, b) => l[b] - l[a]).slice(0, limit); }
+export function clearRecent() { const s = load(); s.last = {}; save(s); }
 /** Pins first, then most-used (recent uses weigh more). */
 export function myBox(limit = 16): string[] {
   const s = load();

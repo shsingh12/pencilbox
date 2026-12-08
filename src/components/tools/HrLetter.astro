@@ -1,0 +1,208 @@
+<section class="work plate" aria-label="Offer and experience letter maker">
+  <style is:global>
+    .hl{display:grid;gap:16px}
+    .hl fieldset{border:0;margin:0;padding:14px;border-radius:var(--r-md);background:rgba(255,255,255,.7);display:grid;gap:10px}
+    .hl legend{font:800 17px var(--display);padding:0;float:left;width:100%;margin-bottom:6px}
+    .hl label{display:grid;gap:4px;font-size:13px}
+    .hl .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media(min-width:900px){.hl-top{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}}
+    .hl-body{min-height:340px;resize:vertical;font:500 15px/1.6 Georgia,'Times New Roman',serif}
+    .hl [hidden]{display:none!important}
+  </style>
+  <div class="chips" role="tablist" aria-label="Letter type" style="margin-bottom:14px;flex-wrap:wrap">
+    <button class="chip" type="button" role="tab" data-lt="offer" aria-selected="true">Offer letter</button>
+    <button class="chip" type="button" role="tab" data-lt="exp" aria-selected="false">Experience letter</button>
+    <button class="chip" type="button" role="tab" data-lt="rel" aria-selected="false">Relieving letter</button>
+  </div>
+  <div class="hl" id="hl-root">
+    <div class="hl-top">
+      <fieldset>
+        <legend>Company</legend>
+        <label>Company name *<input class="field" data-k="co" autocomplete="organization" /></label>
+        <label>Address<textarea class="field" data-k="coAddr" rows="2"></textarea></label>
+        <div class="g2">
+          <label>Signed by (name) *<input class="field" data-k="sign" /></label>
+          <label>Their title *<input class="field" data-k="signTitle" placeholder="e.g. HR Manager" /></label>
+        </div>
+        <div class="g2">
+          <label>Logo (optional)<input class="field" id="hl-logo" type="file" accept="image/png,image/jpeg" /></label>
+          <label>Signature image (optional)<input class="field" id="hl-sig" type="file" accept="image/png,image/jpeg" /></label>
+        </div>
+        <label class="im-check"><input type="checkbox" id="hl-keep" checked /> Remember company details on this device</label>
+      </fieldset>
+      <fieldset>
+        <legend>Employee</legend>
+        <div class="g2">
+          <label>Full name *<input class="field" data-k="name" /></label>
+          <label>Title<select class="field" data-k="sal"><option>Mr.</option><option>Ms.</option><option>Mx.</option><option value="">None</option></select></label>
+        </div>
+        <label>Designation *<input class="field" data-k="role" placeholder="e.g. Associate Product Manager" /></label>
+        <div class="g2">
+          <label>Department<input class="field" data-k="dept" /></label>
+          <label data-show="exp rel">Employee ID<input class="field" data-k="empId" /></label>
+          <label data-show="offer">Work location<input class="field" data-k="loc" placeholder="e.g. Noida" /></label>
+        </div>
+        <div class="g2" data-show="offer">
+          <label>Annual CTC (₹) *<input class="field" data-k="ctc" type="number" min="0" inputmode="numeric" /></label>
+          <label>Joining date *<input class="field" data-k="join" type="date" /></label>
+        </div>
+        <div class="g2" data-show="offer">
+          <label>Reports to<input class="field" data-k="mgr" /></label>
+          <label>Accept by<input class="field" data-k="acceptBy" type="date" /></label>
+        </div>
+        <div class="g2" data-show="offer">
+          <label>Probation (months)<input class="field" data-k="prob" type="number" min="0" inputmode="numeric" value="6" /></label>
+          <label>Notice period (days)<input class="field" data-k="notice" type="number" min="0" inputmode="numeric" value="30" /></label>
+        </div>
+        <div class="g2" data-show="exp rel">
+          <label>Joined on *<input class="field" data-k="from" type="date" /></label>
+          <label>Last working day *<input class="field" data-k="to" type="date" /></label>
+        </div>
+        <div class="g2">
+          <label>Letter date *<input class="field" data-k="date" type="date" /></label>
+          <label>Reference no.<input class="field" data-k="ref" placeholder="e.g. HR/2026/041" /></label>
+        </div>
+      </fieldset>
+    </div>
+    <fieldset>
+      <legend>Letter text</legend>
+      <p class="tx-note" style="margin-top:-4px">Filled in from the details above. Edit anything; your edits are kept until you reset.</p>
+      <textarea class="field hl-body" id="hl-body" aria-label="Letter text"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn" type="button" id="hl-go">Download letter PDF</button>
+        <button class="btn ghost small" type="button" id="hl-reset">Reset text to template</button>
+      </div>
+      <p class="im-msg" id="hl-msg" role="status"></p>
+      <p class="tx-note">A starting template, not legal advice. Check terms like notice period, probation and pay structure against your company policy and offer approvals.</p>
+    </fieldset>
+  </div>
+</section>
+<script>
+  import { pdfWithFonts, wrap, amountInWords } from '../../scripts/money';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const root = $('hl-root'), body = $<HTMLTextAreaElement>('hl-body'), KEY = 'pb.hrletter';
+  const f = (k: string) => root.querySelector<HTMLInputElement>(`[data-k="${k}"]`)!;
+  const v = (k: string) => (f(k)?.value || '').trim();
+  const COMPANY = ['co', 'coAddr', 'sign', 'signTitle'];
+  let type: 'offer' | 'exp' | 'rel' = 'offer', edited = false, used = false;
+  let logo: { b: ArrayBuffer; png: boolean } | null = null, sig: { b: ArrayBuffer; png: boolean } | null = null;
+  const today = () => new Date().toISOString().slice(0, 10);
+  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); COMPANY.forEach((k) => s[k] && (f(k).value = s[k])); } catch { /* none */ }
+  f('date').value = today();
+  const remember = () => { if (!$('hl-keep').checked) { try { localStorage.removeItem(KEY); } catch {} return; } const s: Record<string, string> = {}; COMPANY.forEach((k) => (s[k] = v(k))); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+  const nice = (d: string) => (d ? new Date(d + 'T00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : '____');
+  const first = () => v('name').split(' ')[0] || 'Name';
+  const full = () => [v('sal'), v('name') || '[Name]'].filter(Boolean).join(' ');
+  const pron = () => (v('sal') === 'Mr.' ? ['He', 'his', 'him'] : v('sal') === 'Ms.' ? ['She', 'her', 'her'] : ['They', 'their', 'them']);
+  const subject = () => (type === 'offer' ? `Offer of employment: ${v('role') || '[Designation]'}` : type === 'exp' ? 'Experience certificate' : 'Relieving letter');
+  function template() {
+    const co = v('co') || '[Company]', role = v('role') || '[Designation]', dept = v('dept') ? `, ${v('dept')}` : '';
+    if (type === 'offer') {
+      const ctc = +v('ctc') || 0;
+      return `Dear ${first()},
+
+We are pleased to offer you the position of ${role}${dept} at ${co}${v('loc') ? `, based in ${v('loc')}` : ''}. Your joining date will be ${nice(v('join'))}${v('mgr') ? ` and you will report to ${v('mgr')}` : ''}.
+
+Your total annual cost to company (CTC) will be ₹${ctc.toLocaleString('en-IN')} (${ctc ? amountInWords(ctc) : '____'}). A detailed salary breakup will be shared with your appointment letter.
+
+You will be on probation for ${v('prob') || '__'} months from your joining date. After confirmation, either side may end the employment by giving ${v('notice') || '__'} days' written notice or pay in lieu of notice.
+
+This offer depends on satisfactory verification of your documents, education and previous employment. Please bring original certificates, ID proof and your relieving letter from your last employer on your first day.
+
+Please sign and return a copy of this letter${v('acceptBy') ? ` by ${nice(v('acceptBy'))}` : ''} to confirm your acceptance.
+
+We look forward to welcoming you to ${co}.`;
+    }
+    const [He, his] = pron();
+    const span = `from ${nice(v('from'))} to ${nice(v('to'))}`;
+    if (type === 'exp') return `To whom it may concern,
+
+This is to certify that ${full()}${v('empId') ? ` (Employee ID: ${v('empId')})` : ''} worked with ${co} as ${role}${dept} ${span}.
+
+During ${his} time with us, ${first()} was sincere, hardworking and a valued member of the team. ${He} ${He === 'They' ? 'were' : 'was'} responsible for [add key responsibilities or achievements].
+
+We wish ${first()} every success in ${his} future career.`;
+    return `Dear ${first()},
+
+This is with reference to your resignation. We confirm that you have been relieved from your duties as ${role}${dept} at ${co} at the close of business on ${nice(v('to'))}.
+
+Your employment with us was ${span}${v('empId') ? ` (Employee ID: ${v('empId')})` : ''}. Your full and final settlement has been / will be processed as per company policy.
+
+We thank you for your contributions and wish you the very best for the future.`;
+  }
+  function refresh() { if (!edited) body.value = template(); }
+  body.addEventListener('input', () => { edited = true; touch(); });
+  $('hl-reset').addEventListener('click', () => { edited = false; refresh(); });
+  root.addEventListener('input', (e) => { if ((e.target as HTMLElement).dataset.k) { refresh(); touch(); } });
+  root.addEventListener('change', (e) => { if (COMPANY.includes((e.target as HTMLElement).dataset.k || '')) remember(); });
+  $('hl-keep').addEventListener('change', remember);
+  const touch = () => { if (!used) { recordUse('offer-letter-experience-letter-template'); used = true; } };
+  function setType(t: typeof type) {
+    if (edited && t !== type && !confirm('Switching letter type replaces your edited text. Continue?')) return;
+    type = t; edited = false;
+    document.querySelectorAll<HTMLElement>('[data-lt]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.lt === t)));
+    root.querySelectorAll<HTMLElement>('[data-show]').forEach((el) => (el.hidden = !el.dataset.show!.split(' ').includes(t)));
+    $('hl-go').textContent = `Download ${t === 'offer' ? 'offer' : t === 'exp' ? 'experience' : 'relieving'} letter PDF`;
+    refresh();
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-lt]').forEach((b) => b.addEventListener('click', () => setType(b.dataset.lt as typeof type)));
+  $('hl-logo').addEventListener('change', async () => { const x = $('hl-logo').files?.[0]; logo = x ? { b: await x.arrayBuffer(), png: /png/i.test(x.type) } : null; });
+  $('hl-sig').addEventListener('change', async () => { const x = $('hl-sig').files?.[0]; sig = x ? { b: await x.arrayBuffer(), png: /png/i.test(x.type) } : null; });
+  const say = (t: string, err = false) => { $('hl-msg').textContent = t; $('hl-msg').className = 'im-msg' + (err ? ' err' : ''); };
+
+  $('hl-go').addEventListener('click', async () => {
+    const need: [string, string][] = [['co', 'company name'], ['sign', 'who signs it'], ['signTitle', 'their title'], ['name', 'employee name'], ['role', 'designation'], ['date', 'letter date']];
+    if (type === 'offer') need.push(['ctc', 'annual CTC'], ['join', 'joining date']); else need.push(['from', 'joining date'], ['to', 'last working day']);
+    const miss = need.filter(([k]) => !v(k)).map(([, l]) => l);
+    if (miss.length) return say(`Add ${miss.join(', ')}.`, true);
+    if (/\[[^\]]+\]/.test(body.value)) { if (!confirm('The letter still has a [placeholder] in square brackets. Download anyway?')) return; }
+    say('Making your letter…');
+    try {
+      const { pdf, rgb, font, bold } = await pdfWithFonts();
+      const W = 595.28, H = 841.89, M = 56, INK = rgb(0.1, 0.1, 0.16), MUTE = rgb(0.4, 0.4, 0.48);
+      let page = pdf.addPage([W, H]), y = H - 50;
+      const text = (t: string, x: number, yy: number, o: { size?: number; b?: boolean; color?: any; right?: number } = {}) => {
+        const s = o.size ?? 11, fnt = o.b ? bold : font, w = fnt.widthOfTextAtSize(t, s);
+        page.drawText(t, { x: o.right !== undefined ? o.right - w : x, y: yy, size: s, font: fnt, color: o.color ?? INK });
+      };
+      // letterhead
+      let lx = M;
+      if (logo) { try { const im = logo.png ? await pdf.embedPng(logo.b) : await pdf.embedJpg(logo.b); const s = Math.min(48 / im.height, 110 / im.width); page.drawImage(im, { x: M, y: y - im.height * s + 8, width: im.width * s, height: im.height * s }); lx = M + im.width * s + 12; } catch {} }
+      text(v('co'), lx, y - 6, { size: 16, b: true });
+      if (v('coAddr')) wrap(v('coAddr').replace(/\n/g, ', '), font, 8.5, W - lx - M).slice(0, 2).forEach((l, i) => text(l, lx, y - 22 - i * 11, { size: 8.5, color: MUTE }));
+      y -= 58; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 1, color: INK }); y -= 26;
+      text(v('ref') ? `Ref: ${v('ref')}` : '', M, y, { size: 10, color: MUTE }); text(`Date: ${nice(v('date'))}`, 0, y, { size: 10, right: W - M }); y -= 30;
+      if (type !== 'exp') { text('To,', M, y); y -= 15; text(full(), M, y, { b: true }); y -= 15; if (v('role') && type === 'rel') { text(v('role'), M, y, { color: MUTE, size: 10 }); y -= 15; } y -= 10; }
+      text(`Subject: ${subject()}`, M, y, { b: true }); y -= 28;
+      const lh = 16.5;
+      for (const para of body.value.replace(/\r/g, '').split(/\n/)) {
+        if (!para.trim()) { y -= 8; continue; }
+        for (const ln of wrap(para, font, 11, W - 2 * M)) {
+          if (y < 150) { page = pdf.addPage([W, H]); y = H - 70; }
+          text(ln, M, y); y -= lh;
+        }
+      }
+      y -= 24; if (y < 170) { page = pdf.addPage([W, H]); y = H - 90; }
+      text('Warm regards,', M, y); y -= 14; text(`For ${v('co')}`, M, y, { b: true }); y -= 10;
+      if (sig) { try { const im = sig.png ? await pdf.embedPng(sig.b) : await pdf.embedJpg(sig.b); const s = Math.min(44 / im.height, 150 / im.width); page.drawImage(im, { x: M, y: y - im.height * s - 2, width: im.width * s, height: im.height * s }); } catch {} }
+      y -= 56; text(v('sign'), M, y, { b: true }); y -= 14; text(v('signTitle'), M, y, { size: 10, color: MUTE });
+      if (type === 'offer') {
+        y -= 44; if (y < 110) { page = pdf.addPage([W, H]); y = H - 90; }
+        page.drawLine({ start: { x: M, y: y + 18 }, end: { x: W - M, y: y + 18 }, thickness: 0.6, color: MUTE, dashArray: [4, 3] });
+        text('Acceptance', M, y, { b: true }); y -= 16;
+        wrap(`I accept this offer on the terms above and will join on ${nice(v('join'))}.`, font, 10.5, W - 2 * M).forEach((l) => { text(l, M, y, { size: 10.5 }); y -= 15; });
+        y -= 26; text('Signature: ____________________', M, y, { size: 10 }); text('Date: ______________', 0, y, { size: 10, right: W - M });
+        y -= 18; text(`Name: ${v('name')}`, M, y, { size: 10 });
+      }
+      pdf.getPages().forEach((p, i, all) => { if (all.length > 1) p.drawText(`Page ${i + 1} of ${all.length}`, { x: W / 2 - 22, y: 28, size: 8, font, color: MUTE }); });
+      const blob = new Blob([await pdf.save()], { type: 'application/pdf' });
+      remember(); recordUse('offer-letter-experience-letter-template'); used = true;
+      say('Your letter is ready.');
+      const kind = type === 'offer' ? 'Offer-letter' : type === 'exp' ? 'Experience-letter' : 'Relieving-letter';
+      if (!(await saveFile(`${kind}-${v('name').replace(/[^\p{L}\p{N}]+/gu, '-')}.pdf`, blob))) say('Download was cancelled. Tap the button again.', true);
+    } catch { say('Couldn’t make the PDF. Try again.', true); }
+  });
+  setType('offer');
+</script>

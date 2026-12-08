@@ -1,10 +1,18 @@
 ---
-/** Invoice Generator and GST Invoice Generator. */
+/** Invoice, GST invoice, quotation, purchase order and receipt: one engine, five documents. */
 import { STATES } from '../../scripts/money';
 const { slug } = Astro.props;
 const gst = slug === 'gst-invoice-generator';
+const DOCS: Record<string, any> = {
+  invoice: { title: 'INVOICE', word: 'Invoice', no: 'Invoice no.', prefix: 'INV', d2: 'Due date', party: 'BILL TO', partyLegend: 'Bill to', partyName: 'Client name', fromLegend: 'From (you)', pay: true, btn: 'Download invoice PDF', notes: 'e.g. Payment due in 15 days. Thank you!', sign: 'Authorised signatory' },
+  'quote-estimate-generator': { title: 'QUOTATION', word: 'Quote', no: 'Quote no.', prefix: 'QT', d2: 'Valid until', party: 'QUOTE FOR', partyLegend: 'Quote for', partyName: 'Client name', fromLegend: 'From (you)', flat: true, btn: 'Download quote PDF', notes: 'e.g. 50% advance, balance on delivery. Prices valid for 15 days.', notesLabel: 'Terms', sign: 'Authorised signatory' },
+  'purchase-order-generator': { title: 'PURCHASE ORDER', word: 'Purchase order', no: 'PO no.', prefix: 'PO', d2: 'Deliver by', party: 'VENDOR', partyLegend: 'Vendor (supplier)', partyName: 'Vendor name', fromLegend: 'Your company (buyer)', flat: true, ship: true, btn: 'Download purchase order PDF', notes: 'e.g. Payment within 30 days of delivery. Quote this PO number on your invoice.', notesLabel: 'Terms', sign: 'Authorised by' },
+  'receipt-generator': { title: 'RECEIPT', word: 'Receipt', no: 'Receipt no.', prefix: 'RCPT', d2: '', party: 'RECEIVED FROM', partyLegend: 'Received from', partyName: 'Customer name', fromLegend: 'From (you)', receipt: true, btn: 'Download receipt PDF', notes: 'e.g. Thank you for your purchase!', sign: 'Received by' },
+};
+const d = DOCS[slug] || DOCS.invoice;
+const title = gst ? 'TAX INVOICE' : d.title;
 ---
-<section class="work plate" aria-label={gst ? 'GST invoice generator' : 'Invoice generator'} id="iv-root" data-gst={gst ? '1' : ''} data-slug={slug}>
+<section class="work plate" aria-label={gst ? 'GST invoice generator' : d.word + ' generator'} id="iv-root" data-gst={gst ? '1' : ''} data-slug={slug} data-doc={JSON.stringify({ ...d, title })}>
   <style is:global>
     .iv{display:grid;gap:16px}
     .iv fieldset{border:0;margin:0;padding:14px;border-radius:var(--r-md);background:rgba(255,255,255,.7);display:grid;gap:10px}
@@ -25,7 +33,7 @@ const gst = slug === 'gst-invoice-generator';
   <div class="iv">
     <div class="iv-top">
       <fieldset>
-        <legend>From (you)</legend>
+        <legend>{d.fromLegend}</legend>
         <label>Business or your name *<input class="field" data-k="fromName" autocomplete="organization" /></label>
         <label>Address<textarea class="field" data-k="fromAddr" rows="2"></textarea></label>
         {gst && <div class="g2">
@@ -40,17 +48,18 @@ const gst = slug === 'gst-invoice-generator';
         <label class="im-check"><input type="checkbox" id="iv-keep" checked /> Remember my details on this device</label>
       </fieldset>
       <fieldset>
-        <legend>Bill to</legend>
-        <label>Client name *<input class="field" data-k="toName" /></label>
-        <label>Client address<textarea class="field" data-k="toAddr" rows="2"></textarea></label>
+        <legend>{d.partyLegend}</legend>
+        <label>{d.partyName} *<input class="field" data-k="toName" /></label>
+        <label>{d.receipt ? 'Address or phone (optional)' : 'Address'}<textarea class="field" data-k="toAddr" rows="2"></textarea></label>
+        {d.ship && <label>Deliver to (if not your address)<textarea class="field" data-k="ship" rows="2"></textarea></label>}
         {gst && <div class="g2">
           <label>Client GSTIN (if registered)<input class="field" data-k="toGstin" maxlength="15" autocapitalize="characters" /></label>
           <label>Place of supply *<select class="field" data-k="pos"><option value="">Pick a state</option>{STATES.map(([c, n]) => <option value={c}>{n} ({c})</option>)}</select></label>
         </div>}
-        <div class="g3">
-          <label>Invoice no. *<input class="field" data-k="no" /></label>
+        <div class={d.d2 ? 'g3' : 'g2'}>
+          <label>{d.no} *<input class="field" data-k="no" /></label>
           <label>Date *<input class="field" data-k="date" type="date" /></label>
-          <label>Due date<input class="field" data-k="due" type="date" /></label>
+          {d.d2 && <label>{d.d2}<input class="field" data-k="due" type="date" /></label>}
         </div>
       </fieldset>
     </div>
@@ -61,16 +70,23 @@ const gst = slug === 'gst-invoice-generator';
     </fieldset>
     <div class="iv-top">
       <fieldset>
-        <legend>Payment (optional)</legend>
-        <label>Bank details<textarea class="field" data-k="bank" rows="3" placeholder="A/c name, A/c no., IFSC, bank"></textarea></label>
-        <label>UPI ID, for a pay-by-QR on the invoice<input class="field" data-k="upi" autocapitalize="none" placeholder="name@bank" /></label>
-        <label>Notes or terms<textarea class="field" data-k="notes" rows="2" placeholder="e.g. Payment due in 15 days. Thank you!"></textarea></label>
+        <legend>{d.pay || gst ? 'Payment (optional)' : d.receipt ? 'Payment received' : 'Tax and terms'}</legend>
+        {(d.pay || gst) && <label>Bank details<textarea class="field" data-k="bank" rows="3" placeholder="A/c name, A/c no., IFSC, bank"></textarea></label>}
+        {(d.pay || gst) && <label>UPI ID, for a pay-by-QR on the invoice<input class="field" data-k="upi" autocapitalize="none" placeholder="name@bank" /></label>}
+        {d.flat && <label>GST on the total<select class="field" data-k="flat"><option value="0">No GST</option><option value="5">5%</option><option value="18">18%</option><option value="40">40%</option><option value="3">3%</option></select></label>}
+        {d.receipt && <div class="g2">
+          <label>Paid by<select class="field" data-k="mode"><option>Cash</option><option>UPI</option><option>Card</option><option>Bank transfer</option><option>Cheque</option></select></label>
+          <label>Reference / UTR (optional)<input class="field" data-k="ref" /></label>
+        </div>}
+        <label>{d.notesLabel || 'Notes'}<textarea class="field" data-k="notes" rows="2" placeholder={d.notes}></textarea></label>
       </fieldset>
       <div style="display:grid;gap:12px;align-content:start">
         <div class="tx-card win"><div class="iv-tot" id="iv-tot"></div></div>
-        <button class="btn" type="button" id="iv-go">Download invoice PDF</button>
+        <button class="btn" type="button" id="iv-go">{gst ? 'Download invoice PDF' : d.btn}</button>
         <p class="im-msg" id="iv-msg" role="status"></p>
         {gst ? <p class="tx-note">Same state as your client: GST splits into CGST + SGST. Different state: IGST. Check each item’s HSN or SAC code and rate. This makes the invoice only; it doesn’t file anything on the GST portal.</p>
+             : d.flat ? <p class="tx-note">{d.word === 'Quote' ? 'A quote isn’t a bill. When the client agrees, turn it into an invoice with Invoice Generator.' : 'Send this to your supplier. Their invoice should quote your PO number.'} GST here is shown as one line; for CGST/SGST splits use GST Invoice Generator.</p>
+             : d.receipt ? <p class="tx-note">A receipt confirms money you’ve already received. To ask for payment, make an invoice instead.</p>
              : <p class="tx-note">For a GST-registered business, use GST Invoice Generator instead: it adds GSTIN, HSN and tax breakup.</p>}
       </div>
     </div>
@@ -81,21 +97,23 @@ const gst = slug === 'gst-invoice-generator';
   import { makeQr, qrCanvas } from '../../scripts/qr';
   import { saveFile } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
-  const root = document.getElementById('iv-root')!, GST = !!root.dataset.gst, SLUG = root.dataset.slug!, KEY = 'pb.invoice' + (GST ? '.gst' : '');
+  const root = document.getElementById('iv-root')!, GST = !!root.dataset.gst, SLUG = root.dataset.slug!;
+  const D = JSON.parse(root.dataset.doc || '{}');
+  const KEY = SLUG === 'invoice-generator' || GST ? 'pb.invoice' + (GST ? '.gst' : '') : 'pb.doc.' + SLUG;
   const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
   const f = (k: string) => root.querySelector<HTMLInputElement>(`[data-k="${k}"]`);
   const v = (k: string) => (f(k)?.value || '').trim();
   type Item = { d: string; hsn: string; q: number; r: number; g: number };
   let items: Item[] = [{ d: '', hsn: '', q: 1, r: 0, g: 18 }], logo: { bytes: ArrayBuffer; png: boolean } | null = null;
-  const SELF = ['fromName', 'fromAddr', 'fromGstin', 'fromState', 'fromPhone', 'fromEmail', 'bank', 'upi', 'notes'];
+  const SELF = ['fromName', 'fromAddr', 'fromGstin', 'fromState', 'fromPhone', 'fromEmail', 'bank', 'upi', 'notes', 'flat'];
   const today = () => new Date().toISOString().slice(0, 10);
 
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(KEY) || '{}');
       SELF.forEach((k) => { if (s[k] != null && f(k)) f(k)!.value = s[k]; });
-      f('no')!.value = s.nextNo || `INV-${new Date().getFullYear()}-001`;
-    } catch { f('no')!.value = `INV-${new Date().getFullYear()}-001`; }
+      f('no')!.value = s.nextNo || `${D.prefix}-${new Date().getFullYear()}-001`;
+    } catch { f('no')!.value = `${D.prefix}-${new Date().getFullYear()}-001`; }
     f('date')!.value = today();
   }
   function remember(bumpNo = false) {
@@ -139,6 +157,8 @@ const gst = slug === 'gst-invoice-generator';
       if (inter) taxes.push({ label: `IGST @ ${g}% on ${rupees(base)}`, amt: r2((base * g) / 100) });
       else { const h = r2((base * g) / 200); taxes.push({ label: `CGST @ ${g / 2}%`, amt: h }, { label: `SGST @ ${g / 2}%`, amt: h }); }
     }
+    const flat = D.flat ? +v('flat') || 0 : 0;
+    if (flat) taxes.push({ label: `GST @ ${flat}%`, amt: r2((sub * flat) / 100) });
     const raw = r2(sub + taxes.reduce((s, t) => s + t.amt, 0)), total = Math.round(raw), round = r2(total - raw);
     return { lines, sub, taxes, inter, total, round };
   }
@@ -157,12 +177,12 @@ const gst = slug === 'gst-invoice-generator';
 
   $('iv-go').addEventListener('click', async () => {
     const c = calc();
-    const miss = [!v('fromName') && 'your name', !v('toName') && 'client name', !v('no') && 'invoice number', !v('date') && 'date', !c.lines.length && 'at least one item',
+    const miss = [!v('fromName') && 'your name', !v('toName') && 'client name', !v('no') && D.no.replace(/\.$/, '').toLowerCase().replace('no', 'number'), !v('date') && 'date', !c.lines.length && 'at least one item',
       GST && !GSTIN.test(v('fromGstin')) && 'a valid GSTIN', GST && !v('fromState') && 'your state', GST && !v('pos') && 'place of supply',
       GST && v('toGstin') && !GSTIN.test(v('toGstin')) && 'a valid client GSTIN (or leave it empty)'].filter(Boolean);
     if (miss.length) return say(`Add ${miss.join(', ')}.`, true);
     if (v('upi') && !/^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9.-]{1,63}$/.test(v('upi'))) return say('That UPI ID doesn’t look right. It should look like name@bank.', true);
-    say('Making your invoice…');
+    say(`Making your ${D.word.toLowerCase()}…`);
     try {
       const { pdf, rgb, font, bold } = await pdfWithFonts();
       const W = 595.28, H = 841.89, M = 40, INK = rgb(0.12, 0.11, 0.29), MUTE = rgb(0.38, 0.37, 0.52), LINE = rgb(0.86, 0.87, 0.95), TINT = rgb(0.95, 0.95, 1);
@@ -180,15 +200,16 @@ const gst = slug === 'gst-invoice-generator';
       }
       text(v('fromName'), lx, y - 8, { size: 15, b: true });
       let fy = block([v('fromAddr'), GST ? `GSTIN: ${v('fromGstin')}` : '', [v('fromPhone'), v('fromEmail')].filter(Boolean).join('  ·  ')].filter(Boolean), lx, y - 24, 9, 250);
-      text(GST ? 'TAX INVOICE' : 'INVOICE', 0, y - 10, { size: 18, b: true, right: W - M });
-      const meta = [['Invoice no.', v('no')], ['Date', nice(v('date'))], ...(v('due') ? [['Due date', nice(v('due'))]] : [])];
+      text(D.title, 0, y - 10, { size: 18, b: true, right: W - M });
+      const meta = [[D.no, v('no')], ['Date', nice(v('date'))], ...(D.d2 && v('due') ? [[D.d2, nice(v('due'))]] : [])];
       meta.forEach(([k, val], i) => { text(k, W - M - 170, y - 32 - i * 14, { size: 9, color: MUTE }); text(val, 0, y - 32 - i * 14, { size: 9.5, b: true, right: W - M }); });
       y = Math.min(fy, y - 32 - meta.length * 14) - 14;
       // Bill to
       page.drawRectangle({ x: M, y: y - 64, width: W - 2 * M, height: 68, color: TINT });
-      text('BILL TO', M + 12, y - 10, { size: 8, b: true, color: MUTE });
+      text(D.party, M + 12, y - 10, { size: 8, b: true, color: MUTE });
+      if (D.ship && v('ship')) { text('DELIVER TO', W / 2 + 10, y - 10, { size: 8, b: true, color: MUTE }); block([v('ship')], W / 2 + 10, y - 25, 9, W / 2 - M - 22); }
       text(v('toName'), M + 12, y - 25, { size: 11.5, b: true });
-      block([v('toAddr'), GST && v('toGstin') ? `GSTIN: ${v('toGstin')}` : ''].filter(Boolean), M + 12, y - 39, 9, 300);
+      block([v('toAddr'), GST && v('toGstin') ? `GSTIN: ${v('toGstin')}` : ''].filter(Boolean), M + 12, y - 39, 9, D.ship && v('ship') ? W / 2 - M - 30 : 300);
       if (GST) { const st = STATES.find(([c]) => c === v('pos')); text('PLACE OF SUPPLY', 0, y - 10, { size: 8, b: true, color: MUTE, right: W - M - 12 }); text(`${st?.[1]} (${st?.[0]})`, 0, y - 25, { size: 10, b: true, right: W - M - 12 }); }
       y -= 84;
       // Items table
@@ -198,28 +219,35 @@ const gst = slug === 'gst-invoice-generator';
       head();
       const descW = GST ? 216 : 300;
       c.lines.forEach((l, i) => {
-        const dl = wrap(l.d, font, 9.5, descW), h = dl.length * 13 + 8;
+        const dl = wrap(l.d, font, 9.5, descW), h = dl.length * 13 + 11;
         if (y - h < 170) { page = pdf.addPage([W, H]); y = H - M; head(); }
         dl.forEach((t, k) => text(t, M + 26, y - k * 13, { size: 9.5 }));
         text(String(i + 1), M + 6, y, { size: 9.5, color: MUTE });
         const vals = GST ? [l.hsn, String(l.q), l.r.toLocaleString('en-IN', { maximumFractionDigits: 2 }), `${l.g}%`, rupees(l.amt)] : [String(l.q), l.r.toLocaleString('en-IN', { maximumFractionDigits: 2 }), rupees(l.amt)];
         cols.slice(2).forEach((cc: any, k) => text(vals[k], cc.x ?? 0, y, { size: 9.5, right: cc.r }));
-        y -= h; page.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: 0.6, color: LINE });
+        const ly = y - (dl.length - 1) * 13 - 6; page.drawLine({ start: { x: M, y: ly }, end: { x: W - M, y: ly }, thickness: 0.6, color: LINE }); y -= h;
       });
       // Totals
       if (y < 230) { page = pdf.addPage([W, H]); y = H - M; }
       y -= 8; const TX = W - M - 230;
       const row = (k: string, val: string, b = false, size = 10) => { text(k, TX, y, { size, b, color: b ? INK : MUTE }); text(val, 0, y, { size, b, right: W - M - 6 }); y -= size + 7; };
       row(GST ? 'Taxable value' : 'Subtotal', rupees(c.sub));
+      let stampLow = y;
+      if (D.receipt) { // a "PAID" stamp beside the totals
+        page.drawRectangle({ x: M + 4, y: y - 36, width: 104, height: 40, borderColor: rgb(0.12, 0.55, 0.32), borderWidth: 2.5 });
+        text('PAID', M + 27, y - 24, { size: 22, b: true, color: rgb(0.12, 0.55, 0.32) });
+        stampLow = y - 48;
+      }
       c.taxes.forEach((t) => row(t.label.replace(/ on .*/, ''), rupees(t.amt)));
       if (c.round) row('Round off', (c.round > 0 ? '+' : '') + c.round.toFixed(2));
       y -= 8; page.drawRectangle({ x: TX - 8, y: y - 8, width: W - M - TX + 8, height: 26, color: TINT });
-      row('Total', rupees(c.total), true, 13);
-      y -= 4; text('Amount in words', M, y, { size: 8, b: true, color: MUTE }); y -= 13;
+      row(D.receipt ? 'Amount received' : 'Total', rupees(c.total), true, 13);
+      y = Math.min(y, stampLow) - 4; text('Amount in words', M, y, { size: 8, b: true, color: MUTE }); y -= 13;
       wrap(amountInWords(c.total), font, 9.5, W - 2 * M).forEach((t) => { text(t, M, y, { size: 9.5, b: true }); y -= 13; });
+      if (D.receipt) { y -= 6; text(`Paid by ${v('mode')}${v('ref') ? '  ·  Ref: ' + v('ref') : ''}`, M, y, { size: 10, b: true }); y -= 14; }
       // Payment and notes
       y -= 10; const startY = y; let qrW = 0;
-      if (v('upi')) {
+      if ((D.pay || GST) && v('upi')) {
         const link = `upi://pay?pa=${encodeURIComponent(v('upi')).replace(/%40/g, '@')}&pn=${encodeURIComponent(v('fromName'))}&am=${c.total.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Invoice ' + v('no'))}`;
         const qc = qrCanvas(makeQr(link, 'M'), 400, 2), png = await new Promise<Blob>((r) => qc.toBlob((b) => r(b!), 'image/png'));
         const im = await pdf.embedPng(await png.arrayBuffer()); qrW = 92;
@@ -227,14 +255,14 @@ const gst = slug === 'gst-invoice-generator';
         text('Scan to pay with UPI', 0, y - qrW - 12, { size: 8, color: MUTE, right: W - M });
       }
       const nw = W - 2 * M - (qrW ? qrW + 20 : 0);
-      if (v('bank')) { text('Bank details', M, y, { size: 8, b: true, color: MUTE }); y = block([v('bank')], M, y - 13, 9.5, nw) - 6; }
-      if (v('notes')) { text('Notes', M, y, { size: 8, b: true, color: MUTE }); y = block([v('notes')], M, y - 13, 9.5, nw) - 6; }
+      if ((D.pay || GST) && v('bank')) { text('Bank details', M, y, { size: 8, b: true, color: MUTE }); y = block([v('bank')], M, y - 13, 9.5, nw) - 6; }
+      if (v('notes')) { text(D.notesLabel || 'Notes', M, y, { size: 8, b: true, color: MUTE }); y = block([v('notes')], M, y - 13, 9.5, nw) - 6; }
       y = Math.min(y, startY - qrW - 24);
       text(`For ${v('fromName')}`, 0, Math.max(y - 20, 60), { size: 9.5, b: true, right: W - M });
-      text('Authorised signatory', 0, Math.max(y - 64, 46), { size: 8.5, color: MUTE, right: W - M });
+      text(D.sign, 0, Math.max(y - 64, 46), { size: 8.5, color: MUTE, right: W - M });
       pdf.getPages().forEach((p, i, all) => { if (all.length > 1) p.drawText(`Page ${i + 1} of ${all.length}`, { x: W / 2 - 22, y: 22, size: 8, font, color: MUTE }); });
       const blob = new Blob([await pdf.save()], { type: 'application/pdf' });
-      remember(true); recordUse(SLUG); say(`Invoice ${v('no')} is ready: ${rupees(c.total)}.`);
+      remember(true); recordUse(SLUG); say(`${D.word} ${v('no')} is ready: ${rupees(c.total)}.`);
       const name = `${v('no').replace(/[^\p{L}\p{N}._-]+/gu, '-')}.pdf`;
       if (!(await saveFile(name, blob))) say('Download was cancelled. Tap the button again.', true);
       else { f('no')!.value = JSON.parse(localStorage.getItem(KEY) || '{}').nextNo || v('no'); }

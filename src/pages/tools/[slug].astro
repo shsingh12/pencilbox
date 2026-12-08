@@ -66,6 +66,8 @@ import CaseFrameworks from '../../components/tools/CaseFrameworks.astro';
 import LabReport from '../../components/tools/LabReport.astro';
 import MarketSize from '../../components/tools/MarketSize.astro';
 import IndicTyping from '../../components/tools/IndicTyping.astro';
+import ExpenseReport from '../../components/tools/ExpenseReport.astro';
+import HrLetter from '../../components/tools/HrLetter.astro';
 import AiChecker from '../../components/tools/AiChecker.astro';
 import Plagiarism from '../../components/tools/Plagiarism.astro';
 import ScreenRecorder from '../../components/tools/ScreenRecorder.astro';
@@ -94,7 +96,7 @@ const WORK: Record<string, any> = {
   'percentage-calculator': Percentage, 'age-calculator': Age,
   'image-compressor': ImageBatch, 'image-converter': ImageBatch, 'image-cropper': ImageCropper, 'signature-maker': SignatureMaker, 'sign-pdf': SignPdf, 'typing-speed-test': TypingTest,
   'document-scanner': DocScanner, 'image-to-text': ImageToText, 'pdf-to-word': PdfToWord, 'word-to-pdf': WordToPdf, 'background-remover': BgRemover, 'notes-editor': Notes,
-  'invoice-generator': Invoice, 'gst-invoice-generator': Invoice, 'rent-receipt-generator': RentReceipt, 'hra-calculator': Hra, 'pf-epf-calculator': Epf, 'sip-calculator': Sip,
+  'invoice-generator': Invoice, 'gst-invoice-generator': Invoice, 'quote-estimate-generator': Invoice, 'purchase-order-generator': Invoice, 'receipt-generator': Invoice, 'expense-report': ExpenseReport, 'offer-letter-experience-letter-template': HrLetter, 'rent-receipt-generator': RentReceipt, 'hra-calculator': Hra, 'pf-epf-calculator': Epf, 'sip-calculator': Sip,
   'assignment-cover-page-maker': CoverPage, 'timetable-maker': Timetable, 'marks-and-grade-calculator': Marks, 'cgpa-to-percentage-converter': CgpaPct, 'exam-countdown': ExamCountdown, 'unit-converter': Units,
   'case-converter': CaseConverter, 'password-generator': Password, 'zip-creator': ZipCreator, 'image-qr-code-scanner': QrScanner, 'compound-interest': CompoundInterest, 'break-even-calculator': BreakEven,
   'scientific-calculator': SciCalc, 'graph-plotter': GraphPlotter, 'periodic-table': PeriodicTable, 'molar-mass-calculator': MolarMass, 'depreciation-calculator': Depreciation, 'npv-irr-calculator': NpvIrr,
@@ -109,7 +111,11 @@ const related = siteTools
   .slice(0, 4);
 const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : `${tool.short} | Pencil Box`;
 ---
-<Base title={title} description={c.tagline} root="../">
+<Base title={title} description={c.tagline} root="../" path={`tools/${tool.slug}.html`} noindex={!live} jsonld={live ? [
+  { '@context': 'https://schema.org', '@type': 'WebApplication', name: tool.short, url: `https://pencilbox.online/tools/${tool.slug}.html`, description: c.tagline,
+    applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any (works in the browser)', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' } },
+  ...(c.faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: c.faq.map((f: any) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
+] : []}>
   <main class="wrap" style="padding-top:18px">
     <style is:global>
       .crumbs{display:flex;flex-wrap:wrap;gap:6px;font-weight:800;font-size:14px;margin-bottom:14px}
@@ -197,6 +203,8 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
   </main>
   <script>
     import { isPinned, togglePin } from '../../scripts/store';
+    import { mailto } from '../../scripts/contact';
+    import { track } from '../../scripts/analytics';
     const pin = document.getElementById('pin') as HTMLButtonElement;
     const show = (on: boolean) => { pin.setAttribute('aria-pressed', String(on)); pin.textContent = on ? '★ Pinned' : '☆ Pin to home'; };
     show(isPinned(pin.dataset.slug!));
@@ -213,7 +221,12 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
       const b = (e.target as HTMLElement).closest('button');
       if (!b) return;
       try { const k = 'pb.feedback'; const a = JSON.parse(localStorage.getItem(k) || '[]'); a.push({ p: location.pathname, v: b.dataset.fb, at: Date.now() }); localStorage.setItem(k, JSON.stringify(a)); } catch {}
-      fb.innerHTML = '<span>Thanks! That helps us improve it.</span>';
+      track('tool_feedback', { tool_name: pin.dataset.slug!, rating: b.dataset.fb! });
+      if (b.dataset.fb === 'no') {
+        const name = document.querySelector('h1')?.textContent?.trim() || 'a tool';
+        const body = `Hi Pencil Box team,\n\n${name} didn't work for me. Here's what happened:\n\n\n---\nPage: ${location.href.split('#')[0]}\nDevice: ${navigator.userAgent}`;
+        fb.innerHTML = `<span>Sorry about that. Tell us what went wrong and we’ll fix it.</span><a class="btn small" href="${mailto('Problem with ' + name, body).replace(/"/g, '&quot;')}">Email us</a>`;
+      } else fb.innerHTML = '<span>Thanks! Glad it worked.</span>';
     });
   </script>
 </Base>
