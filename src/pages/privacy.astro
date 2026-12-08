@@ -1,0 +1,138 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base path="privacy.html" title="Privacy — Pencil Box" description="How Pencil Box handles your files and data: tools run in your browser, files are never uploaded, and you can erase everything saved on your device.">
+  <main class="wrap pv" style="padding-top:24px">
+    <style>
+      .pv h1{margin-bottom:6px}
+      .pv .lead{font-size:18px;max-width:62ch}
+      .pv .grid{display:grid;gap:18px;margin-top:24px}
+      .pv section{padding:22px 22px}
+      @media(min-width:640px){.pv section{padding:26px 30px}}
+      .pv h2{font-size:21px;margin-bottom:8px}
+      .pv p,.pv li{max-width:70ch;line-height:1.6}
+      .pv ul{margin:8px 0 0 20px;display:grid;gap:6px}
+      .pv .toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+      .pv .toc a{background:var(--glass-strong);padding:6px 12px;border-radius:999px;font-weight:800;font-size:14px;text-decoration:none}
+      .pv .stat{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+      .pv .pill{background:var(--plate);padding:8px 14px;border-radius:999px;font-weight:800}
+      .pv .ok{color:var(--ok);font-weight:800}
+      .pv .bad{color:var(--danger);font-weight:800}
+      .pv .short li::marker{content:'✓  ';color:var(--ok)}
+    </style>
+
+    <h1>Privacy</h1>
+    <p class="lead muted">Plain answers on what happens to your files and data. Last updated 9 December 2026.</p>
+    <nav class="toc" aria-label="On this page">
+      <a href="#files">Your files</a><a href="#internet">Internet use</a><a href="#device">Saved on this device</a><a href="#visits">Visit counting</a><a href="#limits">Limits</a><a href="#questions">Questions</a>
+    </nav>
+
+    <div class="grid">
+      <section class="plate">
+        <h2>The short version</h2>
+        <ul class="short">
+          <li>Your files are worked on inside your browser. They are never uploaded to us.</li>
+          <li>No sign-up and no accounts. We don't know who you are.</li>
+          <li>Things you save in a tool, like resume details or your company name, stay in this browser only.</li>
+          <li>We count visits with Google Analytics. It never sees your files or what you type in a tool. You can turn it off below.</li>
+        </ul>
+      </section>
+
+      <section class="plate" id="files">
+        <h2>What happens to your files</h2>
+        <p>When you pick a PDF, photo, video or document, your browser reads it from your device and the tool does its work right there, using your phone or computer's own processor. The result is saved straight to your downloads. We have no server that receives files, so there is nothing for us to keep, read or delete.</p>
+      </section>
+
+      <section class="plate" id="internet">
+        <h2>When the internet is used</h2>
+        <ul>
+          <li><b>Loading the site.</b> Pages, icons, fonts and tool code come from pencilbox.online. Some tools download extra parts the first time you use them (for example, text recognition), also from pencilbox.online.</li>
+          <li><b>Speech to Text.</b> This uses your browser's built-in speech service. In Chrome and Edge, your voice is sent to Google or Microsoft to turn it into text. The tool tells you this before you start.</li>
+          <li><b>Plagiarism checker.</b> Comparing texts happens on your device. If you tap "Google" or "Scholar" next to a sentence, only that sentence is searched, in a new tab.</li>
+          <li><b>Email links.</b> "Send feedback" and tool requests open your own email app. Nothing is sent until you press send there.</li>
+          <li><b>Visit counting.</b> Google Analytics, explained below.</li>
+        </ul>
+      </section>
+
+      <section class="plate" id="device">
+        <h2>What is saved on this device</h2>
+        <p>To save you retyping, some tools remember what you entered, in your browser's storage on this device only:</p>
+        <ul>
+          <li>Pinned tools and recently used tools</li>
+          <li>Details you entered in tools like the resume builder, invoices, letters, timetable and notes</li>
+          <li>Settings, like your last chosen options</li>
+          <li>Text-recognition data, so it doesn't download again</li>
+        </ul>
+        <p style="margin-top:8px">This never leaves your device and we can't see it. Clearing your browser data also removes it.</p>
+        <div class="stat">
+          <span class="pill" id="pv-count">Checking…</span>
+          <button class="btn" type="button" id="pv-erase">Erase Pencil Box data</button>
+        </div>
+        <p id="pv-msg" role="status" style="margin-top:8px"></p>
+      </section>
+
+      <section class="plate" id="visits">
+        <h2>Visit counting</h2>
+        <p>We use Google Analytics to learn which tools people use, so we know what to improve and build next. It records:</p>
+        <ul>
+          <li>Pages visited, rough location (city level), device and browser type</li>
+          <li>The name of a tool when you use it, and the file type when you download (for example "pdf"), never the file name or contents</li>
+          <li>Words typed into the Pencil Box search box, so we can see which tools people are looking for</li>
+          <li>When a tool shows an error, so we can fix it</li>
+        </ul>
+        <p style="margin-top:8px">It never receives your files, anything you type inside a tool, or your name or email. Google Signals and ad personalisation are switched off. Google Analytics uses cookies to tell repeat visits apart. Google's own policy covers how it handles this data.</p>
+        <div class="stat">
+          <span class="pill" id="pv-ga">Checking…</span>
+          <button class="btn ghost" type="button" id="pv-ga-btn">Turn off on this device</button>
+        </div>
+      </section>
+
+      <section class="plate" id="limits">
+        <h2>Limits worth knowing</h2>
+        <ul>
+          <li>Very large files depend on your device's memory. An older phone may struggle with long videos or very large PDFs.</li>
+          <li>Nothing is backed up. If you clear your browser data or switch devices, saved tool details are gone. Download what you need.</li>
+          <li>Private or incognito windows may block storage, so tools won't remember anything, and a few tools may not load.</li>
+          <li>AI and plagiarism checks give an estimate, not proof. Don't use them as the only basis for a decision about someone.</li>
+        </ul>
+      </section>
+
+      <section class="plate" id="questions">
+        <h2>Questions</h2>
+        <p>Write to <a data-email href="#questions" data-subject="Privacy question">shreya.singhsh981 at gmail dot com</a>.</p>
+      </section>
+    </div>
+  </main>
+  <script>
+    import { fillEmails } from '../scripts/contact';
+    fillEmails();
+    const $ = (id: string) => document.getElementById(id)!;
+    const keys = () => { try { return Object.keys(localStorage).filter((k) => k.startsWith('pb.') && k !== 'pb.noga'); } catch { return null; } };
+    const show = () => {
+      const k = keys();
+      if (k === null) { $('pv-count').textContent = 'Storage is blocked in this window'; return; }
+      const bytes = k.reduce((n, x) => n + (localStorage.getItem(x) || '').length * 2, 0);
+      $('pv-count').textContent = k.length ? `${k.length} item${k.length > 1 ? 's' : ''} saved · ${bytes < 1024 ? bytes + ' bytes' : (bytes / 1024).toFixed(1) + ' KB'}` : 'Nothing saved on this device';
+      ($('pv-erase') as HTMLButtonElement).disabled = !k.length;
+    };
+    show();
+    $('pv-erase').addEventListener('click', () => {
+      if (!confirm('Erase everything Pencil Box saved in this browser? Pinned tools, recent tools and details saved in tools will be removed. This can’t be undone.')) return;
+      (keys() || []).forEach((k) => localStorage.removeItem(k));
+      try { indexedDB.deleteDatabase('keyval-store'); } catch {}
+      show();
+      $('pv-msg').innerHTML = '<span class="ok">Erased.</span> Pencil Box data is gone from this browser.';
+    });
+    const off = () => { try { return localStorage.getItem('pb.noga') === '1'; } catch { return false; } };
+    const showGa = () => {
+      $('pv-ga').innerHTML = off() ? '<span class="bad">Off</span> on this device' : '<span class="ok">On</span> on this device';
+      $('pv-ga-btn').textContent = off() ? 'Turn back on' : 'Turn off on this device';
+    };
+    showGa();
+    $('pv-ga-btn').addEventListener('click', () => {
+      try { if (off()) localStorage.removeItem('pb.noga'); else localStorage.setItem('pb.noga', '1'); } catch {}
+      (window as any)['ga-disable-G-25Y16EN1V3'] = off();
+      showGa();
+    });
+  </script>
+</Base>
