@@ -152,7 +152,7 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
       .crumbs{display:flex;flex-wrap:wrap;gap:6px;font-weight:800;font-size:14px;margin-bottom:14px}
       .crumbs a{text-decoration:none}.crumbs a:hover{text-decoration:underline}
       .thead{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin-bottom:22px}
-      .thead img{width:76px;height:76px;rotate:-5deg;filter:drop-shadow(0 6px 6px rgba(30,27,75,.28))}
+      .thead img{width:76px;height:76px;filter:drop-shadow(0 6px 6px rgba(30,27,75,.28))}
       .thead p{font-size:18px;font-weight:700;margin-top:6px;max-width:56ch}
       .tactions{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}
       @media(min-width:760px){.thead{grid-template-columns:auto 1fr auto}.tactions{grid-column:auto}}
@@ -220,7 +220,7 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
         <a class="btn" href="../index.html">Try a ready tool</a>
       </section>
     )}
-    {live && c.privacy && <p class="privacy"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1E1B4B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{c.privacy}</p>}
+    {live && c.privacy && <p class="privacy"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{c.privacy}</p>}
 
     <div class="info">
       <section class="plate" aria-labelledby="how-h">
