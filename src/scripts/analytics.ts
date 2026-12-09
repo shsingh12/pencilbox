@@ -35,6 +35,11 @@ export function initAnalytics() {
     const { term, soon } = (e as CustomEvent).detail as { term: string; soon: string };
     if (!sent.has('g:' + term)) { sent.add('g:' + term); track('search_no_tool', { search_term: term, tool_name: soon || 'none' }); }
   });
+  // Searches that only matched through a typo or partial word: add the typed word to aliases.json.
+  window.addEventListener('pb:search-typo', (e) => {
+    const { term, tool } = (e as CustomEvent).detail as { term: string; tool: string };
+    if (!sent.has('f:' + term)) { sent.add('f:' + term); track('search_fuzzy', { search_term: term, tool_name: tool }); }
+  });
   // Which result people pick for what they typed (helps rank results).
   document.addEventListener('click', (e) => {
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('.sres a[href*="tools/"]');
