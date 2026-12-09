@@ -58,5 +58,11 @@ export const iconFor = (t: Tool) => `icons/${t.icon ?? 'cat-' + slugify(t.cat)}.
 
 /** Home page lists live in src/data/home.json so they can be edited without touching code. Unbuilt tools are dropped. */
 import HOME from './home.json';
+// Flag typos in home.json at build time instead of silently dropping a tool.
+const known = new Set(tools.map((t) => t.slug));
+[...HOME.popular, ...HOME.new].forEach((s: string) => {
+  if (!known.has(s)) console.warn(`\n⚠ home.json: "${s}" is not a tool name. Check the spelling (see src/data/tools.json).\n`);
+  else if (!LIVE.has(s)) console.warn(`\n⚠ home.json: "${s}" isn't built yet, so it's skipped.\n`);
+});
 export const POPULAR: string[] = HOME.popular.filter((s: string) => LIVE.has(s)).slice(0, 8);
 export const NEW = new Set<string>(HOME.new.filter((s: string) => LIVE.has(s)));

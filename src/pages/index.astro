@@ -86,7 +86,7 @@ const SHOW = 16;
           </div>
           <div class="section-head"><h2 id="mybox-h">Popular tools</h2><a href="all-tools.html">All tools</a></div>
           <div class="tiles">
-            {POPULAR.map((s) => <Tile t={bySlug[s]} />)}
+            {POPULAR.map((s) => <Tile t={bySlug[s]} inPopular />)}
           </div>
           <div id="pins-wrap" hidden>
             <div class="section-head" style="margin-top:22px"><h2>Your pins</h2></div>
