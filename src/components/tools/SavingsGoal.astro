@@ -1,0 +1,44 @@
+<section class="work plate" aria-label="Savings goal calculator" id="sg">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Goal (₹)<input class="field" id="sg-g" type="number" min="0" step="1000" inputmode="numeric" value="300000" /></label>
+      <p class="tx-note" style="margin-top:-6px">A bike, a laptop, a trip, an emergency fund, a down payment.</p>
+      <div class="two">
+        <label>Saved already (₹)<input class="field" id="sg-h" type="number" min="0" step="1000" inputmode="numeric" value="50000" /></label>
+        <label>In how many months<input class="field" id="sg-m" type="number" min="1" max="600" inputmode="numeric" value="24" /></label>
+      </div>
+      <label>Expected return (% a year)<select class="field" id="sg-r">
+        <option value="0">0%: cash or a locker</option>
+        <option value="3">3%: savings account</option>
+        <option value="7" selected>7%: FD or RD</option>
+        <option value="10">10%: equity funds (can go up or down)</option>
+      </select></label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="sg-inf" /> Grow the goal with 6% yearly inflation</label>
+    </div>
+    <div class="tx-out" id="sg-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const inr = (v: number) => '₹' + Math.round(v).toLocaleString('en-IN');
+  let used = true;
+  function draw() {
+    const out = $('sg-out'), G0 = +$('sg-g').value, H = +$('sg-h').value || 0, n = Math.round(+$('sg-m').value), R = +$<HTMLSelectElement>('sg-r').value / 100;
+    if (!(G0 > 0) || !(n >= 1)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter your goal and how many months you have.</p></div>'; return; }
+    const G = $('sg-inf').checked ? G0 * Math.pow(1.06, n / 12) : G0;
+    const i = Math.pow(1 + R, 1 / 12) - 1, grown = H * Math.pow(1 + i, n), gap = G - grown;
+    // Monthly saving at the end of each month: gap = P × ((1+i)^n − 1) / i
+    const P = gap <= 0 ? 0 : i ? (gap * i) / (Math.pow(1 + i, n) - 1) : gap / n;
+    const put = H + P * n, earned = Math.max(0, G - put);
+    out.innerHTML = gap <= 0
+      ? `<div class="tx-card win"><h3>You’re already there</h3><div class="amt">${inr(grown)}</div><small>Your ${inr(H)} grows past the goal by month ${n}</small></div>`
+      : `<div class="tx-card win"><h3>Save every month</h3><div class="amt">${inr(Math.ceil(P / 10) * 10)}</div><small>for ${n} months${R ? ` at ${Math.round(R * 100)}% a year` : ''}</small></div>
+        <div class="tx-cards"><div class="tx-card"><h3>Goal</h3><div class="amt" style="font-size:22px">${inr(G)}</div>${G !== G0 ? `<small>${inr(G0)} today + inflation</small>` : ''}</div>
+        <div class="tx-card"><h3>You put in</h3><div class="amt" style="font-size:22px">${inr(put)}</div><small>Returns add ${inr(earned)}</small></div></div>
+        <p class="tx-note">Per week that’s about ${inr(P * 12 / 52)}, per day ${inr(P * 12 / 365)}. Set up an auto-debit or RD on salary day so it happens without thinking. ${R >= 0.1 ? 'Equity returns aren’t guaranteed. For goals under 3 years, safer options are usually better.' : ''}</p>`;
+    if (!used) { recordUse('savings-goal-calculator'); used = true; }
+  }
+  $('sg').addEventListener('input', draw); $('sg').addEventListener('change', draw);
+  draw(); used = false;
+</script>

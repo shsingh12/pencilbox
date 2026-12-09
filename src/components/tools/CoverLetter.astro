@@ -1,0 +1,110 @@
+<section class="work plate" aria-label="Cover letter builder" id="cl">
+  <style is:global>
+    .cl{display:grid;gap:22px}
+    @media(min-width:960px){.cl{grid-template-columns:1fr 1.1fr;align-items:start}}
+    .cl fieldset{border:0;padding:14px;margin:0;border-radius:var(--r-md);background:rgba(255,255,255,.7);display:grid;gap:10px}
+    .cl legend{font:800 16px var(--display);padding:0;float:left;width:100%;margin-bottom:2px}
+    .cl label{display:grid;gap:4px;font-size:13px}
+    .cl .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media(max-width:520px){.cl .two{grid-template-columns:1fr}}
+    .cl-doc{background:#fff;border-radius:var(--r-md);padding:18px;box-shadow:0 8px 24px rgba(43,40,140,.12)}
+    .cl-doc textarea{width:100%;min-height:440px;border:0;resize:vertical;font:500 15px/1.6 var(--body);color:var(--ink);background:transparent}
+    .cl-doc textarea:focus{outline:2px solid var(--peri-700);border-radius:8px}
+  </style>
+  <div class="cl">
+    <div style="display:grid;gap:12px">
+      <fieldset><legend>You</legend>
+        <label>Full name *<input class="field" data-k="name" autocomplete="name" /></label>
+        <div class="two"><label>Phone<input class="field" data-k="phone" inputmode="tel" autocomplete="tel" /></label><label>Email<input class="field" data-k="email" type="email" autocomplete="email" /></label></div>
+        <div class="two"><label>City<input class="field" data-k="city" autocomplete="address-level2" /></label><label>LinkedIn or portfolio<input class="field" data-k="link" placeholder="linkedin.com/in/…" /></label></div>
+      </fieldset>
+      <fieldset><legend>The job</legend>
+        <div class="two"><label>Role *<input class="field" data-k="role" placeholder="e.g. Marketing Associate" /></label><label>Company *<input class="field" data-k="co" /></label></div>
+        <div class="two"><label>Hiring manager (optional)<input class="field" data-k="mgr" placeholder="e.g. Ms. Priya Sharma" /></label><label>Where you saw it<input class="field" data-k="src" placeholder="e.g. LinkedIn, Naukri, a referral" /></label></div>
+      </fieldset>
+      <fieldset><legend>Why you</legend>
+        <label>You are…<select class="field" data-k="stage"><option value="fresher">A fresher or final-year student</option><option value="exp">Working, with experience</option><option value="switch">Switching careers</option></select></label>
+        <label>Your current role or degree<input class="field" data-k="now" placeholder="e.g. B.Com final year at XYZ College / Sales Executive at ABC" /></label>
+        <label>Top skills (comma separated)<input class="field" data-k="skills" placeholder="e.g. Excel, social media, customer handling" /></label>
+        <label>One result you’re proud of<textarea class="field" data-k="win" rows="2" placeholder="e.g. grew our college fest’s Instagram from 2k to 15k followers in 3 months"></textarea></label>
+        <label>Why this company<textarea class="field" data-k="why" rows="2" placeholder="e.g. I’ve used your app for two years and love how simple you’ve made payments"></textarea></label>
+        <label>Tone<select class="field" data-k="tone"><option value="formal">Formal</option><option value="warm">Warm and direct</option></select></label>
+      </fieldset>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="cl-keep" checked /> Remember my details on this device</label>
+    </div>
+    <div style="display:grid;gap:12px;position:sticky;top:12px">
+      <div class="cl-doc"><textarea id="cl-text" aria-label="Your cover letter. You can edit it."></textarea></div>
+      <p class="tx-note" id="cl-note">The letter fills in as you type. Edit any line; your edits stay until you press Reset.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" type="button" id="cl-pdf">Download PDF</button>
+        <button class="btn ghost" type="button" id="cl-copy">Copy text</button>
+        <button class="btn ghost" type="button" id="cl-reset">Reset to template</button>
+      </div>
+      <p id="cl-msg" role="status" style="font-weight:800"></p>
+    </div>
+  </div>
+</section>
+<script>
+  import { pdfWithFonts, wrap } from '../../scripts/money';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const root = $('cl'), KEY = 'pb.cover', ta = $<HTMLTextAreaElement>('cl-text');
+  const fields = () => root.querySelectorAll<HTMLInputElement>('[data-k]');
+  const v = (k: string) => (root.querySelector<HTMLInputElement>(`[data-k="${k}"]`)?.value || '').trim();
+  let edited = false, used = false;
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) fields().forEach((f) => { if (s[f.dataset.k!] != null) f.value = s[f.dataset.k!]; }); if (s?.text) { ta.value = s.text; edited = true; } } catch {}
+  const list = (s: string) => { const a = s.split(',').map((x) => x.trim()).filter(Boolean); return a.length <= 1 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`; };
+  const sentence = (s: string) => s.replace(/^[a-z]/, (c) => c.toUpperCase()).replace(/[.!]*$/, '.');
+  const lower = (s: string) => s.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()).replace(/[.!]+$/, '');
+  function template() {
+    const role = v('role') || '[Role]', co = v('co') || '[Company]', warm = v('tone') === 'warm', st = v('stage');
+    const greet = v('mgr') ? `Dear ${v('mgr')},` : warm ? `Dear ${co} team,` : 'Dear Hiring Manager,';
+    const src = v('src') ? ` I found this opening through ${v('src')}.` : '';
+    const open = warm
+      ? `I’d love to join ${co} as ${/^[aeiou]/i.test(role) ? 'an' : 'a'} ${role}.${src}`
+      : `I am writing to apply for the position of ${role} at ${co}.${src}`;
+    const who = v('now') ? (st === 'fresher' ? `I am currently ${/^(a|an|the) /i.test(v('now')) ? '' : 'pursuing '}${v('now')}` : st === 'switch' ? `I am moving into this field from my current role as ${v('now')}` : `I currently work as ${v('now')}`) : '';
+    const skills = v('skills') ? `${who ? ', and I' : 'I'} bring strengths in ${list(v('skills'))}` : '';
+    const p2 = (who || skills) ? `${who}${skills}.` : '';
+    // "grew our fest's page" → "I grew…"; "My team won…" stays as written
+    const w = v('win').replace(/[.!]+$/, ''), own = /^(my|our|we)\b/i.test(w);
+    const core = own ? lower(w) : `I ${w.replace(/^i\s+/i, '').replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}`;
+    const win = w ? ` ${warm ? 'One thing I’m proud of:' : 'For example,'} ${core}.` : '';
+    const why = v('why') ? (warm ? `Why ${co}? ${sentence(v('why'))}` : `I am keen to join ${co} because ${lower(v('why'))}.`) : `I admire the work ${co} is doing and would value the chance to contribute and grow with the team.`;
+    const close = warm
+      ? `I’d be glad to talk about how I can help. Thank you for reading, and I hope to hear from you.`
+      : `I would welcome the opportunity to discuss how my skills can contribute to your team. Thank you for your time and consideration.`;
+    const fix = (s: string) => s.replace(/\s+/g, ' ').replace(/ ,/g, ',').replace(/\.\./g, '.').trim();
+    return [greet, fix(open), fix(p2 + win), fix(why), fix(close), `${warm ? 'Warm regards' : 'Yours sincerely'},\n${v('name') || '[Your name]'}`].filter(Boolean).join('\n\n');
+  }
+  function save() { if (!$('cl-keep').checked) { try { localStorage.removeItem(KEY); } catch {} return; } const o: Record<string, string> = {}; fields().forEach((f) => (o[f.dataset.k!] = f.value)); if (edited) o.text = ta.value; try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {} }
+  function draw() { if (!edited) ta.value = template(); $('cl-note').textContent = edited ? 'You’ve edited the letter, so changes on the left no longer update it. Press Reset to rebuild it.' : 'The letter fills in as you type. Edit any line; your edits stay until you press Reset.'; save(); }
+  root.addEventListener('input', (e) => { if (e.target === ta) { edited = true; save(); $('cl-note').textContent = 'You’ve edited the letter, so changes on the left no longer update it. Press Reset to rebuild it.'; return; } draw(); if (!used) { used = true; recordUse('cover-letter-builder'); } });
+  $('cl-keep').addEventListener('change', save);
+  $('cl-reset').addEventListener('click', () => { edited = false; draw(); });
+  $('cl-copy').addEventListener('click', async () => { const b = $<HTMLButtonElement>('cl-copy'); try { await navigator.clipboard.writeText(ta.value); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Couldn’t copy'; } setTimeout(() => (b.textContent = 'Copy text'), 1500); });
+  $('cl-pdf').addEventListener('click', async () => {
+    const msg = $('cl-msg');
+    if (!v('name') || /\[(Role|Company|Your name)\]/.test(ta.value)) { msg.textContent = 'Fill in your name, the role and the company first.'; msg.style.color = 'var(--danger)'; return; }
+    msg.style.color = ''; msg.textContent = 'Making your PDF…';
+    try {
+      const { pdf, rgb, font, bold } = await pdfWithFonts();
+      const W = 595.28, H = 841.89, M = 64, INK = rgb(0.1, 0.1, 0.16), MUTE = rgb(0.4, 0.4, 0.48);
+      let page = pdf.addPage([W, H]), y = H - 64;
+      page.drawText(v('name'), { x: M, y, size: 20, font: bold, color: INK }); y -= 18;
+      const contact = [v('phone'), v('email'), v('city'), v('link')].filter(Boolean).join('  ·  ');
+      for (const l of wrap(contact, font, 9.5, W - 2 * M)) { page.drawText(l, { x: M, y, size: 9.5, font, color: MUTE }); y -= 13; }
+      page.drawLine({ start: { x: M, y: y - 4 }, end: { x: W - M, y: y - 4 }, thickness: 1, color: rgb(0.55, 0.58, 1) }); y -= 30;
+      page.drawText(new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }), { x: M, y, size: 10.5, font, color: INK }); y -= 26;
+      for (const para of ta.value.split(/\n{2,}/)) {
+        for (const ln of wrap(para, font, 11, W - 2 * M)) { if (y < 70) { page = pdf.addPage([W, H]); y = H - 70; } page.drawText(ln, { x: M, y, size: 11, font, color: INK }); y -= 16; }
+        y -= 10;
+      }
+      const blob = new Blob([await pdf.save()], { type: 'application/pdf' });
+      const ok = await saveFile(`Cover-Letter-${v('name').replace(/[^\p{L}\p{N}]+/gu, '-')}-${v('co').replace(/[^\p{L}\p{N}]+/gu, '-')}.pdf`, blob);
+      msg.textContent = ok ? 'Downloaded ✓ Read it once more before you send it.' : 'Download was cancelled.';
+    } catch { msg.textContent = 'Couldn’t make the PDF. Check your connection and try again.'; msg.style.color = 'var(--danger)'; }
+  });
+  draw();
+</script>

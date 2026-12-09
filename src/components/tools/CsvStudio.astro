@@ -1,0 +1,146 @@
+<section class="work plate" aria-label="CSV Studio" id="cs">
+  <style is:global>
+    .cs-drop{display:grid;place-items:center;text-align:center;gap:8px;padding:26px;border:3px dashed var(--peri-300,#B9BDFF);border-radius:var(--r-md);background:rgba(255,255,255,.6)}
+    .cs-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+    .cs-tools label{display:grid;gap:4px;font-size:13px}
+    .cs-wrap{overflow:auto;max-height:520px;background:#fff;border-radius:var(--r-md)}
+    .cs-tbl{border-collapse:collapse;font-size:13px;min-width:100%}
+    .cs-tbl th,.cs-tbl td{padding:7px 10px;border-bottom:1px solid var(--peri-100);text-align:left;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+    .cs-tbl thead th{position:sticky;top:0;background:var(--peri-100);font-weight:800;z-index:1}
+    .cs-tbl td.n{color:var(--ink-muted);font-size:11px}
+    .cs-cols{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;font-weight:700}
+    .cs-cols label{display:flex;gap:5px;align-items:center}
+  </style>
+  <div id="cs-start">
+    <label class="cs-drop" id="cs-drop">
+      <b style="font:800 18px var(--display)">Open a CSV or Excel file</b>
+      <span class="muted">.csv, .tsv, .txt or .xlsx · or drop it here</span>
+      <input type="file" id="cs-file" accept=".csv,.tsv,.txt,.xlsx,text/csv" hidden />
+      <span class="btn" style="pointer-events:none">Choose file</span>
+    </label>
+    <details style="margin-top:12px"><summary style="font-weight:800;cursor:pointer;min-height:40px;display:flex;align-items:center">Or paste data</summary>
+      <textarea class="field mt-mono" id="cs-paste" rows="6" placeholder="Paste from Excel, Google Sheets or a CSV file"></textarea>
+      <button class="btn" type="button" id="cs-go" style="margin-top:8px">Use pasted data</button>
+    </details>
+  </div>
+  <div id="cs-work" hidden><div style="display:grid;gap:14px">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+      <p id="cs-info" style="font-weight:800"></p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip" type="button" id="cs-undo" style="background:#fff">Undo</button><button class="chip" type="button" id="cs-new" style="background:#fff">Open another</button></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="cs-head" checked /> First row is headings</label>
+    <div class="mt-seg" aria-label="Clean up">
+      <button class="chip" type="button" data-act="trim">Trim spaces</button>
+      <button class="chip" type="button" data-act="empty">Remove empty rows</button>
+      <button class="chip" type="button" data-act="dupe">Remove duplicate rows</button>
+      <button class="chip" type="button" data-act="upper">Headings in Title Case</button>
+    </div>
+    <div class="cs-tools">
+      <label>Sort by<select class="field" id="cs-sort"></select></label>
+      <label>Order<select class="field" id="cs-ord"><option value="a">A → Z / small → big</option><option value="d">Z → A / big → small</option></select></label>
+      <label>Filter column<select class="field" id="cs-fcol"></select></label>
+      <label>contains<input class="field" id="cs-fq" placeholder="type to filter" /></label>
+    </div>
+    <details><summary style="font-weight:800;cursor:pointer;min-height:40px;display:flex;align-items:center">Choose columns to keep</summary><div class="cs-cols" id="cs-cols" style="margin-top:8px"></div></details>
+    <div class="cs-wrap"><table class="cs-tbl" id="cs-tbl"></table></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+      <b>Download:</b>
+      <button class="btn" type="button" data-out="xlsx">Excel (.xlsx)</button>
+      <button class="btn ghost" type="button" data-out="csv">CSV</button>
+      <button class="btn ghost" type="button" data-out="tsv">TSV</button>
+      <button class="btn ghost" type="button" data-out="json">JSON</button>
+      <button class="btn ghost" type="button" id="cs-copy">Copy for Sheets</button>
+    </div>
+    <p class="tx-note">Downloads use the sorted, filtered rows and chosen columns. Excel files keep values only, not formulas or formatting.</p>
+  </div></div>
+  <p class="mt-err" id="cs-err" role="alert"></p>
+</section>
+<script>
+  import { parseCSV, toCSV, readXLSX, writeXLSX, type Table } from '../../scripts/table';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
+  let data: Table = [], hist: Table[] = [], keep: boolean[] = [], name = 'data';
+  const MAX = 200000;
+  function load(t: Table, nm: string) {
+    t = t.filter((r, i) => i < MAX);
+    const w = Math.max(...t.map((r) => r.length), 0);
+    data = t.map((r) => Array.from({ length: w }, (_, i) => r[i] ?? ''));
+    if (!data.length || !w) { $('cs-err').textContent = 'That file looks empty.'; return; }
+    name = nm.replace(/\.[^.]+$/, '') || 'data'; hist = []; keep = Array(w).fill(true); $('cs-err').textContent = '';
+    $('cs-start').hidden = true; $('cs-work').hidden = false; selects(); draw(); recordUse('csv-studio');
+  }
+  async function open(f: File) {
+    $('cs-err').textContent = '';
+    if (f.size > 50 * 1024 * 1024) { $('cs-err').textContent = 'Please use a file under 50 MB.'; return; }
+    try {
+      if (/\.xlsx$/i.test(f.name)) load(readXLSX(await f.arrayBuffer()), f.name);
+      else if (/\.xls$/i.test(f.name)) $('cs-err').textContent = 'Old .xls files aren’t supported. In Excel, use Save As → .xlsx or CSV.';
+      else load(parseCSV(await f.text(), /\.tsv$/i.test(f.name) ? '\t' : undefined), f.name);
+    } catch (e) { $('cs-err').textContent = 'Couldn’t read that file. ' + ((e as Error).message || ''); }
+  }
+  const head = () => $('cs-head').checked;
+  const names = () => (head() ? data[0] : data[0].map((_, i) => `Column ${i + 1}`)).map((h, i) => h || `Column ${i + 1}`);
+  function selects() {
+    const n = names();
+    $('cs-sort').innerHTML = '<option value="">No sorting</option>' + n.map((h, i) => `<option value="${i}">${esc(h)}</option>`).join('');
+    $('cs-fcol').innerHTML = '<option value="">Any column</option>' + n.map((h, i) => `<option value="${i}">${esc(h)}</option>`).join('');
+    $('cs-cols').innerHTML = n.map((h, i) => `<label><input type="checkbox" data-col="${i}" ${keep[i] ? 'checked' : ''} />${esc(h)}</label>`).join('');
+  }
+  const num = (v: string) => { const s = v.replace(/[₹,\s%]/g, ''); return s !== '' && Number.isFinite(+s) ? +s : null; };
+  /** The table as it'll be downloaded: filtered, sorted, chosen columns. */
+  function view(): Table {
+    const h = head(), body = h ? data.slice(1) : [...data], sc = $<HTMLSelectElement>('cs-sort').value, fc = $<HTMLSelectElement>('cs-fcol').value, q = $('cs-fq').value.trim().toLowerCase();
+    let rows = q ? body.filter((r) => (fc === '' ? r : [r[+fc]]).some((v) => v.toLowerCase().includes(q))) : body;
+    if (sc !== '') {
+      const i = +sc, d = $<HTMLSelectElement>('cs-ord').value === 'd' ? -1 : 1;
+      const allNum = rows.every((r) => r[i] === '' || num(r[i]) !== null);
+      rows = [...rows].sort((a, b) => d * (allNum ? (num(a[i]) ?? -Infinity) - (num(b[i]) ?? -Infinity) : a[i].localeCompare(b[i], 'en-IN', { numeric: true, sensitivity: 'base' })));
+    }
+    const cols = keep.map((k, i) => (k ? i : -1)).filter((i) => i >= 0), pick = (r: string[]) => cols.map((i) => r[i]);
+    return [...(h ? [pick(data[0])] : []), ...rows.map(pick)];
+  }
+  function draw() {
+    const v = view(), h = head(), body = h ? v.slice(1) : v, total = data.length - (h ? 1 : 0);
+    $('cs-info').textContent = `${body.length.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')} rows · ${v[0]?.length || 0} columns`;
+    const hd = h ? v[0] : (v[0] || []).map((_, i) => `Column ${i + 1}`);
+    const show = body.slice(0, 200);
+    $('cs-tbl').innerHTML = `<thead><tr><th>#</th>${hd.map((x) => `<th title="${esc(x)}">${esc(x)}</th>`).join('')}</tr></thead><tbody>${show.map((r, i) => `<tr><td class="n">${i + 1}</td>${r.map((x) => `<td title="${esc(x)}">${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody>` +
+      (body.length > 200 ? `<tfoot><tr><td colspan="${hd.length + 1}" class="n">Showing the first 200 rows. Downloads include all ${body.length.toLocaleString('en-IN')}.</td></tr></tfoot>` : '');
+    $<HTMLButtonElement>('cs-undo').disabled = !hist.length;
+  }
+  function act(a: string) {
+    const before = data.length, h = head() ? 1 : 0; hist.push(data.map((r) => [...r])); if (hist.length > 20) hist.shift();
+    let msg = '';
+    if (a === 'trim') { data = data.map((r) => r.map((v) => v.trim().replace(/\s+/g, ' '))); msg = 'Extra spaces removed.'; }
+    if (a === 'empty') { data = data.filter((r, i) => i < h || r.some((v) => v.trim())); msg = `${before - data.length} empty rows removed.`; }
+    if (a === 'dupe') { const seen = new Set<string>(); data = data.filter((r, i) => { if (i < h) return true; const k = JSON.stringify(r.map((v) => v.trim().toLowerCase())); if (seen.has(k)) return false; seen.add(k); return true; }); msg = `${before - data.length} duplicate rows removed.`; }
+    if (a === 'upper' && h) { data[0] = data[0].map((v) => v.toLowerCase().replace(/(^|[\s_-])\p{L}/gu, (m) => m.toUpperCase())); selects(); msg = 'Headings tidied.'; }
+    $('cs-err').textContent = ''; draw(); $('cs-info').textContent += msg ? ` · ${msg}` : '';
+  }
+  async function download(kind: string) {
+    const v = view(); let blob: Blob, ext = kind;
+    if (kind === 'xlsx') blob = new Blob([writeXLSX(v)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    else if (kind === 'json') {
+      const hd = head() ? v[0] : v[0].map((_, i) => `column${i + 1}`), rows = head() ? v.slice(1) : v;
+      blob = new Blob([JSON.stringify(rows.map((r) => Object.fromEntries(hd.map((h, i) => [h || `column${i + 1}`, num(r[i]) ?? r[i]]))), null, 2)], { type: 'application/json' });
+    } else blob = new Blob(['﻿' + toCSV(v, kind === 'tsv' ? '\t' : ',')], { type: kind === 'tsv' ? 'text/tab-separated-values' : 'text/csv' });
+    await saveFile(`${name}_clean.${ext}`, blob);
+  }
+  $('cs-file').addEventListener('change', () => { const f = $('cs-file').files?.[0]; if (f) open(f); $('cs-file').value = ''; });
+  const drop = $('cs-drop');
+  ['dragover', 'dragenter'].forEach((e) => drop.addEventListener(e, (ev) => { ev.preventDefault(); drop.style.background = '#fff'; }));
+  drop.addEventListener('dragleave', () => (drop.style.background = ''));
+  drop.addEventListener('drop', (ev) => { ev.preventDefault(); drop.style.background = ''; const f = (ev as DragEvent).dataTransfer?.files[0]; if (f) open(f); });
+  $('cs-go').addEventListener('click', () => { const t = $<HTMLTextAreaElement>('cs-paste').value; if (t.trim()) load(parseCSV(t), 'pasted'); else $('cs-err').textContent = 'Paste some data first.'; });
+  $('cs-new').addEventListener('click', () => { $('cs-start').hidden = false; $('cs-work').hidden = true; });
+  $('cs-undo').addEventListener('click', () => { const h = hist.pop(); if (h) { data = h; selects(); draw(); } });
+  $('cs-head').addEventListener('change', () => { selects(); draw(); });
+  ['cs-sort', 'cs-ord', 'cs-fcol'].forEach((i) => $(i).addEventListener('change', draw));
+  $('cs-fq').addEventListener('input', draw);
+  $('cs-cols').addEventListener('change', (e) => { const c = e.target as HTMLInputElement; keep[+c.dataset.col!] = c.checked; if (!keep.some(Boolean)) { keep[+c.dataset.col!] = true; c.checked = true; } draw(); });
+  document.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!)));
+  document.querySelectorAll<HTMLButtonElement>('[data-out]').forEach((b) => b.addEventListener('click', () => download(b.dataset.out!)));
+  $('cs-copy').addEventListener('click', async () => { const b = $<HTMLButtonElement>('cs-copy'); try { await navigator.clipboard.writeText(toCSV(view(), '\t')); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Couldn’t copy'; } setTimeout(() => (b.textContent = 'Copy for Sheets'), 1500); });
+</script>

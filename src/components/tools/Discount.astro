@@ -1,0 +1,38 @@
+<section class="work plate" aria-label="Discount calculator" id="dc">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Original price / MRP (₹)<input class="field" id="dc-p" type="number" min="0" step="0.01" inputmode="decimal" value="2499" /></label>
+      <div class="two">
+        <label>Discount<input class="field" id="dc-d" type="number" min="0" step="0.01" inputmode="decimal" value="40" /></label>
+        <label>as<select class="field" id="dc-k"><option value="%">% off</option><option value="₹">₹ off</option></select></label>
+      </div>
+      <label>Extra discount on top (%, optional)<input class="field" id="dc-x" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="e.g. 10 for a bank offer" /></label>
+      <label>Or: price you’re actually paying (₹, optional)<input class="field" id="dc-pay" type="number" min="0" step="0.01" inputmode="decimal" placeholder="to find the real % off" /></label>
+      <p class="tx-note">“40% + 10% off” is not 50% off. The second discount applies to the already-reduced price.</p>
+    </div>
+    <div class="tx-out" id="dc-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const inr = (v: number) => '₹' + (+v.toFixed(2)).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  const pc = (v: number) => `${+v.toFixed(2)}%`;
+  let used = true;
+  function draw() {
+    const out = $('dc-out'), P = +$('dc-p').value, D = +$('dc-d').value || 0, k = $<HTMLSelectElement>('dc-k').value, X = +$('dc-x').value || 0, pay = +$('dc-pay').value;
+    if (!(P > 0)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter the original price.</p></div>'; return; }
+    if ($('dc-pay').value !== '' && pay >= 0) {
+      const save = P - pay;
+      out.innerHTML = `<div class="tx-card win"><h3>Real discount</h3><div class="amt">${pc((save / P) * 100)}</div><small>You save ${inr(save)} on ${inr(P)}</small></div><p class="tx-note">Clear the “price you’re paying” box to go back to working out a discount.</p>`;
+    } else {
+      const first = k === '%' ? Math.min(P, (P * D) / 100) : Math.min(P, D), after1 = P - first, second = (after1 * Math.min(100, X)) / 100, final = after1 - second, save = P - final;
+      out.innerHTML = `<div class="tx-card win"><h3>You pay</h3><div class="amt">${inr(final)}</div><small>You save ${inr(save)} (${pc((save / P) * 100)} off in total)</small></div>
+        ${X ? `<div class="mt-steps"><div>${inr(P)} − ${k === '%' ? pc(D) : inr(D)} = <b>${inr(after1)}</b></div><div>${inr(after1)} − ${pc(X)} = <b>${inr(final)}</b></div><div>Total ${pc((save / P) * 100)} off, not ${pc((k === '%' ? D : (D / P) * 100) + X)}.</div></div>` : ''}
+        ${k === '₹' ? `<p class="tx-note">${inr(D)} off is ${pc((first / P) * 100)} off.</p>` : ''}`;
+    }
+    if (!used) { recordUse('discount-calculator'); used = true; }
+  }
+  $('dc').addEventListener('input', draw); $('dc').addEventListener('change', draw);
+  draw(); used = false;
+</script>

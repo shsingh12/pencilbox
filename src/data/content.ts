@@ -1047,6 +1047,106 @@ export const CONTENT: Record<string, Content> = {
       { q: 'Does it include tax?', a: 'No, it’s before tax and inflation.' },
     ],
   },
+  'freelance-rate-calculator': {
+    tagline: 'Work out the hourly and day rate you need to charge as a freelancer.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Enter the pay you want and your costs', 'Set your working hours and time off', 'See your minimum hourly and day rate'],
+    faq: [
+      { q: 'Why is the rate higher than salary ÷ hours?', a: 'Freelancers don’t bill every hour. Time off, admin, pitching and gaps between projects all come out of your billable hours, and you pay your own costs and tax.' },
+      { q: 'Should I charge GST?', a: 'Services usually need GST registration once yearly turnover crosses ₹20 lakh (₹10 lakh in some states). Ask a CA for your case.' },
+      { q: 'Is this what I should charge?', a: 'It’s your floor, the least that meets your goal. Charge more for rush work, specialist skills or high-value clients.' },
+    ],
+  },
+  'financial-ratio-calculator': {
+    tagline: 'Calculate liquidity, profitability, leverage and efficiency ratios.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Enter figures from the P&L and balance sheet', 'See each ratio with its formula', 'Read what each number means'],
+    faq: [
+      { q: 'Which numbers do I need?', a: 'Only the ones for the ratios you want. Each ratio appears once its figures are filled in.' },
+      { q: 'What is a good current ratio?', a: 'Around 1.5 to 2 is common, but it depends on the industry. Below 1 means short-term bills exceed short-term assets.' },
+      { q: 'Can I use figures in lakh or crore?', a: 'Yes, as long as every figure uses the same unit.' },
+    ],
+  },
+  'csv-studio': {
+    tagline: 'Clean, sort, filter and convert CSV and Excel files.',
+    privacy: 'Your file stays on your device. Nothing is uploaded.',
+    steps: ['Open a CSV or Excel file, or paste data', 'Trim, dedupe, sort, filter and pick columns', 'Download as Excel, CSV, TSV or JSON'],
+    faq: [
+      { q: 'Is my file uploaded?', a: 'No. The file is read and cleaned inside your browser.' },
+      { q: 'Does it keep Excel formulas and formatting?', a: 'No. It works with values only, which is what most clean-up and imports need.' },
+      { q: 'Can it open .xls files?', a: 'Only .xlsx. In Excel, use Save As and choose .xlsx or CSV for older files.' },
+    ],
+  },
+  'cover-letter-builder': {
+    tagline: 'Write a tailored cover letter in minutes and download it as a PDF.',
+    privacy: 'Made on your device. Your details stay in this browser only.',
+    steps: ['Add your details and the job', 'Say why you and why them', 'Edit the letter and download the PDF'],
+    faq: [
+      { q: 'Can I edit the letter?', a: 'Yes. Type straight into the letter. Your edits stay until you press Reset.' },
+      { q: 'How long should a cover letter be?', a: 'Three to four short paragraphs on one page. Recruiters skim, so lead with your strongest point.' },
+      { q: 'Should I send the same letter everywhere?', a: 'No. Change the company, role and the “why this company” line for every application. That’s what gets noticed.' },
+    ],
+  },
+  'discount-calculator': {
+    tagline: 'Find the sale price, your savings and the real % off on stacked discounts.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Enter the price and discount', 'Add an extra bank or coupon discount', 'See what you pay and save'],
+    faq: [
+      { q: 'Is 40% + 10% off the same as 50% off?', a: 'No. The 10% applies to the already-reduced price, so it’s 46% off in total.' },
+      { q: 'How do I find the % off from the price I paid?', a: 'Fill in “price you’re actually paying” and we show the real discount.' },
+      { q: 'Does it include GST?', a: 'Use the price shown on the tag. In India, retail MRP already includes GST.' },
+    ],
+  },
+  'inflation-calculator': {
+    tagline: 'See what things will cost in the future, or what your money will be worth.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Enter an amount', 'Set inflation and years', 'See the future cost or value'],
+    faq: [
+      { q: 'What inflation rate should I use?', a: 'India’s retail inflation has mostly been 4–7% a year. Education and healthcare often rise faster, around 8–10%.' },
+      { q: 'Why does this matter for savings?', a: 'If your savings earn less than inflation, they buy less each year even though the number grows.' },
+      { q: 'What’s the rule of 72?', a: 'Divide 72 by the inflation rate to get roughly how many years prices take to double. At 6%, that’s about 12 years.' },
+    ],
+  },
+  'savings-goal-calculator': {
+    tagline: 'Find how much to save each month to reach a goal on time.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Enter your goal and deadline', 'Add what you’ve saved and expected return', 'See your monthly saving'],
+    faq: [
+      { q: 'Which return should I pick?', a: 'For goals under 3 years, use savings or FD/RD rates. Equity funds can earn more over long periods but can also fall.' },
+      { q: 'Why add inflation?', a: 'A ₹3 lakh bike today may cost more in two years. Tick the inflation box to plan for that.' },
+      { q: 'How do I stick to it?', a: 'Set up an RD or auto-debit on salary day so the money moves before you can spend it.' },
+    ],
+  },
+  'unit-price-comparison': {
+    tagline: 'Compare pack sizes and offers to find the cheapest per kg, litre or piece.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Add each option’s price and size', 'Mix g and kg or ml and litres freely', 'See the best value'],
+    faq: [
+      { q: 'Can I compare grams with kilograms?', a: 'Yes. Weights and volumes are converted, so 500 g and 2 kg compare directly.' },
+      { q: 'Is the biggest pack always cheapest?', a: 'Often, but not always. Offers and small packs sometimes beat it, which is why it’s worth checking.' },
+      { q: 'What about things that expire?', a: 'Cheapest per kg only helps if you use it all before it goes bad.' },
+    ],
+  },
+  'split-bill-calculator': {
+    tagline: 'Split a restaurant bill with tip between friends.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Enter the bill and number of people', 'Add a tip or discount', 'See each person’s share'],
+    faq: [
+      { q: 'Is service charge compulsory?', a: 'No. In India, restaurants can’t force service charge. You can ask for it to be removed.' },
+      { q: 'Why round up?', a: 'Rounding to ₹10 makes UPI and cash easier. Any extra can go to the tip.' },
+      { q: 'What about a trip with many expenses?', a: 'Use the Expense Splitter. It tracks who paid what and settles up with the fewest payments.' },
+    ],
+  },
+  'notice-period-and-leave-calculator': {
+    tagline: 'Find your last working day, and the effect of leave and notice buyout.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Enter your resignation date and notice period', 'Add leave to adjust', 'See your last working day and buyout'],
+    faq: [
+      { q: 'Is the resignation day counted?', a: 'Usually yes, but check your policy. Untick the box if your company starts counting the next day.' },
+      { q: 'Can I adjust leave against notice?', a: 'Some companies allow it, many don’t. Check your offer letter or HR policy.' },
+      { q: 'How is buyout worked out?', a: 'Often basic pay for the days you leave early. Some companies use gross pay, so confirm with HR.' },
+    ],
+  },
 };
 
 const TYPE_LINE: Record<ToolType, string> = {

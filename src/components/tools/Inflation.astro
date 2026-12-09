@@ -1,0 +1,42 @@
+<section class="work plate" aria-label="Inflation calculator" id="inf">
+  <div class="mt-seg" role="group" aria-label="Direction">
+    <button class="chip" type="button" data-im="future" aria-pressed="true">What it will cost later</button>
+    <button class="chip" type="button" data-im="value" aria-pressed="false">What money will be worth later</button>
+  </div>
+  <div class="tx" style="margin-top:16px">
+    <div class="tx-in">
+      <label id="in-al">Cost today (₹)<input class="field" id="in-a" type="number" min="0" step="1000" inputmode="numeric" value="1000000" /></label>
+      <div class="two">
+        <label>Inflation (% a year)<input class="field" id="in-r" type="number" min="0" max="50" step="0.1" inputmode="decimal" value="6" /></label>
+        <label>Years<input class="field" id="in-y" type="number" min="1" max="60" inputmode="numeric" value="15" /></label>
+      </div>
+      <p class="tx-note">India’s retail (CPI) inflation has mostly been 4–7% a year over the last decade. Education and healthcare often rise faster, around 8–10%.</p>
+    </div>
+    <div class="tx-out" id="in-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const inr = (v: number) => '₹' + Math.round(v).toLocaleString('en-IN');
+  let mode = 'future', used = true;
+  function draw() {
+    const out = $('in-out'), A = +$('in-a').value, r = +$('in-r').value / 100, y = Math.round(+$('in-y').value);
+    $('in-al').firstChild!.textContent = mode === 'future' ? 'Cost today (₹)' : 'Amount of money (₹)';
+    if (!(A > 0) || !(y >= 1) || !(r >= 0)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter an amount, rate and years.</p></div>'; return; }
+    const f = Math.pow(1 + r, y);
+    const rows = [5, 10, 15, 20, 25, 30].filter((n) => n <= Math.max(y, 5)).map((n) => `<tr><td>${n}</td><td>${inr(mode === 'future' ? A * Math.pow(1 + r, n) : A / Math.pow(1 + r, n))}</td></tr>`).join('');
+    out.innerHTML = mode === 'future'
+      ? `<div class="tx-card win"><h3>In ${y} years it will cost about</h3><div class="amt">${inr(A * f)}</div><small>${(+f.toFixed(2))}× today’s price at ${(r * 100).toFixed(1)}% a year</small></div>
+         <p class="tx-note">Prices double in about ${r > 0 ? (Math.log(2) / Math.log(1 + r)).toFixed(1) : '—'} years at this rate. Plan your savings for the future cost, not today’s.</p>`
+      : `<div class="tx-card win"><h3>${inr(A)} in ${y} years will buy what</h3><div class="amt">${inr(A / f)}</div><small>buys today, at ${(r * 100).toFixed(1)}% inflation</small></div>
+         <p class="tx-note">That’s ${Math.round((1 - 1 / f) * 100)}% less buying power. Money kept as cash or in a savings account earning less than inflation loses value.</p>`;
+    out.innerHTML += `<div class="emi-tbl"><table class="tx-break"><thead><tr><th>Years</th><th>${mode === 'future' ? 'Future cost' : 'Worth in today’s money'}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    if (!used) { recordUse('inflation-calculator'); used = true; }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-im]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.im!; document.querySelectorAll('[data-im]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw();
+  }));
+  $('inf').addEventListener('input', draw);
+  draw(); used = false;
+</script>

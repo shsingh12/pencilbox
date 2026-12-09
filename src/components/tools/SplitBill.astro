@@ -1,0 +1,38 @@
+<section class="work plate" aria-label="Split bill calculator" id="sb">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Bill amount (₹)<input class="field" id="sb-b" type="number" min="0" step="0.01" inputmode="decimal" value="3480" style="font-size:22px" /></label>
+      <label>Number of people<input class="field" id="sb-n" type="number" min="1" max="100" inputmode="numeric" value="4" /></label>
+      <div class="two">
+        <label>Tip<select class="field" id="sb-t"><option value="0">No tip</option><option value="5">5%</option><option value="10" selected>10%</option><option value="15">15%</option><option value="c">Custom ₹</option></select></label>
+        <label id="sb-tcw" hidden>Tip (₹)<input class="field" id="sb-tc" type="number" min="0" inputmode="decimal" value="300" /></label>
+      </div>
+      <label>Discount or coupon (₹, optional)<input class="field" id="sb-d" type="number" min="0" inputmode="decimal" placeholder="0" /></label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="sb-r" checked /> Round each share up to the nearest ₹10</label>
+      <p class="tx-note">Service charge on restaurant bills in India is optional. You can ask for it to be removed. For a trip with many expenses, use the Expense Splitter.</p>
+    </div>
+    <div class="tx-out" id="sb-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const inr = (v: number) => '₹' + (+v.toFixed(2)).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  let used = true;
+  function draw() {
+    const out = $('sb-out'), B = +$('sb-b').value, n = Math.round(+$('sb-n').value), t = $<HTMLSelectElement>('sb-t').value, D = +$('sb-d').value || 0;
+    $('sb-tcw').hidden = t !== 'c';
+    if (!(B > 0) || !(n >= 1)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter the bill and number of people.</p></div>'; return; }
+    const base = Math.max(0, B - D), tip = t === 'c' ? +$('sb-tc').value || 0 : (base * +t) / 100, total = base + tip, each = total / n;
+    const rounded = $('sb-r').checked ? Math.ceil(each / 10) * 10 : each, extra = rounded * n - total;
+    const text = `Bill ${inr(total)} split ${n} ways: ${inr(rounded)} each`;
+    out.innerHTML = `<div class="tx-card win"><h3>Each person pays</h3><div class="amt">${inr(rounded)}</div><small>${rounded !== each ? `exact share ${inr(each)}` : `${n} people`}</small></div>
+      <div class="tx-cards"><div class="tx-card"><h3>Total with tip</h3><div class="amt" style="font-size:22px">${inr(total)}</div><small>${tip ? `incl. ${inr(tip)} tip` : 'no tip'}</small></div>
+      <div class="tx-card"><h3>${extra > 0 ? 'Extra from rounding' : 'Collected'}</h3><div class="amt" style="font-size:22px">${inr(extra > 0 ? extra : rounded * n)}</div>${extra > 0 ? '<small>add it to the tip, or keep it</small>' : ''}</div></div>
+      <button class="btn" type="button" id="sb-copy" style="justify-self:start">Copy for the group</button>`;
+    $<HTMLButtonElement>('sb-copy').onclick = async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(text); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Couldn’t copy'; } setTimeout(() => (b.textContent = 'Copy for the group'), 1500); };
+    if (!used) { recordUse('split-bill-calculator'); used = true; }
+  }
+  $('sb').addEventListener('input', draw); $('sb').addEventListener('change', draw);
+  draw(); used = false;
+</script>

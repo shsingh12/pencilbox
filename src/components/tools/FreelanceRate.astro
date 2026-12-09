@@ -1,0 +1,54 @@
+<section class="work plate" aria-label="Freelance rate calculator" id="fr">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Take-home pay you want, per month (₹)<input class="field" id="fl-want" type="number" min="0" step="1000" inputmode="numeric" value="80000" /></label>
+      <label>Business costs per month (₹)<input class="field" id="fl-cost" type="number" min="0" step="500" inputmode="numeric" value="8000" /></label>
+      <p class="tx-note" style="margin-top:-6px">Laptop, software, internet, co-working, health insurance, accountant.</p>
+      <div class="two">
+        <label>Billable hours a day<input class="field" id="fl-hrs" type="number" min="1" max="16" step="0.5" inputmode="decimal" value="6" /></label>
+        <label>Working days a week<input class="field" id="fl-days" type="number" min="1" max="7" inputmode="numeric" value="5" /></label>
+      </div>
+      <div class="two">
+        <label>Weeks off a year<input class="field" id="fl-off" type="number" min="0" max="40" inputmode="numeric" value="6" /></label>
+        <label>Time not billed (%)<input class="field" id="fl-nb" type="number" min="0" max="90" inputmode="numeric" value="25" /></label>
+      </div>
+      <p class="tx-note">Holidays, sick days and gaps between projects count as weeks off. Time not billed is admin, pitching and learning.</p>
+      <details>
+        <summary>Tax and profit</summary>
+        <div class="two" style="margin-top:10px">
+          <label>Set aside for income tax (%)<input class="field" id="fl-tax" type="number" min="0" max="50" inputmode="numeric" value="10" /></label>
+          <label>Profit or savings buffer (%)<input class="field" id="fl-buf" type="number" min="0" max="100" inputmode="numeric" value="10" /></label>
+        </div>
+        <p class="tx-note">Under the presumptive scheme (Section 44ADA), many professionals are taxed on 50% of receipts. Ask a CA what fits you.</p>
+      </details>
+    </div>
+    <div class="tx-out" id="fl-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const inr = (v: number) => '₹' + Math.round(v).toLocaleString('en-IN');
+  const nice = (v: number) => (v < 1000 ? Math.ceil(v / 50) * 50 : v < 10000 ? Math.ceil(v / 100) * 100 : Math.ceil(v / 500) * 500);
+  let used = true;
+  function draw() {
+    const out = $('fl-out'), v = (id: string) => +$(id).value || 0;
+    const want = v('fl-want'), cost = v('fl-cost'), hrs = v('fl-hrs'), days = v('fl-days'), off = v('fl-off'), nb = v('fl-nb'), tax = v('fl-tax'), buf = v('fl-buf');
+    if (!(want > 0) || !(hrs > 0) || !(days > 0) || off >= 52 || nb >= 100 || tax + buf >= 100) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Fill in your target pay and working time.</p></div>'; return; }
+    const yearNeed = ((want + cost) * 12) / (1 - (tax + buf) / 100);
+    const billH = (52 - off) * days * hrs * (1 - nb / 100), rate = yearNeed / billH;
+    const dayRate = rate * hrs, monthRev = yearNeed / 12;
+    out.innerHTML = `<div class="tx-card win"><h3>Charge at least</h3><div class="amt">${inr(nice(rate))}<span style="font-size:.45em"> / hour</span></div><small>exact: ${inr(rate)}</small></div>
+      <div class="tx-cards"><div class="tx-card"><h3>Day rate</h3><div class="amt" style="font-size:24px">${inr(nice(dayRate))}</div><small>${hrs} billable hours</small></div>
+      <div class="tx-card"><h3>Bill each month</h3><div class="amt" style="font-size:24px">${inr(monthRev)}</div><small>average over the year</small></div></div>
+      <div class="mt-steps"><h3>How it adds up</h3>
+        <div>Yearly need: (${inr(want)} pay + ${inr(cost)} costs) × 12 = ${inr((want + cost) * 12)}</div>
+        <div>Grossed up for ${tax}% tax and ${buf}% buffer: <b>${inr(yearNeed)}</b></div>
+        <div>Billable hours: ${52 - off} weeks × ${days} days × ${hrs} h × ${100 - nb}% = <b>${Math.round(billH).toLocaleString('en-IN')} h</b></div>
+        <div>Rate = ${inr(yearNeed)} ÷ ${Math.round(billH).toLocaleString('en-IN')} h = <b>${inr(rate)}/h</b></div></div>
+      <p class="tx-note">This is your floor. Price above it for rush work, specialist skills or clients who get lots of value. Projects: estimate hours × rate, then add 15–25% for changes. If you cross ₹20 lakh a year in services, you’ll generally need GST registration, and GST is charged on top.</p>`;
+    if (!used) { recordUse('freelance-rate-calculator'); used = true; }
+  }
+  $('fr').addEventListener('input', draw);
+  draw(); used = false;
+</script>

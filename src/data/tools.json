@@ -1066,7 +1066,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "File in, file out",
-  "icon": null
+  "icon": "csv"
  },
  {
   "name": "GST Calculator",
@@ -1142,7 +1142,7 @@
   "status": "New",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "ratios"
  },
  {
   "name": "NPV / IRR Calculator",
@@ -1282,7 +1282,7 @@
   "status": "New",
   "pr": "P1",
   "type": "Maker",
-  "icon": null
+  "icon": "coverletter"
  },
  {
   "name": "Caption Formatter",
@@ -1342,7 +1342,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "freelance"
  },
  {
   "name": "Purchase Order Generator",
@@ -2410,7 +2410,7 @@
   "status": "Existing",
   "pr": "P2",
   "type": "Calculator",
-  "icon": null
+  "icon": "discount"
  },
  {
   "name": "Inflation Calculator",
@@ -2422,7 +2422,7 @@
   "status": "Existing",
   "pr": "P2",
   "type": "Calculator",
-  "icon": null
+  "icon": "inflation"
  },
  {
   "name": "Savings Goal Calculator",
@@ -2434,7 +2434,7 @@
   "status": "Existing",
   "pr": "P2",
   "type": "Calculator",
-  "icon": null
+  "icon": "piggy"
  },
  {
   "name": "Split Bill Calculator",
@@ -2446,7 +2446,7 @@
   "status": "Existing",
   "pr": "P2",
   "type": "Calculator",
-  "icon": null
+  "icon": "splitbill"
  },
  {
   "name": "Unit Price Comparison",
@@ -2458,7 +2458,7 @@
   "status": "Existing",
   "pr": "P2",
   "type": "Calculator",
-  "icon": null
+  "icon": "unitprice"
  },
  {
   "name": "Timeline Maker",
@@ -2518,7 +2518,7 @@
   "status": "New",
   "pr": "P2",
   "type": "Calculator",
-  "icon": null
+  "icon": "notice"
  },
  {
   "name": "Offer Letter / Experience Letter Template",

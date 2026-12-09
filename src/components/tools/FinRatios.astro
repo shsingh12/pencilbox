@@ -1,0 +1,74 @@
+<section class="work plate" aria-label="Financial ratio calculator" id="frc">
+  <style is:global>
+    .fr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+    .fr-grid label{display:grid;gap:4px;font-size:13px}
+    .fr-sec{font:800 15px var(--display);margin-top:4px}
+    .fr-tbl td:nth-child(2){font-weight:800;white-space:nowrap}
+    .fr-tbl td:last-child{text-align:left;font-size:13px;color:var(--ink-muted)}
+  </style>
+  <div class="tx">
+    <div class="tx-in">
+      <p class="tx-note">Fill what you have. Each ratio appears once its numbers are in. Use the same unit throughout (₹, ₹ lakh or ₹ crore).</p>
+      <div class="fr-sec">Profit and loss</div>
+      <div class="fr-grid">
+        <label>Revenue (sales)<input class="field" data-r="rev" inputmode="decimal" value="1200" /></label>
+        <label>Cost of goods sold<input class="field" data-r="cogs" inputmode="decimal" value="720" /></label>
+        <label>Operating profit (EBIT)<input class="field" data-r="ebit" inputmode="decimal" value="180" /></label>
+        <label>Interest expense<input class="field" data-r="int" inputmode="decimal" value="30" /></label>
+        <label>Net profit<input class="field" data-r="np" inputmode="decimal" value="110" /></label>
+      </div>
+      <div class="fr-sec">Balance sheet</div>
+      <div class="fr-grid">
+        <label>Current assets<input class="field" data-r="ca" inputmode="decimal" value="500" /></label>
+        <label>Inventory<input class="field" data-r="inv" inputmode="decimal" value="180" /></label>
+        <label>Cash and bank<input class="field" data-r="cash" inputmode="decimal" value="90" /></label>
+        <label>Debtors (receivables)<input class="field" data-r="rec" inputmode="decimal" value="150" /></label>
+        <label>Current liabilities<input class="field" data-r="cl" inputmode="decimal" value="300" /></label>
+        <label>Total assets<input class="field" data-r="ta" inputmode="decimal" value="1500" /></label>
+        <label>Total debt (loans)<input class="field" data-r="debt" inputmode="decimal" value="400" /></label>
+        <label>Shareholders’ equity<input class="field" data-r="eq" inputmode="decimal" value="800" /></label>
+      </div>
+      <button class="chip" type="button" id="fr-clear" style="justify-self:start;background:#fff">Clear all</button>
+    </div>
+    <div class="tx-out" id="fr-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const root = document.getElementById('frc')!, out = document.getElementById('fr-out')!;
+  type R = Record<string, number>;
+  const x = (v: number) => `${(+v.toFixed(2)).toLocaleString('en-IN')}`;
+  const pc = (v: number) => `${(+(v * 100).toFixed(1)).toLocaleString('en-IN')}%`;
+  // [group, name, needs, formula text, compute, format, what it means]
+  const RAT: [string, string, string[], string, (r: R) => number, (v: number) => string, (v: number) => string][] = [
+    ['Liquidity', 'Current ratio', ['ca', 'cl'], 'Current assets ÷ current liabilities', (r) => r.ca / r.cl, x, (v) => (v < 1 ? 'Below 1: short-term bills exceed short-term assets' : v < 1.5 ? 'Tight but workable' : 'Comfortable; around 1.5–2 is common')],
+    ['Liquidity', 'Quick ratio', ['ca', 'inv', 'cl'], '(Current assets − inventory) ÷ current liabilities', (r) => (r.ca - r.inv) / r.cl, x, (v) => (v < 1 ? 'Relies on selling stock to pay bills' : 'Can pay bills without selling stock')],
+    ['Liquidity', 'Cash ratio', ['cash', 'cl'], 'Cash ÷ current liabilities', (r) => r.cash / r.cl, x, () => 'Share of short-term bills payable from cash today'],
+    ['Profitability', 'Gross margin', ['rev', 'cogs'], '(Revenue − COGS) ÷ revenue', (r) => (r.rev - r.cogs) / r.rev, pc, () => 'Kept from each ₹1 of sales after direct costs'],
+    ['Profitability', 'Operating margin', ['ebit', 'rev'], 'EBIT ÷ revenue', (r) => r.ebit / r.rev, pc, () => 'Profit from core operations per ₹1 of sales'],
+    ['Profitability', 'Net margin', ['np', 'rev'], 'Net profit ÷ revenue', (r) => r.np / r.rev, pc, () => 'Bottom-line profit per ₹1 of sales'],
+    ['Profitability', 'Return on assets (ROA)', ['np', 'ta'], 'Net profit ÷ total assets', (r) => r.np / r.ta, pc, () => 'How well assets turn into profit'],
+    ['Profitability', 'Return on equity (ROE)', ['np', 'eq'], 'Net profit ÷ equity', (r) => r.np / r.eq, pc, () => 'Return earned on owners’ money'],
+    ['Leverage', 'Debt to equity', ['debt', 'eq'], 'Total debt ÷ equity', (r) => r.debt / r.eq, x, (v) => (v > 2 ? 'Heavily borrowed' : v > 1 ? 'More debt than equity' : 'Moderate borrowing')],
+    ['Leverage', 'Interest coverage', ['ebit', 'int'], 'EBIT ÷ interest expense', (r) => r.ebit / r.int, (v) => `${x(v)}×`, (v) => (v < 1.5 ? 'Risky: profit barely covers interest' : v < 3 ? 'Okay' : 'Interest is well covered')],
+    ['Efficiency', 'Asset turnover', ['rev', 'ta'], 'Revenue ÷ total assets', (r) => r.rev / r.ta, (v) => `${x(v)}×`, () => 'Sales made for each ₹1 of assets'],
+    ['Efficiency', 'Inventory turnover', ['cogs', 'inv'], 'COGS ÷ inventory', (r) => r.cogs / r.inv, (v) => `${x(v)}×`, (v) => `Stock sells through in about ${Math.round(365 / v)} days`],
+    ['Efficiency', 'Debtor days', ['rec', 'rev'], 'Debtors ÷ revenue × 365', (r) => (r.rec / r.rev) * 365, (v) => `${Math.round(v)} days`, () => 'Average time customers take to pay'],
+  ];
+  let used = true;
+  function draw() {
+    const r: R = {};
+    root.querySelectorAll<HTMLInputElement>('[data-r]').forEach((i) => { const v = i.value.trim().replace(/,/g, ''); if (v !== '' && Number.isFinite(+v)) r[i.dataset.r!] = +v; });
+    const rows = RAT.filter(([, , need]) => need.every((k) => k in r));
+    const groups = [...new Set(rows.map((x) => x[0]))];
+    if (!rows.length) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter a few numbers to see ratios.</p></div>'; return; }
+    out.innerHTML = groups.map((g) => `<div class="emi-tbl"><table class="tx-break fr-tbl"><thead><tr><th>${g}</th><th></th><th></th></tr></thead><tbody>${rows.filter((x) => x[0] === g).map(([, name, need, f, calc, fmt, mean]) => {
+      const v = calc(r), ok = Number.isFinite(v);
+      return `<tr><td>${name}<br><small style="color:var(--ink-muted);font-weight:600">${f}</small></td><td>${ok ? fmt(v) : '—'}</td><td>${ok ? mean(v) : 'Can’t divide by zero'}</td></tr>`; }).join('')}</tbody></table></div>`).join('') +
+      `<p class="tx-note">Healthy ranges differ a lot by industry. Compare with past years and with similar companies, not with a fixed number.</p>`;
+    if (!used) { recordUse('financial-ratio-calculator'); used = true; }
+  }
+  document.getElementById('fr-clear')!.addEventListener('click', () => { root.querySelectorAll<HTMLInputElement>('[data-r]').forEach((i) => (i.value = '')); draw(); });
+  root.addEventListener('input', draw);
+  draw(); used = false;
+</script>

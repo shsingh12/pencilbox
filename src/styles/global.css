@@ -98,3 +98,5 @@ label{font-weight:800;font-size:14px}
 .mt-frac>span:first-child{border-bottom:2px solid currentColor;padding:0 3px}
 .mt-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;align-items:end}
 .mt-row label{display:grid;gap:4px;font-size:13px}
+.es-x{min-width:44px;min-height:44px;border:0;border-radius:12px;background:#fff;font-weight:800;cursor:pointer}
+.es-x:disabled{opacity:.35;cursor:default}

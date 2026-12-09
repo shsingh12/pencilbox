@@ -1,0 +1,54 @@
+<section class="work plate" aria-label="Unit price comparison" id="up">
+  <style is:global>
+    .up-row{display:grid;grid-template-columns:1.2fr .9fr .8fr .8fr auto;gap:8px;align-items:end;background:rgba(255,255,255,.7);border-radius:var(--r-md);padding:10px}
+    .up-row label{display:grid;gap:4px;font-size:12px}
+    .up-row .field{min-height:44px;padding:8px 10px}
+    @media(max-width:560px){.up-row{grid-template-columns:1fr 1fr 1fr}.up-row .nm{grid-column:1/-1}}
+    .up-best{outline:3px solid var(--ok)}
+  </style>
+  <div class="tx">
+    <div class="tx-in">
+      <div id="up-rows" style="display:grid;gap:10px"></div>
+      <button class="chip" type="button" id="up-add" style="justify-self:start;background:#fff">+ Add option</button>
+      <p class="tx-note">Compare pack sizes, like 1 kg vs 5 kg, or a family pack vs two small ones. Weights and volumes are converted for you.</p>
+    </div>
+    <div class="tx-out" id="up-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const U: Record<string, [string, number]> = { g: ['w', 1], kg: ['w', 1000], ml: ['v', 1], l: ['v', 1000], pc: ['c', 1] };
+  const BASE = { w: ['kg', 1000], v: ['litre', 1000], c: ['piece', 1] } as const;
+  type O = { n: string; p: string; q: string; u: string };
+  let opts: O[] = [{ n: 'Small pack', p: '120', q: '500', u: 'g' }, { n: 'Big pack', p: '399', q: '2', u: 'kg' }, { n: 'Offer: 2 × 1 kg', p: '430', q: '2', u: 'kg' }];
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const inr = (v: number) => '₹' + (+v.toFixed(2)).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  let used = true;
+  function rows() {
+    $('up-rows').innerHTML = opts.map((o, i) => `<div class="up-row" data-i="${i}">
+      <label class="nm">Option<input class="field" data-k="n" value="${esc(o.n)}" /></label>
+      <label>Price ₹<input class="field" data-k="p" inputmode="decimal" value="${esc(o.p)}" /></label>
+      <label>Quantity<input class="field" data-k="q" inputmode="decimal" value="${esc(o.q)}" /></label>
+      <label>Unit<select class="field" data-k="u">${Object.keys(U).map((u) => `<option ${o.u === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
+      <button class="es-x" type="button" data-del aria-label="Remove option" ${opts.length <= 2 ? 'disabled' : ''}>✕</button></div>`).join('');
+  }
+  function draw() {
+    const out = $('up-out');
+    const vals = opts.map((o, i) => { const p = +o.p, q = +o.q, [dim, f] = U[o.u]; return p > 0 && q > 0 ? { i, dim, per: (p / (q * f)) * BASE[dim as 'w'][1] } : null; }).filter(Boolean) as { i: number; dim: string; per: number }[];
+    document.querySelectorAll('.up-row').forEach((r) => r.classList.remove('up-best'));
+    if (vals.length < 2) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Fill in price and quantity for at least two options.</p></div>'; return; }
+    const dims = new Set(vals.map((v) => v.dim));
+    if (dims.size > 1) { out.innerHTML = '<div class="tx-card"><p class="mt-err">Mixed units: compare weight with weight, or volume with volume.</p></div>'; return; }
+    const dim = vals[0].dim as 'w' | 'v' | 'c', sorted = [...vals].sort((a, b) => a.per - b.per), best = sorted[0], worst = sorted[sorted.length - 1];
+    document.querySelector(`.up-row[data-i="${best.i}"]`)?.classList.add('up-best');
+    out.innerHTML = `<div class="tx-card win"><h3>Best value</h3><div class="amt" style="font-size:28px">${esc(opts[best.i].n || 'Option ' + (best.i + 1))}</div><small>${inr(best.per)} per ${BASE[dim][0]}${worst.per > best.per ? `, ${Math.round((1 - best.per / worst.per) * 100)}% cheaper than the costliest` : ''}</small></div>
+      <div class="emi-tbl"><table class="tx-break"><thead><tr><th>Option</th><th>Per ${BASE[dim][0]}</th></tr></thead><tbody>${sorted.map((v) => `<tr><td>${esc(opts[v.i].n || 'Option ' + (v.i + 1))}</td><td>${inr(v.per)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="tx-note">Cheapest per ${BASE[dim][0]} only helps if you’ll use it all before it spoils or expires.</p>`;
+    if (!used) { recordUse('unit-price-comparison'); used = true; }
+  }
+  $('up-rows').addEventListener('input', (e) => { const el = e.target as HTMLInputElement, r = el.closest<HTMLElement>('.up-row'); if (!r) return; (opts[+r.dataset.i!] as any)[el.dataset.k!] = el.value; draw(); });
+  $('up-rows').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-del]'); if (!b || opts.length <= 2) return; opts.splice(+b.closest<HTMLElement>('.up-row')!.dataset.i!, 1); rows(); draw(); });
+  $('up-add').addEventListener('click', () => { opts.push({ n: `Option ${opts.length + 1}`, p: '', q: '', u: opts[0]?.u || 'g' }); rows(); draw(); });
+  rows(); draw(); used = false;
+</script>

@@ -1,0 +1,50 @@
+<section class="work plate" aria-label="Notice period and leave calculator" id="np">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Resignation date<input class="field" id="np-r" type="date" /></label>
+      <div class="two">
+        <label>Notice period<input class="field" id="np-n" type="number" min="0" max="365" inputmode="numeric" value="60" /></label>
+        <label>in<select class="field" id="np-u"><option value="d">Days</option><option value="m">Months</option></select></label>
+      </div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="np-inc" checked /> Resignation day counts as day 1</label>
+      <details open>
+        <summary>Shorten it with leave or buyout</summary>
+        <div class="two" style="margin-top:10px">
+          <label>Leave balance to adjust (days)<input class="field" id="np-l" type="number" min="0" max="200" inputmode="numeric" value="0" /></label>
+          <label>Monthly basic salary (₹, for buyout)<input class="field" id="np-s" type="number" min="0" step="1000" inputmode="numeric" placeholder="optional" /></label>
+        </div>
+        <label style="margin-top:10px">Want to leave on<input class="field" id="np-w" type="date" /></label>
+        <p class="tx-note">Whether leave can be set off against notice, and whether buyout uses basic or gross pay, depends on your offer letter and company policy.</p>
+      </details>
+    </div>
+    <div class="tx-out" id="np-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { parse, iso, today, pretty, short, addMonths, plural, DAY } from '../../scripts/dates';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const inr = (v: number) => '₹' + Math.round(v).toLocaleString('en-IN');
+  $('np-r').value = iso(today());
+  let used = true;
+  function draw() {
+    const out = $('np-out'), r = parse($('np-r').value), n = Math.round(+$('np-n').value), u = $<HTMLSelectElement>('np-u').value, inc = $('np-inc').checked;
+    if (r === null || !(n >= 0)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Pick your resignation date and notice period.</p></div>'; return; }
+    // Last working day: day 1 is the resignation day (or the next day)
+    const start = inc ? r : r + DAY;
+    const lwd = u === 'd' ? start + (n - 1) * DAY : addMonths(start, n) - DAY;
+    const days = Math.round((lwd - start) / DAY) + 1, leave = Math.min(+$('np-l').value || 0, days), early = lwd - leave * DAY;
+    const want = parse($('np-w').value), sal = +$('np-s').value;
+    let buy = '';
+    if (want !== null && want < early) {
+      const gap = Math.round((early - want) / DAY), cost = sal > 0 ? (sal * 12 / 365) * gap : 0;
+      buy = `<div class="tx-card"><h3>To leave on ${new Date(want).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })}</h3><div class="amt" style="font-size:24px">${plural(gap, 'day')} short</div><small>${sal > 0 ? `Buyout about ${inr(cost)} at basic × 12 ÷ 365 a day` : 'Add your monthly basic to estimate the buyout'}</small></div>`;
+    } else if (want !== null) buy = `<p class="tx-note">${short(want)} is on or after your last day, so no buyout is needed.</p>`;
+    out.innerHTML = `<div class="tx-card win"><h3>Last working day</h3><div class="amt" style="font-size:clamp(22px,4vw,30px)">${pretty(lwd)}</div><small>${plural(days, 'day')} of notice from ${short(start)}</small></div>
+      ${leave ? `<div class="tx-card"><h3>With ${plural(leave, 'day')} of leave adjusted</h3><div class="amt" style="font-size:24px">${pretty(early)}</div></div>` : ''}${buy}
+      <div class="mt-steps"><h3>Before you go</h3><div>Get the resignation acceptance and last working day in writing</div><div>Hand over work and return company assets</div><div>Ask HR for your relieving and experience letters, and the full and final settlement date</div><div>Update your PF details or transfer your EPF to the new employer</div></div>`;
+    if (!used) { recordUse('notice-period-and-leave-calculator'); used = true; }
+  }
+  $('np').addEventListener('input', draw); $('np').addEventListener('change', draw);
+  draw(); used = false;
+</script>
