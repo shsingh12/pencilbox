@@ -194,7 +194,7 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
       .feedback{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin-top:28px;font-weight:800}
       .rel{margin-top:40px}
       .rel .plate{padding:20px}
-      .rel .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+      @media(min-width:431px){.rel .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
     </style>
 
     <nav class="crumbs" aria-label="Breadcrumb">

@@ -14,7 +14,7 @@ export const CONTENT: Record<string, Content> = {
     privacy: 'Runs on your device. Your photo is never uploaded.',
     steps: ['Pick your exam and what you’re uploading', 'Add your photo and crop it', 'Download a JPG inside the KB limit'],
     faq: [
-      { q: 'Which exams are covered?', a: 'SSC, UPSC, NEET UG and JEE Main, using the sizes in their 2026 notices. Pick Custom and type the numbers for any other form.' },
+      { q: 'Which exams are covered?', a: 'SSC, UPSC, NEET UG, JEE Main, CUET UG, bank exams (IBPS, SBI), railways (RRB), GATE, CTET and CAT, using sizes from their latest notices. Pick Custom and type the numbers for any other form.' },
       { q: 'Are these sizes official?', a: 'They follow the 2026 notices as reported by coaching sites that quote them. Rules change every year, so always check your exam’s current notice. Every number is editable.' },
       { q: 'My file is below the minimum KB. What happens?', a: 'We add invisible padding inside the JPG so it reaches the minimum. The picture doesn’t change.' },
       { q: 'What does “Clean up signature” do?', a: 'It turns grey paper white and makes the ink darker, which helps a phone photo of a signature look like a scan.' },
