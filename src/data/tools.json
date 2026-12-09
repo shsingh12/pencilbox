@@ -646,7 +646,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "roman"
  },
  {
   "name": "Exam Countdown",
@@ -880,7 +880,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "fraction"
  },
  {
   "name": "GCD & LCM Calculator",
@@ -892,7 +892,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "hcf"
  },
  {
   "name": "Graph Plotter",
@@ -916,7 +916,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "log"
  },
  {
   "name": "Medical Abbreviation Lookup",
@@ -952,7 +952,7 @@
   "status": "New",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "beaker"
  },
  {
   "name": "Number Base Converter",
@@ -964,7 +964,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "binary"
  },
  {
   "name": "Percentile Calculator",
@@ -976,7 +976,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "percentile"
  },
  {
   "name": "Quadratic Equation Solver",
@@ -988,7 +988,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "parabola"
  },
  {
   "name": "Resistor Colour Code Calculator",
@@ -1000,7 +1000,7 @@
   "status": "New",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "resistor"
  },
  {
   "name": "Standard Deviation Calculator",
@@ -1014,7 +1014,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "bellcurve"
  },
  {
   "name": "Truth Table & Logic Gate Generator",
@@ -1026,7 +1026,7 @@
   "status": "New",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "logicgate"
  },
  {
   "name": "Amount in Words (Cheque Writer)",
@@ -1180,7 +1180,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "interest"
  },
  {
   "name": "Voice Recorder",

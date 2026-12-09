@@ -847,6 +847,126 @@ export const CONTENT: Record<string, Content> = {
       { q: 'Is this legally checked?', a: 'It’s a standard template, not legal advice. Check terms like notice period and probation against your company policy.' },
     ],
   },
+  'fraction-calculator': {
+    tagline: 'Add, subtract, multiply and divide fractions with steps.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Type two fractions or mixed numbers', 'Pick +, −, × or ÷', 'See the simplest answer and the steps'],
+    faq: [
+      { q: 'How do I enter a mixed number like 2 ½?', a: 'Put 2 in the “whole” box, 1 on top and 2 at the bottom.' },
+      { q: 'Why do I need a common denominator?', a: 'To add or subtract, both fractions must have the same bottom number. We use the smallest one (the LCD) so the steps stay small.' },
+      { q: 'Can it turn a decimal into a fraction?', a: 'Yes. Choose “Decimal to fraction”. For repeating decimals like 0.333 it also shows the closest simple fraction, 1/3.' },
+    ],
+  },
+  'gcd-and-lcm-calculator': {
+    tagline: 'Find the HCF (GCD) and LCM of up to 10 numbers, with prime factors.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Type your numbers', 'See HCF and LCM', 'Check the prime factors and Euclid’s steps'],
+    faq: [
+      { q: 'Is HCF the same as GCD?', a: 'Yes. Highest common factor (HCF) and greatest common divisor (GCD) are two names for the same thing.' },
+      { q: 'What does co-prime mean?', a: 'Two numbers are co-prime when their HCF is 1, like 8 and 15. They share no factor except 1.' },
+      { q: 'Does HCF × LCM = product work for three numbers?', a: 'No. That shortcut only works for exactly two numbers.' },
+    ],
+  },
+  'logarithm-calculator': {
+    tagline: 'Find log, ln and antilog in any base, with log-table values.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Type the number', 'Pick the base', 'See the answer and how it’s worked out'],
+    faq: [
+      { q: 'What’s the difference between log and ln?', a: 'log usually means base 10. ln is the natural log, base e (about 2.718).' },
+      { q: 'Why can’t I take the log of 0 or a negative number?', a: 'No power of a positive base gives 0 or a negative number, so the log isn’t defined there.' },
+      { q: 'What are characteristic and mantissa?', a: 'In log tables, the characteristic is the whole-number part and the mantissa is the decimal part. We show both for base 10.' },
+    ],
+  },
+  'number-base-converter': {
+    tagline: 'Convert between binary, octal, decimal and hexadecimal.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Type a number', 'Pick the base it’s in', 'See it in every base'],
+    faq: [
+      { q: 'How do I convert decimal to binary by hand?', a: 'Keep dividing by 2 and note each remainder. Read the remainders from bottom to top. We show these steps for numbers under 1,00,000.' },
+      { q: 'What do A to F mean in hex?', a: 'Hexadecimal needs 16 digits, so A to F stand for 10 to 15.' },
+      { q: 'Does it work with very large numbers?', a: 'Yes, up to 400 digits, with exact results.' },
+    ],
+  },
+  'percentile-calculator': {
+    tagline: 'Turn an exam rank into percentile and back, or find percentiles in a list of marks.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Pick exam rank or list of marks', 'Enter your numbers', 'See the percentile and the working'],
+    faq: [
+      { q: 'Is percentile the same as percentage?', a: 'No. 95 percentile means you did better than 95% of candidates. Your marks percentage can be quite different.' },
+      { q: 'How accurate is the rank from percentile?', a: 'It’s an estimate. Real ranks also depend on ties, shifts and category, so expect a range around it.' },
+      { q: 'Which method do you use for a list?', a: 'Percentile rank counts half of any tied scores. The Pth percentile uses the same method as Excel’s PERCENTILE.INC.' },
+    ],
+  },
+  'quadratic-equation-solver': {
+    tagline: 'Solve ax² + bx + c = 0 with the discriminant, steps and a graph.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Enter a, b and c', 'See the roots and discriminant', 'Check the steps and graph'],
+    faq: [
+      { q: 'What does the discriminant tell me?', a: 'D = b² − 4ac. If D is above 0 there are two real roots, if it’s 0 there’s one repeated root, and below 0 there are no real roots.' },
+      { q: 'Does it handle complex roots?', a: 'Yes. When D is negative it shows the two complex roots in the form p ± qi.' },
+      { q: 'Can I enter fractions?', a: 'Yes. Type values like 1/2 or −3/4 for a, b or c.' },
+    ],
+  },
+  'standard-deviation-calculator': {
+    tagline: 'Find standard deviation, variance and mean with full steps.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Paste your numbers', 'Pick sample or population', 'See SD, variance and steps'],
+    faq: [
+      { q: 'Sample or population: which should I use?', a: 'Use sample (n − 1) when your data is part of a bigger group. Use population (N) when you have every value.' },
+      { q: 'What does standard deviation mean?', a: 'It shows how spread out the numbers are from the mean. A small SD means values are close to the mean.' },
+      { q: 'What is variance?', a: 'Variance is the standard deviation squared. It’s the average of the squared differences from the mean.' },
+    ],
+  },
+  'roman-numeral-converter': {
+    tagline: 'Convert numbers to Roman numerals and back.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Type a number or Roman numeral', 'See the conversion', 'Check how it’s built'],
+    faq: [
+      { q: 'What’s the largest Roman numeral?', a: 'Standard Roman numerals go up to 3999 (MMMCMXCIX). There’s no symbol for zero.' },
+      { q: 'Why is 4 written IV and not IIII?', a: 'A smaller letter before a bigger one is subtracted, so IV is 5 − 1. Clocks sometimes still show IIII.' },
+      { q: 'How do I write 2026?', a: 'MMXXVI: M + M (2000), XX (20), VI (6).' },
+    ],
+  },
+  'molarity-and-dilution-calculator': {
+    tagline: 'Work out molarity, mass to weigh and C₁V₁ = C₂V₂ dilutions.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Pick what you want to find', 'Enter a formula and your amounts', 'See the answer and steps'],
+    faq: [
+      { q: 'What is molarity?', a: 'Molarity (M) is moles of solute per litre of solution.' },
+      { q: 'Do I need the molar mass?', a: 'Type the chemical formula and we work it out, or type the molar mass yourself.' },
+      { q: 'How do I use C₁V₁ = C₂V₂?', a: 'Fill in three values and leave one blank. Keep the units the same on both sides, such as M and mL.' },
+    ],
+  },
+  'resistor-colour-code-calculator': {
+    tagline: 'Read 4, 5 and 6-band resistor colours, or find the colours for a value.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Pick 4, 5 or 6 bands', 'Choose each band’s colour', 'See the resistance and tolerance'],
+    faq: [
+      { q: 'Which end do I start reading from?', a: 'Start from the end where the bands are bunched together. The tolerance band, often gold or silver, is usually a little apart on the other end.' },
+      { q: 'What do gold and silver mean?', a: 'As a multiplier, gold is ×0.1 and silver ×0.01. As the last band, gold is ±5% and silver ±10% tolerance.' },
+      { q: 'Can I find the colours from a value?', a: 'Yes. Open “Know the value?” and type something like 4.7k or 220.' },
+    ],
+  },
+  'truth-table-and-logic-gate-generator': {
+    tagline: 'Make a truth table for any logic expression, with SOP and POS forms.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Type an expression like A AND B', 'See the truth table', 'Copy the minterms, SOP and POS'],
+    faq: [
+      { q: 'Which symbols can I use?', a: 'AND as AND, &, · or AB; OR as OR, | or +; NOT as NOT, !, ~ or A′. XOR, NAND, NOR and XNOR also work.' },
+      { q: 'What order are operators worked out in?', a: 'NOT first, then AND, then XOR, then OR. Use brackets to be sure.' },
+      { q: 'Is the SOP simplified?', a: 'No, it’s the full canonical form from the minterms. Use a K-map to simplify it.' },
+    ],
+  },
+  'simple-interest': {
+    tagline: 'Find simple interest, principal, rate or time with the steps.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Pick what to find', 'Enter the other three values', 'See the answer and steps'],
+    faq: [
+      { q: 'What’s the simple interest formula?', a: 'SI = P × R × T ÷ 100, where P is principal, R is the yearly rate and T is time in years.' },
+      { q: 'How do I use months or days?', a: 'Pick months or days next to time. We convert to years by dividing by 12 or 365.' },
+      { q: 'How is it different from compound interest?', a: 'Simple interest is only on the principal. Compound interest also earns on past interest, so it grows faster.' },
+    ],
+  },
 };
 
 const TYPE_LINE: Record<ToolType, string> = {

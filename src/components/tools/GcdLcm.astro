@@ -1,0 +1,53 @@
+<section class="work plate" aria-label="HCF and LCM calculator">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Numbers (2 to 10, separated by commas or spaces)<input class="field" id="gl-in" inputmode="numeric" value="12, 18, 30" /></label>
+      <p class="tx-note">HCF is also called GCD (greatest common divisor). Whole numbers only, up to 15 digits.</p>
+    </div>
+    <div class="tx-out" id="gl-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const gcd = (a: bigint, b: bigint): bigint => { while (b) [a, b] = [b, a % b]; return a; };
+  const fmt = (n: bigint) => n.toLocaleString('en-IN');
+  /** Prime factors by trial division; stops trying after ~2 million so huge primes don't freeze the page. */
+  function factor(n: bigint): Map<bigint, number> | null {
+    const f = new Map<bigint, number>();
+    let p = 2n, tries = 0;
+    while (p * p <= n) {
+      while (n % p === 0n) { f.set(p, (f.get(p) || 0) + 1); n /= p; }
+      p += p === 2n ? 1n : 2n;
+      if (++tries > 2_000_000) return null;
+    }
+    if (n > 1n) f.set(n, (f.get(n) || 0) + 1);
+    return f;
+  }
+  const pf = (f: Map<bigint, number>) => [...f].map(([p, e]) => (e > 1 ? `${p}<sup>${e}</sup>` : `${p}`)).join(' × ') || '1';
+  let used = true;
+  function draw() {
+    const out = $('gl-out');
+    const parts = $('gl-in').value.split(/[\s,;]+/).filter(Boolean);
+    if (parts.some((x) => !/^\d{1,15}$/.test(x))) { out.innerHTML = '<div class="tx-card"><p class="mt-err">Use positive whole numbers only, like 12, 18, 30.</p></div>'; return; }
+    const ns = parts.map(BigInt).filter((x) => x > 0n);
+    if (ns.length < 2) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter at least two numbers above 0.</p></div>'; return; }
+    if (ns.length > 10) { out.innerHTML = '<div class="tx-card"><p class="mt-err">Up to 10 numbers at a time.</p></div>'; return; }
+    const h = ns.reduce(gcd), l = ns.reduce((a, b) => (a / gcd(a, b)) * b);
+    // Euclid steps for the first two numbers
+    let [a, b] = ns[0] >= ns[1] ? [ns[0], ns[1]] : [ns[1], ns[0]];
+    const eu: string[] = [];
+    while (b && eu.length < 30) { eu.push(`${fmt(a)} = ${fmt(b)} × ${fmt(a / b)} + ${fmt(a % b)}`); [a, b] = [b, a % b]; }
+    const facs = ns.map(factor);
+    const rows = ns.map((n, i) => `<tr><td>${fmt(n)}</td><td style="text-align:left">${facs[i] ? pf(facs[i]!) : 'too large to factor here'}</td></tr>`).join('');
+    const prod = ns.length === 2 ? `<p class="tx-note">Check: HCF × LCM = ${fmt(h)} × ${fmt(l)} = ${fmt(h * l)} = ${fmt(ns[0])} × ${fmt(ns[1])}. This works for two numbers only.</p>` : '';
+    out.innerHTML = `<div class="tx-cards"><div class="tx-card win"><h3>HCF (GCD)</h3><div class="amt">${fmt(h)}</div><small>${h === 1n ? 'These numbers are co-prime' : 'Largest number that divides all of them'}</small></div>
+      <div class="tx-card win"><h3>LCM</h3><div class="amt" style="word-break:break-all">${fmt(l)}</div><small>Smallest number all of them divide into</small></div></div>
+      <div class="emi-tbl"><table class="tx-break"><thead><tr><th>Number</th><th style="text-align:left">Prime factors</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${facs.every(Boolean) ? `<p class="tx-note">HCF takes each common prime at its lowest power; LCM takes every prime at its highest power.</p>` : ''}
+      <div class="mt-steps"><h3>Euclid’s method for ${fmt(ns[0])} and ${fmt(ns[1])}</h3>${eu.map((x) => `<div class="mt-mono">${x}</div>`).join('')}<div>The last non-zero remainder, <b>${fmt(gcd(ns[0], ns[1]))}</b>, is the HCF.</div></div>${prod}`;
+    if (!used) { recordUse('gcd-and-lcm-calculator'); used = true; }
+  }
+  $('gl-in').addEventListener('input', draw);
+  draw(); used = false;
+</script>

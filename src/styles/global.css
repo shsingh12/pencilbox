@@ -87,3 +87,14 @@ label{font-weight:800;font-size:14px}
     .im-check input{width:20px;height:20px;accent-color:var(--peri-700)}
     .im-msg{font-weight:800}.im-msg.err{color:var(--danger)}
     @media(max-width:520px){.im-4{grid-template-columns:1fr 1fr}}
+/* shared bits for study calculators */
+.mt-steps{background:#fff;border-radius:var(--r-md);padding:14px 16px;display:grid;gap:6px;font-size:15px;line-height:1.5;overflow-x:auto}
+.mt-steps h3{font-size:16px}
+.mt-steps code,.mt-mono{font:700 15px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.mt-seg{display:flex;flex-wrap:wrap;gap:8px}
+.mt-seg .chip{background:rgba(255,255,255,.7);min-height:40px;padding:0 14px;font-size:14px}
+.mt-err{font-weight:800;color:var(--danger)}
+.mt-frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.1;margin:0 2px}
+.mt-frac>span:first-child{border-bottom:2px solid currentColor;padding:0 3px}
+.mt-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;align-items:end}
+.mt-row label{display:grid;gap:4px;font-size:13px}

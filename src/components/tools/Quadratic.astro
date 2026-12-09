@@ -1,0 +1,73 @@
+<section class="work plate" aria-label="Quadratic equation solver">
+  <div class="tx">
+    <div class="tx-in">
+      <p style="font:800 22px var(--display)">a x² + b x + c = 0</p>
+      <div class="mt-row">
+        <label>a<input class="field" id="qd-a" inputmode="decimal" value="2" /></label>
+        <label>b<input class="field" id="qd-b" inputmode="decimal" value="-7" /></label>
+        <label>c<input class="field" id="qd-c" inputmode="decimal" value="3" /></label>
+      </div>
+      <p class="tx-note">Fractions like 1/2 work too. For x² − 5x + 6 = 0, type a = 1, b = −5, c = 6.</p>
+      <svg id="qd-g" viewBox="0 0 320 220" role="img" aria-label="Graph of the equation" style="width:100%;background:#fff;border-radius:var(--r-md)"></svg>
+    </div>
+    <div class="tx-out" id="qd-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const num = (v: string) => { v = v.trim().replace(/[−–]/g, '-'); const f = v.match(/^(-?\d*\.?\d+)\/(-?\d*\.?\d+)$/); if (f) return +f[1] / +f[2]; return v && /^-?(\d+\.?\d*|\.\d+)$/.test(v) ? +v : NaN; };
+  const r = (v: number) => { const x = +v.toFixed(6); return (Object.is(x, -0) ? 0 : x).toString().replace('-', '−'); };
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a));
+  /** Turn a decimal into a/b if it's a neat fraction (bottom up to 100). */
+  const asFrac = (v: number) => { for (let d = 1; d <= 100; d++) { const n = Math.round(v * d); if (Math.abs(n / d - v) < 1e-9) { const g = gcd(n, d) || 1; return (d / g === 1 ? `${n / g}` : `${n / g}/${d / g}`).replace('-', '−'); } } return r(v); };
+  let used = true;
+  function graph(a: number, b: number, c: number, roots: number[]) {
+    const g = $('qd-g') as unknown as SVGSVGElement;
+    const vx = a ? -b / (2 * a) : 0, span = Math.max(4, ...roots.map((x) => Math.abs(x - vx) * 1.6), 1);
+    const x0 = vx - span, x1 = vx + span, f = (x: number) => a * x * x + b * x + c;
+    const ys: number[] = []; for (let i = 0; i <= 80; i++) ys.push(f(x0 + ((x1 - x0) * i) / 80));
+    let y0 = Math.min(0, ...ys), y1 = Math.max(0, ...ys); if (y1 - y0 < 1) { y0 -= 1; y1 += 1; } const pad = (y1 - y0) * 0.08; y0 -= pad; y1 += pad;
+    const X = (x: number) => 10 + ((x - x0) / (x1 - x0)) * 300, Y = (y: number) => 210 - ((y - y0) / (y1 - y0)) * 200;
+    const path = ys.map((y, i) => `${i ? 'L' : 'M'}${X(x0 + ((x1 - x0) * i) / 80).toFixed(1)},${Y(y).toFixed(1)}`).join('');
+    g.innerHTML = `<line x1="10" x2="310" y1="${Y(0)}" y2="${Y(0)}" stroke="#C9CCF5" stroke-width="2"/>${x0 < 0 && x1 > 0 ? `<line y1="10" y2="210" x1="${X(0)}" x2="${X(0)}" stroke="#C9CCF5" stroke-width="2"/>` : ''}
+      <path d="${path}" fill="none" stroke="#5B61E0" stroke-width="3"/>${roots.map((x) => `<circle cx="${X(x)}" cy="${Y(0)}" r="5" fill="#18804A"/>`).join('')}
+      ${a ? `<circle cx="${X(vx)}" cy="${Y(f(vx))}" r="4" fill="#FF8AB3"/>` : ''}`;
+  }
+  function draw() {
+    const out = $('qd-out'), a = num($('qd-a').value), b = num($('qd-b').value), c = num($('qd-c').value);
+    if ([a, b, c].some(Number.isNaN)) { out.innerHTML = '<div class="tx-card"><p class="mt-err">Enter numbers for a, b and c.</p></div>'; return; }
+    const co = (v: number, first: boolean, x: string) => (v === 0 ? '' : `${v < 0 ? (first ? '−' : ' − ') : first ? '' : ' + '}${Math.abs(v) === 1 && x ? '' : r(Math.abs(v))}${x}`);
+    const eq = `${co(a, true, 'x²')}${co(b, !a, 'x')}${co(c, !a && !b, '')} = 0`;
+    if (a === 0) {
+      if (b === 0) { out.innerHTML = `<div class="tx-card"><p style="font-weight:800">With a = 0 and b = 0 there’s no x to solve for. ${c === 0 ? 'Every x works.' : 'No x works.'}</p></div>`; return; }
+      const x = -c / b; graph(0, b, c, [x]);
+      out.innerHTML = `<div class="tx-card win"><h3>This is a linear equation (a = 0)</h3><div class="amt">x = ${asFrac(x)}</div><small>${co(b, true, 'x')}${co(c, false, '')} = 0, so x = −c ÷ b</small></div>`;
+      return;
+    }
+    const D = b * b - 4 * a * c, vx = -b / (2 * a), vy = c - (b * b) / (4 * a);
+    const steps = [`Equation: ${eq}`, `Discriminant D = b² − 4ac = (${r(b)})² − 4 × ${r(a)} × ${r(c)} = <b>${r(D)}</b>`];
+    let head = '', roots: number[] = [], fac = '';
+    if (Math.abs(D) < 1e-12) {
+      const x = vx; roots = [x];
+      head = `<div class="tx-card win"><h3>One repeated root (D = 0)</h3><div class="amt">x = ${asFrac(x)}</div></div>`;
+      steps.push(`D = 0, so x = −b ÷ 2a = ${r(-b)} ÷ ${r(2 * a)} = ${r(x)}`);
+    } else if (D > 0) {
+      const s = Math.sqrt(D), x1 = (-b + s) / (2 * a), x2 = (-b - s) / (2 * a); roots = [x1, x2].sort((p, q) => p - q);
+      head = `<div class="tx-card win"><h3>Two real roots (D > 0)</h3><div class="amt">x = ${asFrac(roots[0])}, ${asFrac(roots[1])}</div>${Number.isInteger(Math.sqrt(D)) ? '' : `<small>Exact: x = (${r(-b)} ± √${r(D)}) ÷ ${r(2 * a)}</small>`}</div>`;
+      steps.push(`x = (−b ± √D) ÷ 2a = (${r(-b)} ± ${r(s)}) ÷ ${r(2 * a)}`, `x₁ = ${r(x1)}, x₂ = ${r(x2)}`);
+      if ([roots[0], roots[1]].every((x) => !asFrac(x).includes('.'))) fac = `<p class="tx-note">Factored: ${a === 1 ? '' : a === -1 ? '−' : r(a)}(x ${roots[0] < 0 ? '+ ' + asFrac(-roots[0]) : '− ' + asFrac(roots[0])})(x ${roots[1] < 0 ? '+ ' + asFrac(-roots[1]) : '− ' + asFrac(roots[1])}) = 0</p>`;
+    } else {
+      const im = Math.sqrt(-D) / (2 * Math.abs(a));
+      head = `<div class="tx-card win"><h3>No real roots (D &lt; 0)</h3><div class="amt" style="font-size:26px">x = ${r(vx)} ± ${r(im)}i</div><small>Two complex roots. The graph doesn’t cross the x-axis.</small></div>`;
+      steps.push(`D is negative, so √D = ${r(Math.sqrt(-D))}i`, `x = (${r(-b)} ± ${r(Math.sqrt(-D))}i) ÷ ${r(2 * a)}`);
+    }
+    graph(a, b, c, roots);
+    out.innerHTML = `${head}<div class="mt-steps"><h3>Steps</h3>${steps.map((s) => `<div>${s}</div>`).join('')}</div>
+      <div class="tx-cards"><div class="tx-card"><h3>Sum of roots</h3><div class="amt" style="font-size:22px">${asFrac(-b / a)}</div><small>−b ÷ a</small></div><div class="tx-card"><h3>Product of roots</h3><div class="amt" style="font-size:22px">${asFrac(c / a)}</div><small>c ÷ a</small></div></div>
+      ${fac}<p class="tx-note">Vertex (turning point): (${r(vx)}, ${r(vy)}), a ${a > 0 ? 'minimum' : 'maximum'}. The curve opens ${a > 0 ? 'upwards' : 'downwards'}.</p>`;
+    if (!used) { recordUse('quadratic-equation-solver'); used = true; }
+  }
+  document.querySelector('[aria-label="Quadratic equation solver"]')!.addEventListener('input', draw);
+  draw(); used = false;
+</script>

@@ -1,0 +1,108 @@
+<section class="work plate" aria-label="Truth table generator">
+  <style is:global>
+    .tt-tbl td,.tt-tbl th{text-align:center !important;font:700 15px ui-monospace,Menlo,Consolas,monospace}
+    .tt-tbl td.one{background:#E3F7EA;color:var(--ok)}
+    .tt-tbl td.res{font-weight:900}
+  </style>
+  <div class="tx">
+    <div class="tx-in">
+      <label>Logic expression<input class="field mt-mono" id="tt-in" autocomplete="off" autocapitalize="characters" spellcheck="false" value="(A AND B) OR NOT C" /></label>
+      <div class="mt-seg" id="tt-ex">
+        <button class="chip" type="button">A XOR B</button><button class="chip" type="button">A NAND B</button><button class="chip" type="button">A'B + AB'</button><button class="chip" type="button">(A + B) · C</button>
+      </div>
+      <div class="mt-steps">
+        <h3>How to type it</h3>
+        <div>Variables: single capital letters, A to Z (up to 6).</div>
+        <div><b>AND</b>: AND, &amp;, ·, *, or just write AB</div>
+        <div><b>OR</b>: OR, |, +  ·  <b>NOT</b>: NOT, !, ~, or A'</div>
+        <div><b>XOR</b>: XOR, ^, ⊕  ·  also NAND, NOR, XNOR</div>
+      </div>
+    </div>
+    <div class="tx-out" id="tt-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  type N = { t: 'v'; n: string } | { t: 'c'; v: boolean } | { t: 'not'; a: N } | { t: 'bin'; op: string; a: N; b: N };
+  function lex(s: string) {
+    const out: string[] = []; let i = 0;
+    s = s.toUpperCase().replace(/[’`]/g, "'");
+    while (i < s.length) {
+      const ch = s[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      const w = s.slice(i).match(/^(XNOR|NAND|NOR|XOR|AND|OR|NOT|TRUE|FALSE)\b/);
+      if (w) { out.push(w[1]); i += w[1].length; continue; }
+      if (/[A-Z]/.test(ch)) { out.push('V' + ch); i++; continue; }
+      if ('01'.includes(ch)) { out.push(ch === '1' ? 'TRUE' : 'FALSE'); i++; continue; }
+      const map: Record<string, string> = { '&': 'AND', '·': 'AND', '*': 'AND', '.': 'AND', '∧': 'AND', '|': 'OR', '+': 'OR', '∨': 'OR', '!': 'NOT', '~': 'NOT', '¬': 'NOT', '^': 'XOR', '⊕': 'XOR', "'": "'", '(': '(', ')': ')' };
+      if (map[ch]) { out.push(map[ch]); i++; continue; }
+      throw new Error(`Can’t read “${ch}”`);
+    }
+    return out;
+  }
+  function parse(src: string): N {
+    const tk = lex(src); let p = 0;
+    const peek = () => tk[p], eat = (x?: string) => { if (x && tk[p] !== x) throw new Error(`Expected ${x === ')' ? 'a closing bracket' : x}`); return tk[p++]; };
+    const PREC: Record<string, number> = { OR: 1, NOR: 1, XOR: 2, XNOR: 2, AND: 3, NAND: 3 };
+    const atomStart = (t?: string) => !!t && (t[0] === 'V' && t.length === 2 || t === '(' || t === 'NOT' || t === 'TRUE' || t === 'FALSE');
+    function unary(): N {
+      const t = peek();
+      if (t === 'NOT') { eat(); return { t: 'not', a: unary() }; }
+      let n: N;
+      if (t === '(') { eat(); n = expr(0); eat(')'); }
+      else if (t === 'TRUE' || t === 'FALSE') { eat(); n = { t: 'c', v: t === 'TRUE' }; }
+      else if (t && t[0] === 'V' && t.length === 2) { eat(); n = { t: 'v', n: t[1] }; }
+      else throw new Error(t ? `Something is missing before “${t === "'" ? "'" : t}”` : 'The expression ends too early');
+      while (peek() === "'") { eat(); n = { t: 'not', a: n }; }
+      return n;
+    }
+    function expr(min: number): N {
+      let a = unary();
+      for (;;) {
+        let op = peek(), implicit = false;
+        if (atomStart(op)) { op = 'AND'; implicit = true; } // AB means A AND B
+        const pr = PREC[op];
+        if (!pr || pr < min) break;
+        if (!implicit) eat();
+        a = { t: 'bin', op, a, b: expr(pr + 1) };
+      }
+      return a;
+    }
+    const tree = expr(0);
+    if (p < tk.length) throw new Error(tk[p] === ')' ? 'There’s an extra closing bracket' : 'Something is missing between parts');
+    return tree;
+  }
+  const vars = (n: N, s = new Set<string>()): Set<string> => { if (n.t === 'v') s.add(n.n); else if (n.t === 'not') vars(n.a, s); else if (n.t === 'bin') { vars(n.a, s); vars(n.b, s); } return s; };
+  function ev(n: N, env: Record<string, boolean>): boolean {
+    if (n.t === 'v') return env[n.n]; if (n.t === 'c') return n.v; if (n.t === 'not') return !ev(n.a, env);
+    const a = ev(n.a, env), b = ev(n.b, env);
+    switch (n.op) { case 'AND': return a && b; case 'OR': return a || b; case 'XOR': return a !== b; case 'NAND': return !(a && b); case 'NOR': return !(a || b); default: return a === b; }
+  }
+  let used = true;
+  function draw() {
+    const out = $('tt-out'), src = $('tt-in').value.trim();
+    if (!src) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Type an expression like A AND B.</p></div>'; return; }
+    let tree: N; try { tree = parse(src); } catch (e) { out.innerHTML = `<div class="tx-card"><p class="mt-err">${(e as Error).message}</p></div>`; return; }
+    const vs = [...vars(tree)].sort();
+    if (vs.length > 6) { out.innerHTML = '<div class="tx-card"><p class="mt-err">Up to 6 variables (64 rows) at a time.</p></div>'; return; }
+    const rows: string[] = [], mins: number[] = [];
+    for (let i = 0; i < 1 << vs.length; i++) {
+      const env: Record<string, boolean> = {}; vs.forEach((v, j) => (env[v] = !!(i & (1 << (vs.length - 1 - j)))));
+      const r = ev(tree, env); if (r) mins.push(i);
+      rows.push(`<tr>${vs.map((v) => `<td>${+env[v]}</td>`).join('')}<td class="res ${r ? 'one' : ''}">${+r}</td></tr>`);
+    }
+    const term = (i: number, sop: boolean) => vs.map((v, j) => { const bit = !!(i & (1 << (vs.length - 1 - j))); return sop ? (bit ? v : v + "'") : (bit ? v + "'" : v); }).join(sop ? '' : ' + ');
+    const all = 1 << vs.length, maxs = [...Array(all).keys()].filter((i) => !mins.includes(i));
+    const sop = !vs.length ? '' : mins.length === 0 ? '0 (always false)' : mins.length === all ? '1 (always true)' : mins.map((i) => term(i, true)).join(' + ');
+    const pos = !vs.length || !maxs.length || !mins.length ? '' : maxs.map((i) => `(${term(i, false)})`).join('');
+    out.innerHTML = `<div class="emi-tbl"><table class="tx-break tt-tbl"><thead><tr>${vs.map((v) => `<th>${v}</th>`).join('')}<th>Out</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+      <div class="tx-card"><h3>${mins.length === 0 ? 'Always false (a contradiction)' : mins.length === all ? 'Always true (a tautology)' : `True in ${mins.length} of ${all} rows`}</h3>
+      ${vs.length ? `<small>Minterms: Σm(${mins.join(', ') || '—'})</small>` : ''}</div>
+      ${sop && mins.length && mins.length < all ? `<div class="mt-steps"><div><b>Sum of products (SOP):</b> <span class="mt-mono">${sop}</span></div>${pos && maxs.length <= 16 ? `<div><b>Product of sums (POS):</b> <span class="mt-mono">${pos}</span></div>` : ''}<div class="tx-note">These are the full (canonical) forms, not simplified. A′ means NOT A.</div></div>` : ''}`;
+    if (!used) { recordUse('truth-table-and-logic-gate-generator'); used = true; }
+  }
+  $('tt-ex').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { $('tt-in').value = b.textContent!; draw(); }));
+  $('tt-in').addEventListener('input', draw);
+  draw(); used = false;
+</script>

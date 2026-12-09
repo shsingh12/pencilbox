@@ -1,0 +1,72 @@
+<section class="work plate" aria-label="Logarithm calculator">
+  <div class="mt-seg" role="group" aria-label="What do you want to find">
+    <button class="chip" type="button" data-lm="log" aria-pressed="true">log of a number</button>
+    <button class="chip" type="button" data-lm="anti" aria-pressed="false">Antilog</button>
+  </div>
+  <div class="tx" style="margin-top:16px">
+    <div class="tx-in">
+      <div id="lg-log">
+        <div class="two">
+          <label>Number (x)<input class="field" id="lg-x" inputmode="decimal" value="1000" /></label>
+          <label>Base<select class="field" id="lg-bs"><option value="10" selected>10 (common log)</option><option value="e">e (natural log, ln)</option><option value="2">2</option><option value="c">Other…</option></select></label>
+        </div>
+        <label id="lg-bcw" hidden style="margin-top:10px">Your base<input class="field" id="lg-bc" inputmode="decimal" value="5" /></label>
+      </div>
+      <div id="lg-anti" hidden>
+        <div class="two">
+          <label>Log value (y)<input class="field" id="lg-y" inputmode="decimal" value="2.3010" /></label>
+          <label>Base<select class="field" id="lg-ab"><option value="10" selected>10</option><option value="e">e</option><option value="2">2</option></select></label>
+        </div>
+        <p class="tx-note">Antilog undoes log: if log₁₀ x = y, then x = 10<sup>y</sup>.</p>
+      </div>
+      <p class="tx-note">You can type numbers like 2.5e-3 for 0.0025.</p>
+    </div>
+    <div class="tx-out" id="lg-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const num = (v: string) => { v = v.trim().replace(/[−–]/g, '-').replace(/,/g, ''); return v && /^-?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(v) ? +v : NaN; };
+  const show = (v: number) => {
+    if (!Number.isFinite(v)) return '—';
+    if (v !== 0 && (Math.abs(v) >= 1e12 || Math.abs(v) < 1e-6)) { const [m, e] = v.toExponential(8).split('e'); return `${+m} × 10<sup>${+e}</sup>`; }
+    return (+v.toPrecision(10)).toLocaleString('en-IN', { maximumFractionDigits: 10 });
+  };
+  const bname = (b: string, c: number) => (b === 'e' ? 'ln' : `log<sub>${b === 'c' ? c : b}</sub>`);
+  let mode = 'log', used = true;
+  function draw() {
+    const out = $('lg-out'), err = (m: string) => (out.innerHTML = `<div class="tx-card"><p class="mt-err">${m}</p></div>`);
+    if (mode === 'log') {
+      const x = num($('lg-x').value), bs = $<HTMLSelectElement>('lg-bs').value, bc = num($('lg-bc').value);
+      $('lg-bcw').hidden = bs !== 'c';
+      const b = bs === 'e' ? Math.E : bs === 'c' ? bc : +bs;
+      if (!(x > 0)) return err('The number must be greater than 0. Logs of 0 or negatives aren’t defined.');
+      if (!(b > 0) || b === 1) return err('The base must be greater than 0 and not 1.');
+      const v = Math.log(x) / Math.log(b), L = bname(bs, bc);
+      // Characteristic and mantissa, as in log tables (base 10 only)
+      const ch = Math.floor(Math.log10(x)), mant = Math.log10(x) - ch;
+      out.innerHTML = `<div class="tx-card win"><h3>${L}(${show(x)})</h3><div class="amt">${show(v)}</div><small>So ${bs === 'e' ? 'e' : bs === 'c' ? bc : bs}<sup>${show(v)}</sup> = ${show(x)}</small></div>
+        <div class="tx-cards"><div class="tx-card"><h3>log₁₀</h3><div class="amt" style="font-size:22px">${show(Math.log10(x))}</div></div><div class="tx-card"><h3>ln</h3><div class="amt" style="font-size:22px">${show(Math.log(x))}</div></div></div>
+        <div class="mt-steps"><h3>How it’s worked out</h3>
+          ${bs === '10' || bs === 'e' ? '' : `<div>Change of base: ${L}(x) = ln(x) ÷ ln(${bs === 'c' ? bc : bs}) = ${show(Math.log(x))} ÷ ${show(Math.log(b))}</div>`}
+          <div>For log tables (base 10): characteristic <b>${ch}</b>, mantissa <b>${mant.toFixed(4)}</b>${ch < 0 ? `, written as <span style="text-decoration:overline">${-ch}</span>.${mant.toFixed(4).slice(2)}` : ''}</div>
+        </div>`;
+    } else {
+      const y = num($('lg-y').value), ab = $<HTMLSelectElement>('lg-ab').value;
+      if (Number.isNaN(y)) return err('Type a number for the log value.');
+      const b = ab === 'e' ? Math.E : +ab, x = Math.pow(b, y);
+      if (!Number.isFinite(x)) return err('That answer is too large to show.');
+      out.innerHTML = `<div class="tx-card win"><h3>Antilog</h3><div class="amt">${show(x)}</div><small>${ab === 'e' ? 'e' : ab}<sup>${show(y)}</sup> = ${show(x)}</small></div>
+        ${ab === '10' ? `<div class="mt-steps"><div>Split ${show(y)} into ${Math.floor(y)} + ${(y - Math.floor(y)).toFixed(4)}: antilog of ${(y - Math.floor(y)).toFixed(4)} is ${show(Math.pow(10, y - Math.floor(y)))}, then multiply by 10<sup>${Math.floor(y)}</sup>.</div></div>` : ''}`;
+    }
+    if (!used) { recordUse('logarithm-calculator'); used = true; }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-lm]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.lm!;
+    document.querySelectorAll('[data-lm]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    $('lg-log').hidden = mode !== 'log'; $('lg-anti').hidden = mode !== 'anti'; draw();
+  }));
+  document.querySelector('[aria-label="Logarithm calculator"]')!.addEventListener('input', draw);
+  draw(); used = false;
+</script>

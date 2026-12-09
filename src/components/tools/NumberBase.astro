@@ -1,0 +1,69 @@
+<section class="work plate" aria-label="Number base converter">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Number<input class="field mt-mono" id="nb-v" autocomplete="off" autocapitalize="off" spellcheck="false" value="255" /></label>
+      <div class="two">
+        <label>It’s in<select class="field" id="nb-from"><option value="10" selected>Decimal (base 10)</option><option value="2">Binary (base 2)</option><option value="8">Octal (base 8)</option><option value="16">Hexadecimal (base 16)</option><option value="c">Other base…</option></select></label>
+        <label id="nb-cw" hidden>Base (2–36)<input class="field" id="nb-c" type="number" min="2" max="36" value="5" /></label>
+      </div>
+      <p class="tx-note">Whole numbers only, including negative and very large ones. Spaces and 0x / 0b prefixes are ignored.</p>
+    </div>
+    <div class="tx-out" id="nb-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const DIG = '0123456789abcdefghijklmnopqrstuvwxyz';
+  const toBase = (n: bigint, b: number) => { const neg = n < 0n; let a = neg ? -n : n, s = ''; const B = BigInt(b); do { s = DIG[Number(a % B)] + s; a /= B; } while (a); return (neg ? '-' : '') + s; };
+  /** Space digits into groups of k from the right; positive numbers are zero-padded to a full group (binary nibbles). */
+  const group = (s: string, k: number) => {
+    const neg = s.startsWith('-'), t = neg ? s.slice(1) : s;
+    const body = neg ? t : t.padStart(Math.ceil(t.length / k) * k, '0');
+    return (neg ? '−' : '') + body.replace(new RegExp(`(?!^)(?=(.{${k}})+$)`, 'g'), ' ');
+  };
+  const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
+  let used = true;
+  function draw() {
+    const out = $('nb-out'), sel = $<HTMLSelectElement>('nb-from').value;
+    $('nb-cw').hidden = sel !== 'c';
+    const base = sel === 'c' ? Math.round(+$('nb-c').value) : +sel;
+    let raw = $('nb-v').value.trim().toLowerCase().replace(/[\s_]/g, '').replace(/[−–]/g, '-');
+    const neg = raw.startsWith('-'); if (neg) raw = raw.slice(1);
+    raw = raw.replace(base === 16 ? /^0x/ : base === 2 ? /^0b/ : base === 8 ? /^0o/ : /^$/, '');
+    const err = (m: string) => (out.innerHTML = `<div class="tx-card"><p class="mt-err">${m}</p></div>`);
+    if (!(base >= 2 && base <= 36)) return err('Pick a base from 2 to 36.');
+    if (!raw) return err('Type a number.');
+    if (raw.length > 400) return err('That’s too long. Keep it under 400 digits.');
+    const bad = [...raw].find((c) => { const d = DIG.indexOf(c); return d < 0 || d >= base; });
+    if (bad) return err(`“${esc(bad)}” isn’t a digit in base ${base}. Base ${base} uses ${DIG.slice(0, base).toUpperCase().split('').join(' ')}.`);
+    let n = 0n; const B = BigInt(base);
+    for (const c of raw) n = n * B + BigInt(DIG.indexOf(c));
+    if (neg) n = -n;
+    const rows: [string, string, string][] = [
+      ['Decimal', '10', n.toLocaleString('en-IN').replace('-', '−')],
+      ['Binary', '2', group(toBase(n, 2), 4)],
+      ['Octal', '8', toBase(n, 8).replace('-', '−')],
+      ['Hexadecimal', '16', toBase(n, 16).toUpperCase().replace('-', '−')],
+    ];
+    if (![2, 8, 10, 16].includes(base)) rows.push([`Base ${base}`, String(base), toBase(n, base).toUpperCase()]);
+    // Steps: repeated division into binary, for small positive numbers
+    let steps = '';
+    if (n > 0n && n < 100000n) {
+      let a = n; const lines: string[] = [];
+      while (a) { lines.push(`${a} ÷ 2 = ${a / 2n}, remainder <b>${a % 2n}</b>`); a /= 2n; }
+      steps = `<div class="mt-steps"><h3>Decimal to binary, step by step</h3>${lines.map((l) => `<div class="mt-mono">${l}</div>`).join('')}<div>Read the remainders from bottom to top: <b class="mt-mono">${toBase(n, 2)}</b></div></div>`;
+    }
+    // Two's complement for negatives that fit
+    let tc = '';
+    if (n < 0n) {
+      const bits = [8, 16, 32, 64].find((b) => n >= -(1n << BigInt(b - 1)));
+      if (bits) tc = `<p class="tx-note">In computers (${bits}-bit two’s complement): <span class="mt-mono">${group(toBase((1n << BigInt(bits)) + n, 2), 4)}</span></p>`;
+    }
+    out.innerHTML = `<div class="emi-tbl"><table class="tx-break"><thead><tr><th>Base</th><th style="text-align:left">Value</th></tr></thead><tbody>${rows.map(([nm, b, v]) => `<tr><td>${nm} <small style="color:var(--ink-muted)">(${b})</small></td><td style="text-align:left;word-break:break-all" class="mt-mono">${v}</td></tr>`).join('')}</tbody></table></div>
+      <p class="tx-note">${n >= 0n ? `${toBase(n, 2).length} bits` : 'Negative number'} · Hex digits A–F stand for 10–15.</p>${tc}${steps}`;
+    if (!used) { recordUse('number-base-converter'); used = true; }
+  }
+  document.querySelector('[aria-label="Number base converter"]')!.addEventListener('input', draw);
+  draw(); used = false;
+</script>

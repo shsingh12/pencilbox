@@ -1,0 +1,45 @@
+<section class="work plate" aria-label="Standard deviation calculator">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Numbers (commas, spaces or new lines)<textarea class="field" id="sd-in" rows="6">12, 15, 11, 18, 20, 15, 14</textarea></label>
+      <div class="mt-seg" role="group" aria-label="Population or sample">
+        <button class="chip" type="button" data-sd="s" aria-pressed="true">Sample (n − 1)</button>
+        <button class="chip" type="button" data-sd="p" aria-pressed="false">Population (N)</button>
+      </div>
+      <p class="tx-note">Use <b>sample</b> when your numbers are part of a bigger group (most surveys and experiments). Use <b>population</b> when you have every value, like all students in one class.</p>
+    </div>
+    <div class="tx-out" id="sd-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const f = (v: number, d = 4) => (+v.toFixed(d)).toLocaleString('en-IN', { maximumFractionDigits: d });
+  let kind = 's', used = true;
+  function draw() {
+    const out = $('sd-out');
+    const xs = $<HTMLTextAreaElement>('sd-in').value.replace(/[−–]/g, '-').split(/[\s,;]+/).filter(Boolean).map(Number);
+    if (xs.some((x) => !Number.isFinite(x))) { out.innerHTML = '<div class="tx-card"><p class="mt-err">Use numbers only.</p></div>'; return; }
+    const n = xs.length;
+    if (n < 2) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter at least two numbers.</p></div>'; return; }
+    const mean = xs.reduce((a, b) => a + b, 0) / n;
+    const ss = xs.reduce((a, x) => a + (x - mean) ** 2, 0), div = kind === 's' ? n - 1 : n, v = ss / div, sd = Math.sqrt(v);
+    const s = [...xs].sort((a, b) => a - b), med = n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+    const cnt = new Map<number, number>(); xs.forEach((x) => cnt.set(x, (cnt.get(x) || 0) + 1));
+    const top = Math.max(...cnt.values()), modes = top > 1 ? [...cnt].filter(([, c]) => c === top).map(([x]) => f(x)) : [];
+    const rows = n <= 30 ? xs.map((x) => `<tr><td>${f(x)}</td><td>${f(x - mean)}</td><td>${f((x - mean) ** 2)}</td></tr>`).join('') : '';
+    const sym = kind === 's' ? 's' : 'σ';
+    out.innerHTML = `<div class="tx-cards"><div class="tx-card win"><h3>Standard deviation (${sym})</h3><div class="amt">${f(sd)}</div><small>${kind === 's' ? 'Sample' : 'Population'}</small></div>
+      <div class="tx-card"><h3>Mean</h3><div class="amt">${f(mean)}</div><small>${n} values</small></div></div>
+      <div class="tx-cards"><div class="tx-card"><h3>Variance (${sym}²)</h3><div class="amt" style="font-size:22px">${f(v)}</div></div><div class="tx-card"><h3>Median · Range</h3><div class="amt" style="font-size:22px">${f(med)} · ${f(s[n - 1] - s[0])}</div><small>Mode: ${modes.length ? modes.join(', ') : 'none'}</small></div></div>
+      <p class="tx-note">The other kind: ${kind === 's' ? 'population' : 'sample'} SD is ${f(Math.sqrt(ss / (kind === 's' ? n : n - 1)))}. Coefficient of variation: ${mean ? f((sd / Math.abs(mean)) * 100, 2) + '%' : '—'}.</p>
+      <div class="mt-steps"><h3>Steps</h3><div>1. Mean = sum ÷ count = ${f(xs.reduce((a, b) => a + b, 0))} ÷ ${n} = ${f(mean)}</div><div>2. Subtract the mean from each value and square it</div><div>3. Add the squares: Σ(x − mean)² = ${f(ss)}</div><div>4. Divide by ${kind === 's' ? `n − 1 = ${n - 1}` : `N = ${n}`}: variance = ${f(v)}</div><div>5. Square root: ${sym} = √${f(v)} = <b>${f(sd)}</b></div></div>
+      ${rows ? `<div class="emi-tbl"><table class="tx-break"><thead><tr><th>x</th><th>x − mean</th><th>(x − mean)²</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}`;
+    if (!used) { recordUse('standard-deviation-calculator'); used = true; }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-sd]').forEach((b) => b.addEventListener('click', () => {
+    kind = b.dataset.sd!; document.querySelectorAll('[data-sd]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw();
+  }));
+  $('sd-in').addEventListener('input', draw);
+  draw(); used = false;
+</script>

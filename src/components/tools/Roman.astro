@@ -1,0 +1,45 @@
+<section class="work plate" aria-label="Roman numeral converter">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Number or Roman numeral<input class="field" id="rm-in" autocomplete="off" autocapitalize="characters" spellcheck="false" value="2026" style="font-size:22px" /></label>
+      <p class="tx-note">Type 1 to 3999, or letters like XIV, MMXXVI. We work out which way to convert.</p>
+      <div class="emi-tbl"><table class="tx-break"><thead><tr><th>Letter</th><th>Value</th><th>Letter</th><th>Value</th></tr></thead><tbody>
+        <tr><td>I</td><td>1</td><td>C</td><td>100</td></tr><tr><td>V</td><td>5</td><td>D</td><td>500</td></tr><tr><td>X</td><td>10</td><td>M</td><td>1000</td></tr><tr><td>L</td><td>50</td><td></td><td></td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="tx-out" id="rm-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const PAIRS: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  const toRoman = (n: number) => { let s = ''; const parts: string[] = []; for (const [v, r] of PAIRS) while (n >= v) { s += r; n -= v; parts.push(`${r} (${v})`); } return { s, parts }; };
+  const VAL: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+  let used = true;
+  function draw() {
+    const out = $('rm-out'), raw = $('rm-in').value.trim().replace(/[\s,]/g, '');
+    const err = (m: string) => (out.innerHTML = `<div class="tx-card"><p class="mt-err">${m}</p></div>`);
+    if (!raw) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Type a number or Roman numeral.</p></div>'; return; }
+    if (/^\d+$/.test(raw)) {
+      const n = +raw;
+      if (n < 1 || n > 3999) return err('Standard Roman numerals go from 1 to 3999. There’s no zero.');
+      const { s, parts } = toRoman(n);
+      out.innerHTML = `<div class="tx-card win"><h3>${n.toLocaleString('en-IN')} in Roman numerals</h3><div class="amt" style="letter-spacing:.04em">${s}</div></div><div class="mt-steps"><h3>How it’s built</h3><div>${parts.join(' + ')}</div></div>`;
+    } else {
+      const R = raw.toUpperCase();
+      if (!/^[IVXLCDM]+$/.test(R)) return err('Roman numerals use only I, V, X, L, C, D and M.');
+      let total = 0; const parts: string[] = [];
+      for (let i = 0; i < R.length; i++) {
+        const v = VAL[R[i]], nx = VAL[R[i + 1]] || 0;
+        if (v < nx) { total += nx - v; parts.push(`${R[i]}${R[i + 1]} (${nx - v})`); i++; } else { total += v; parts.push(`${R[i]} (${v})`); }
+      }
+      const proper = total >= 1 && total <= 3999 ? toRoman(total).s : '';
+      out.innerHTML = `<div class="tx-card win"><h3>${R} as a number</h3><div class="amt">${total.toLocaleString('en-IN')}</div></div><div class="mt-steps"><h3>How it’s read</h3><div>${parts.join(' + ')}</div><div>A smaller letter before a bigger one is subtracted (IV = 4).</div></div>
+        ${proper && proper !== R ? `<div class="tx-card"><p style="font-weight:800">Heads up: the standard way to write ${total} is <b>${proper}</b>. “${R}” isn’t written the usual way.</p></div>` : ''}`;
+    }
+    if (!used) { recordUse('roman-numeral-converter'); used = true; }
+  }
+  $('rm-in').addEventListener('input', draw);
+  draw(); used = false;
+</script>

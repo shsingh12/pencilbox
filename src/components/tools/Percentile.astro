@@ -1,0 +1,78 @@
+<section class="work plate" aria-label="Percentile calculator">
+  <div class="mt-seg" role="group" aria-label="What do you want to work out">
+    <button class="chip" type="button" data-pm="exam" aria-pressed="true">Exam rank ↔ percentile</button>
+    <button class="chip" type="button" data-pm="data" aria-pressed="false">From a list of marks</button>
+  </div>
+  <div class="tx" style="margin-top:16px">
+    <div class="tx-in">
+      <div id="pc-exam">
+        <label>Total candidates<input class="field" id="pc-n" type="number" min="1" inputmode="numeric" value="1200000" /></label>
+        <div class="two" style="margin-top:10px">
+          <label>Your rank<input class="field" id="pc-r" type="number" min="1" inputmode="numeric" placeholder="e.g. 25000" /></label>
+          <label>or your percentile<input class="field" id="pc-p" type="number" min="0" max="100" step="0.0000001" inputmode="decimal" placeholder="e.g. 97.9" /></label>
+        </div>
+        <p class="tx-note">Fill one of rank or percentile. Used by JEE Main, CAT, CUET and others. Real ranks also depend on ties and category, so treat this as an estimate.</p>
+      </div>
+      <div id="pc-data" hidden>
+        <label>Marks or scores (commas, spaces or new lines)<textarea class="field" id="pc-list" rows="5">45, 67, 72, 81, 55, 90, 67, 38, 76, 88</textarea></label>
+        <div class="two" style="margin-top:10px">
+          <label>Score to check<input class="field" id="pc-x" inputmode="decimal" value="76" /></label>
+          <label>Find the Pth percentile<input class="field" id="pc-k" type="number" min="0" max="100" inputmode="decimal" value="90" /></label>
+        </div>
+      </div>
+    </div>
+    <div class="tx-out" id="pc-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const ord = (v: number) => { const t = n2(v, 1), i = Math.floor(v) % 100, j = Math.floor(v) % 10; return t + (v % 1 ? 'th' : i > 10 && i < 14 ? 'th' : j === 1 ? 'st' : j === 2 ? 'nd' : j === 3 ? 'rd' : 'th'); };
+  const n2 = (v: number, d = 2) => (+v.toFixed(d)).toLocaleString('en-IN', { maximumFractionDigits: d });
+  let mode = 'exam', used = true, last = 'r';
+  function draw() {
+    const out = $('pc-out'), msg = (m: string, bad = false) => (out.innerHTML = `<div class="tx-card"><p class="${bad ? 'mt-err' : ''}" style="font-weight:800">${m}</p></div>`);
+    if (mode === 'exam') {
+      const N = Math.round(+$('pc-n').value), r = Math.round(+$('pc-r').value), p = +$('pc-p').value;
+      if (!(N >= 1)) return msg('Enter the total number of candidates.');
+      const useRank = last === 'r' ? $('pc-r').value !== '' : $('pc-p').value === '';
+      if (useRank && $('pc-r').value !== '') {
+        if (!(r >= 1 && r <= N)) return msg(`Rank must be between 1 and ${N.toLocaleString('en-IN')}.`, true);
+        const pct = ((N - r) / N) * 100;
+        out.innerHTML = `<div class="tx-card win"><h3>Your percentile</h3><div class="amt">${pct.toFixed(7).replace(/0+$/, '').replace(/\.$/, '')}</div><small>You scored above about ${(N - r).toLocaleString('en-IN')} of ${N.toLocaleString('en-IN')} candidates</small></div>
+          <div class="mt-steps"><div>Percentile = (candidates below you ÷ total) × 100</div><div class="mt-mono">= (${N.toLocaleString('en-IN')} − ${r.toLocaleString('en-IN')}) ÷ ${N.toLocaleString('en-IN')} × 100</div></div>
+          <p class="tx-note">Percentile isn’t percentage. 98 percentile means you did better than 98% of candidates, not that you scored 98% marks.</p>`;
+      } else if ($('pc-p').value !== '') {
+        if (!(p >= 0 && p <= 100)) return msg('Percentile must be between 0 and 100.', true);
+        const rank = Math.max(1, Math.round(((100 - p) * N) / 100));
+        out.innerHTML = `<div class="tx-card win"><h3>Expected rank (approx.)</h3><div class="amt">${rank.toLocaleString('en-IN')}</div><small>out of ${N.toLocaleString('en-IN')} candidates, before category and ties</small></div>
+          <div class="mt-steps"><div>Rank ≈ (100 − percentile) × total ÷ 100</div><div class="mt-mono">= (100 − ${p}) × ${N.toLocaleString('en-IN')} ÷ 100</div></div>
+          <p class="tx-note">Official ranks also break ties and can differ by shift, so expect a range around this number.</p>`;
+      } else return msg('Enter your rank or your percentile.');
+    } else {
+      const xs = $<HTMLTextAreaElement>('pc-list').value.split(/[\s,;]+/).filter(Boolean).map(Number);
+      if (xs.some(Number.isNaN)) return msg('Use numbers only in the list.', true);
+      if (xs.length < 2) return msg('Enter at least two scores.');
+      const s = [...xs].sort((a, b) => a - b), n = s.length, x = +$('pc-x').value, k = Math.min(100, Math.max(0, +$('pc-k').value));
+      const below = s.filter((v) => v < x).length, equal = s.filter((v) => v === x).length;
+      const rank = ((below + 0.5 * equal) / n) * 100;
+      // Pth percentile value: linear interpolation (same as Excel PERCENTILE.INC)
+      const pos = (k / 100) * (n - 1), lo = Math.floor(pos), val = s[lo] + (s[Math.min(n - 1, lo + 1)] - s[lo]) * (pos - lo);
+      const med = n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+      out.innerHTML = `<div class="tx-cards"><div class="tx-card win"><h3>${$('pc-x').value === '' ? 'Percentile rank' : `${n2(x)} is at`}</h3><div class="amt">${n2(rank, 1)}<span style="font-size:.5em"> percentile</span></div><small>${below} score${below === 1 ? '' : 's'} below${equal ? `, ${equal} equal` : ''}, out of ${n}</small></div>
+        <div class="tx-card win"><h3>${ord(k)} percentile</h3><div class="amt">${n2(val)}</div><small>${n2(k, 1)}% of scores are at or below this</small></div></div>
+        <div class="tx-cards"><div class="tx-card"><h3>Median (50th)</h3><div class="amt" style="font-size:22px">${n2(med)}</div></div><div class="tx-card"><h3>Lowest – highest</h3><div class="amt" style="font-size:22px">${n2(s[0])} – ${n2(s[n - 1])}</div></div></div>
+        <p class="tx-note">Sorted: ${s.map((v) => n2(v)).join(', ')}. Percentile rank counts half of any tied scores. The Pth percentile uses the same method as Excel’s PERCENTILE.INC.</p>`;
+    }
+    if (!used) { recordUse('percentile-calculator'); used = true; }
+  }
+  $('pc-r').addEventListener('input', () => { last = 'r'; if ($('pc-r').value) $('pc-p').value = ''; });
+  $('pc-p').addEventListener('input', () => { last = 'p'; if ($('pc-p').value) $('pc-r').value = ''; });
+  document.querySelectorAll<HTMLButtonElement>('[data-pm]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.pm!;
+    document.querySelectorAll('[data-pm]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    $('pc-exam').hidden = mode !== 'exam'; $('pc-data').hidden = mode !== 'data'; draw();
+  }));
+  document.querySelector('[aria-label="Percentile calculator"]')!.addEventListener('input', draw);
+  draw(); used = false;
+</script>

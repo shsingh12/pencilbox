@@ -1,0 +1,96 @@
+<section class="work plate" aria-label="Molarity and dilution calculator">
+  <div class="mt-seg" role="group" aria-label="What do you want to work out">
+    <button class="chip" type="button" data-mo="mol" aria-pressed="true">Molarity</button>
+    <button class="chip" type="button" data-mo="mass" aria-pressed="false">Mass to weigh</button>
+    <button class="chip" type="button" data-mo="dil" aria-pressed="false">Dilution (C₁V₁ = C₂V₂)</button>
+  </div>
+  <div class="tx" style="margin-top:16px">
+    <div class="tx-in">
+      <div id="mo-sub">
+        <div class="two">
+          <label>Chemical formula<input class="field" id="mo-f" autocomplete="off" autocapitalize="off" spellcheck="false" value="NaCl" /></label>
+          <label>or molar mass (g/mol)<input class="field" id="mo-mm" inputmode="decimal" placeholder="from formula" /></label>
+        </div>
+        <p class="tx-note" id="mo-mmnote"></p>
+      </div>
+      <div id="mo-mol">
+        <div class="two">
+          <label>Mass dissolved (g)<input class="field" id="mo-g" inputmode="decimal" value="5.85" /></label>
+          <label>Final volume (mL)<input class="field" id="mo-v" inputmode="decimal" value="250" /></label>
+        </div>
+      </div>
+      <div id="mo-mass" hidden>
+        <div class="two">
+          <label>Molarity wanted (M)<input class="field" id="mo-m" inputmode="decimal" value="0.1" /></label>
+          <label>Volume to make (mL)<input class="field" id="mo-v2" inputmode="decimal" value="500" /></label>
+        </div>
+      </div>
+      <div id="mo-dil" hidden>
+        <p class="tx-note" style="margin-bottom:8px">Fill any three, leave the one you want blank.</p>
+        <div class="two">
+          <label>C₁ stock (M)<input class="field" id="mo-c1" inputmode="decimal" value="2" /></label>
+          <label>V₁ stock (mL)<input class="field" id="mo-v1" inputmode="decimal" placeholder="?" /></label>
+        </div>
+        <div class="two" style="margin-top:10px">
+          <label>C₂ final (M)<input class="field" id="mo-c2" inputmode="decimal" value="0.5" /></label>
+          <label>V₂ final (mL)<input class="field" id="mo-vv2" inputmode="decimal" value="100" /></label>
+        </div>
+      </div>
+    </div>
+    <div class="tx-out" id="mo-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { molarMass } from '../../scripts/formula';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const num = (id: string) => { const v = $(id).value.trim(); return v === '' ? NaN : +v; };
+  const f = (v: number, d = 8) => (+v.toPrecision(5)).toLocaleString('en-IN', { maximumFractionDigits: d });
+  let mode = 'mol', used = true;
+  function mm(): number {
+    const typed = num('mo-mm'), note = $('mo-mmnote');
+    if (typed > 0) { note.textContent = 'Using the molar mass you typed.'; return typed; }
+    try { const m = molarMass($('mo-f').value); note.textContent = `Molar mass of ${$('mo-f').value.trim()}: ${f(m, 3)} g/mol`; return m; }
+    catch (e) { note.textContent = (e as Error).message; return NaN; }
+  }
+  function draw() {
+    const out = $('mo-out'), err = (m: string) => (out.innerHTML = `<div class="tx-card"><p class="mt-err">${m}</p></div>`);
+    $('mo-sub').hidden = mode === 'dil';
+    if (mode === 'mol') {
+      const M = mm(), g = num('mo-g'), v = num('mo-v');
+      if (!(M > 0)) return err('Enter a formula or a molar mass.');
+      if (!(g > 0) || !(v > 0)) return err('Enter the mass and the volume.');
+      const mol = g / M, c = mol / (v / 1000);
+      out.innerHTML = `<div class="tx-card win"><h3>Molarity</h3><div class="amt">${f(c)} M</div><small>${f(c * 1000)} mM · mol/L</small></div>
+        <div class="mt-steps"><h3>Steps</h3><div>Moles = mass ÷ molar mass = ${f(g)} ÷ ${f(M)} = <b>${f(mol)} mol</b></div><div>Volume = ${f(v)} mL = ${f(v / 1000)} L</div><div>Molarity = moles ÷ litres = ${f(mol)} ÷ ${f(v / 1000)} = <b>${f(c)} M</b></div></div>`;
+    } else if (mode === 'mass') {
+      const M = mm(), c = num('mo-m'), v = num('mo-v2');
+      if (!(M > 0)) return err('Enter a formula or a molar mass.');
+      if (!(c > 0) || !(v > 0)) return err('Enter the molarity and volume.');
+      const mol = c * (v / 1000), g = mol * M;
+      out.innerHTML = `<div class="tx-card win"><h3>Weigh out</h3><div class="amt">${f(g)} g</div><small>then add water up to ${f(v)} mL total</small></div>
+        <div class="mt-steps"><h3>Steps</h3><div>Moles needed = M × L = ${f(c)} × ${f(v / 1000)} = <b>${f(mol)} mol</b></div><div>Mass = moles × molar mass = ${f(mol)} × ${f(M)} = <b>${f(g)} g</b></div></div>
+        <p class="tx-note">Dissolve in less water first, then make up to the mark in a volumetric flask. Don’t add the full volume of water on top of the solid.</p>`;
+    } else {
+      const v = { c1: num('mo-c1'), v1: num('mo-v1'), c2: num('mo-c2'), v2: num('mo-vv2') };
+      const blank = (Object.keys(v) as (keyof typeof v)[]).filter((k) => Number.isNaN(v[k]));
+      if (blank.length !== 1) return err(blank.length ? 'Leave exactly one box blank.' : 'Clear the box you want worked out.');
+      if (Object.values(v).some((x) => !Number.isNaN(x) && !(x > 0))) return err('Use numbers above 0.');
+      const k = blank[0], LBL = { c1: 'C₁ (stock concentration)', v1: 'V₁ (stock to take)', c2: 'C₂ (final concentration)', v2: 'V₂ (final volume)' };
+      const ans = k === 'c1' ? (v.c2 * v.v2) / v.v1 : k === 'v1' ? (v.c2 * v.v2) / v.c1 : k === 'c2' ? (v.c1 * v.v1) / v.v2 : (v.c1 * v.v1) / v.c2;
+      const unit = k[0] === 'c' ? 'M' : 'mL'; (v as any)[k] = ans;
+      const warn = v.c2 > v.c1 ? '<p class="mt-err">C₂ is higher than C₁. Diluting can’t make a solution stronger. Check your numbers.</p>' : '';
+      out.innerHTML = `<div class="tx-card win"><h3>${LBL[k]}</h3><div class="amt">${f(ans)} ${unit}</div></div>${warn}
+        <div class="mt-steps"><h3>Steps</h3><div>C₁V₁ = C₂V₂</div><div class="mt-mono">${f(v.c1)} × ${f(v.v1)} = ${f(v.c2)} × ${f(v.v2)}</div>
+        ${v.v2 > v.v1 && !warn ? `<div>Take <b>${f(v.v1)} mL</b> of the stock and add <b>${f(v.v2 - v.v1)} mL</b> of water to reach ${f(v.v2)} mL.</div>` : ''}</div>`;
+    }
+    if (!used) { recordUse('molarity-and-dilution-calculator'); used = true; }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-mo]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.mo!;
+    document.querySelectorAll('[data-mo]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    ['mol', 'mass', 'dil'].forEach((m) => ($('mo-' + m).hidden = m !== mode)); draw();
+  }));
+  document.querySelector('[aria-label="Molarity and dilution calculator"]')!.addEventListener('input', draw);
+  draw(); used = false;
+</script>

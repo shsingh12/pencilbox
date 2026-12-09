@@ -1,0 +1,67 @@
+<section class="work plate" aria-label="Simple interest calculator">
+  <div class="mt-seg" role="group" aria-label="What do you want to find">
+    <button class="chip" type="button" data-si="I" aria-pressed="true">Interest</button>
+    <button class="chip" type="button" data-si="P" aria-pressed="false">Principal</button>
+    <button class="chip" type="button" data-si="R" aria-pressed="false">Rate</button>
+    <button class="chip" type="button" data-si="T" aria-pressed="false">Time</button>
+  </div>
+  <div class="tx" style="margin-top:16px">
+    <div class="tx-in">
+      <label id="si-pw">Principal (₹)<input class="field" id="si-p" type="number" min="0" inputmode="decimal" value="50000" /></label>
+      <label id="si-rw">Rate of interest (% per year)<input class="field" id="si-r" type="number" min="0" step="0.01" inputmode="decimal" value="8" /></label>
+      <div class="two" id="si-tw">
+        <label>Time<input class="field" id="si-t" type="number" min="0" step="0.01" inputmode="decimal" value="3" /></label>
+        <label>in<select class="field" id="si-tu"><option value="y">Years</option><option value="m">Months</option><option value="d">Days</option></select></label>
+      </div>
+      <label id="si-iw" hidden>Interest earned (₹)<input class="field" id="si-i" type="number" min="0" inputmode="decimal" value="12000" /></label>
+      <p class="tx-note">SI = P × R × T ÷ 100, with T in years. Days are counted out of 365.</p>
+    </div>
+    <div class="tx-out" id="si-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const inr = (v: number) => '₹' + (+v.toFixed(2)).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  const n = (v: number, d = 4) => (+v.toFixed(d)).toLocaleString('en-IN', { maximumFractionDigits: d });
+  const DIV = { y: 1, m: 12, d: 365 } as const;
+  let find: 'I' | 'P' | 'R' | 'T' = 'I', used = true;
+  function draw() {
+    const out = $('si-out'), u = $<HTMLSelectElement>('si-tu').value as keyof typeof DIV;
+    ['p', 'r', 't', 'i'].forEach((k) => ($(`si-${k}w`).hidden = k.toUpperCase() === find || (k === 'i' && find === 'I')));
+    const P = +$('si-p').value, R = +$('si-r').value, Tin = +$('si-t').value, T = Tin / DIV[u], I = +$('si-i').value;
+    const tTxt = u === 'y' ? `${n(T)}` : `${n(Tin)} ÷ ${DIV[u]} = ${n(T)}`;
+    const ok = (...v: number[]) => v.every((x) => x > 0);
+    let head = '', steps = '';
+    if (find === 'I') {
+      if (!ok(P, R, Tin)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter principal, rate and time.</p></div>'; return; }
+      const si = (P * R * T) / 100;
+      head = `<div class="tx-cards"><div class="tx-card win"><h3>Simple interest</h3><div class="amt">${inr(si)}</div></div><div class="tx-card win"><h3>Total amount</h3><div class="amt">${inr(P + si)}</div><small>principal + interest</small></div></div>`;
+      steps = `<div>T in years = ${tTxt}</div><div>SI = ${inr(P)} × ${n(R)} × ${n(T)} ÷ 100 = <b>${inr(si)}</b></div><div>Amount = ${inr(P)} + ${inr(si)} = <b>${inr(P + si)}</b></div>`;
+      const ci = P * Math.pow(1 + R / 100, T) - P;
+      if (T >= 1) steps += `<div class="tx-note">With yearly compound interest instead, you’d earn ${inr(ci)}, ${inr(ci - si)} more.</div>`;
+    } else if (find === 'P') {
+      if (!ok(I, R, Tin)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter interest, rate and time.</p></div>'; return; }
+      const p = (I * 100) / (R * T);
+      head = `<div class="tx-card win"><h3>Principal needed</h3><div class="amt">${inr(p)}</div><small>to earn ${inr(I)} in ${n(T)} years at ${n(R)}%</small></div>`;
+      steps = `<div>P = SI × 100 ÷ (R × T) = ${inr(I)} × 100 ÷ (${n(R)} × ${n(T)}) = <b>${inr(p)}</b></div>`;
+    } else if (find === 'R') {
+      if (!ok(I, P, Tin)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter interest, principal and time.</p></div>'; return; }
+      const r = (I * 100) / (P * T);
+      head = `<div class="tx-card win"><h3>Rate of interest</h3><div class="amt">${n(r, 2)}% a year</div></div>`;
+      steps = `<div>R = SI × 100 ÷ (P × T) = ${inr(I)} × 100 ÷ (${inr(P)} × ${n(T)}) = <b>${n(r, 2)}%</b></div>`;
+    } else {
+      if (!ok(I, P, R)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter interest, principal and rate.</p></div>'; return; }
+      const t = (I * 100) / (P * R), y = Math.floor(t), mo = Math.round((t - y) * 12);
+      head = `<div class="tx-card win"><h3>Time needed</h3><div class="amt">${n(t, 2)} years</div><small>about ${y ? y + ' yr ' : ''}${mo && mo < 12 ? mo + ' mo' : ''}</small></div>`;
+      steps = `<div>T = SI × 100 ÷ (P × R) = ${inr(I)} × 100 ÷ (${inr(P)} × ${n(R)}) = <b>${n(t, 2)} years</b></div>`;
+    }
+    out.innerHTML = `${head}<div class="mt-steps"><h3>Steps</h3>${steps}</div>`;
+    if (!used) { recordUse('simple-interest'); used = true; }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-si]').forEach((b) => b.addEventListener('click', () => {
+    find = b.dataset.si as typeof find; document.querySelectorAll('[data-si]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw();
+  }));
+  document.querySelector('[aria-label="Simple interest calculator"]')!.addEventListener('input', draw);
+  draw(); used = false;
+</script>

@@ -1,0 +1,98 @@
+<section class="work plate" aria-label="Resistor colour code calculator">
+  <style is:global>
+    .rs-bands{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+    .rs-bands label{display:grid;gap:4px;font-size:13px}
+    .rs-sw{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.25);vertical-align:-2px;margin-right:6px}
+  </style>
+  <div class="mt-seg" role="group" aria-label="Number of bands">
+    <button class="chip" type="button" data-rb="4" aria-pressed="true">4 bands</button>
+    <button class="chip" type="button" data-rb="5" aria-pressed="false">5 bands</button>
+    <button class="chip" type="button" data-rb="6" aria-pressed="false">6 bands</button>
+  </div>
+  <svg id="rs-svg" viewBox="0 0 360 90" role="img" aria-label="Resistor with the chosen colour bands" style="width:100%;max-width:520px;display:block;margin:16px auto 8px"></svg>
+  <div class="tx">
+    <div class="tx-in">
+      <div class="rs-bands" id="rs-sel"></div>
+      <details>
+        <summary>Know the value? Find the colours</summary>
+        <div class="two" style="margin-top:10px">
+          <label>Resistance<input class="field" id="rs-val" inputmode="decimal" placeholder="e.g. 4.7k or 220" /></label>
+          <label>Tolerance<select class="field" id="rs-tol"><option value="gold">±5%</option><option value="brown">±1%</option><option value="silver">±10%</option><option value="red">±2%</option></select></label>
+        </div>
+        <div id="rs-rev" style="margin-top:10px"></div>
+      </details>
+    </div>
+    <div class="tx-out" id="rs-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  type C = { name: string; hex: string; d?: number; m?: number; tol?: number; tc?: number };
+  const COL: Record<string, C> = {
+    black: { name: 'Black', hex: '#1b1b1b', d: 0, m: 1, tc: 250 }, brown: { name: 'Brown', hex: '#7b4a2a', d: 1, m: 10, tol: 1, tc: 100 },
+    red: { name: 'Red', hex: '#d32f2f', d: 2, m: 100, tol: 2, tc: 50 }, orange: { name: 'Orange', hex: '#f57c00', d: 3, m: 1e3, tc: 15 },
+    yellow: { name: 'Yellow', hex: '#fbc02d', d: 4, m: 1e4, tc: 25 }, green: { name: 'Green', hex: '#2e7d32', d: 5, m: 1e5, tol: 0.5, tc: 20 },
+    blue: { name: 'Blue', hex: '#1565c0', d: 6, m: 1e6, tol: 0.25, tc: 10 }, violet: { name: 'Violet', hex: '#7b1fa2', d: 7, m: 1e7, tol: 0.1, tc: 5 },
+    grey: { name: 'Grey', hex: '#8a8a8a', d: 8, m: 1e8, tol: 0.05, tc: 1 }, white: { name: 'White', hex: '#f5f5f5', d: 9, m: 1e9 },
+    gold: { name: 'Gold', hex: '#c9a227', m: 0.1, tol: 5 }, silver: { name: 'Silver', hex: '#b8bcc2', m: 0.01, tol: 10 }, none: { name: 'None', hex: 'transparent', tol: 20 },
+  };
+  const DIGITS = Object.keys(COL).filter((k) => COL[k].d !== undefined), MULT = Object.keys(COL).filter((k) => COL[k].m !== undefined);
+  const TOL = Object.keys(COL).filter((k) => COL[k].tol !== undefined), TC = Object.keys(COL).filter((k) => COL[k].tc !== undefined);
+  let bands = 4, used = true;
+  const pick: Record<string, string> = { d1: 'yellow', d2: 'violet', d3: 'black', mul: 'red', tol: 'gold', tc: 'brown' };
+  const ohm = (v: number) => { const u: [number, string][] = [[1e9, 'GΩ'], [1e6, 'MΩ'], [1e3, 'kΩ'], [1, 'Ω']]; const [k, s] = u.find(([k]) => Math.abs(v) >= k) || [1, 'Ω']; return `${+(v / k).toPrecision(4)} ${s}`; };
+  function selects() {
+    const slots: [string, string, string[]][] = [['d1', '1st digit', DIGITS.filter((k) => k !== 'black')], ['d2', '2nd digit', DIGITS]];
+    if (bands >= 5) slots.push(['d3', '3rd digit', DIGITS]);
+    slots.push(['mul', 'Multiplier', MULT], ['tol', 'Tolerance', TOL]);
+    if (bands === 6) slots.push(['tc', 'Temp. coefficient', TC]);
+    $('rs-sel').innerHTML = slots.map(([id, lbl, opts]) => `<label>${lbl}<select class="field" data-slot="${id}">${opts.map((k) => {
+      const c = COL[k], extra = id === 'mul' ? ` ×${ohm(c.m!).replace(' ', '')}` : id === 'tol' ? ` ±${c.tol}%` : id === 'tc' ? ` ${c.tc} ppm/K` : ` ${c.d}`;
+      return `<option value="${k}" ${pick[id] === k ? 'selected' : ''}>${c.name} ·${extra}</option>`; }).join('')}</select></label>`).join('');
+    $('rs-sel').querySelectorAll('select').forEach((s) => s.addEventListener('change', () => { pick[(s as HTMLSelectElement).dataset.slot!] = s.value; draw(); }));
+  }
+  function svg(cols: string[]) {
+    const xs = cols.length === 4 ? [110, 140, 170, 245] : cols.length === 5 ? [105, 130, 155, 180, 245] : [100, 122, 144, 166, 230, 258];
+    $('rs-svg').innerHTML = `<line x1="0" y1="45" x2="360" y2="45" stroke="#9aa0a6" stroke-width="6" stroke-linecap="round"/>
+      <rect x="70" y="18" width="220" height="54" rx="27" fill="#E9D3A7" stroke="#B48A4F" stroke-width="3"/>
+      ${cols.map((k, i) => (k === 'none' ? '' : `<rect x="${xs[i] - 8}" y="19" width="16" height="52" fill="${COL[k].hex}"/>`)).join('')}`;
+  }
+  function draw() {
+    const digs = [pick.d1, pick.d2, ...(bands >= 5 ? [pick.d3] : [])];
+    const base = +digs.map((k) => COL[k].d).join(''), val = base * COL[pick.mul].m!, tol = COL[pick.tol].tol!;
+    const cols = [...digs, pick.mul, pick.tol, ...(bands === 6 ? [pick.tc] : [])];
+    svg(cols);
+    $('rs-out').innerHTML = `<div class="tx-card win"><h3>Resistance</h3><div class="amt">${ohm(val)}</div><small>±${tol}% · ${bands === 6 ? COL[pick.tc].tc + ' ppm/K' : `${bands} bands`}</small></div>
+      <div class="tx-cards"><div class="tx-card"><h3>Minimum</h3><div class="amt" style="font-size:22px">${ohm(val * (1 - tol / 100))}</div></div><div class="tx-card"><h3>Maximum</h3><div class="amt" style="font-size:22px">${ohm(val * (1 + tol / 100))}</div></div></div>
+      <div class="mt-steps"><div>${digs.map((k) => `<span class="rs-sw" style="background:${COL[k].hex}"></span>${COL[k].d}`).join(' ')} → <b>${base}</b> × ${ohm(COL[pick.mul].m!).replace(' ', '')} = <b>${ohm(val)}</b></div></div>
+      <p class="tx-note">Read from the end with bands bunched together. The tolerance band (often gold or silver) is on the right, a little apart from the others.</p>`;
+    if (!used) { recordUse('resistor-colour-code-calculator'); used = true; }
+  }
+  function reverse() {
+    const box = $('rs-rev'), raw = $('rs-val').value.trim().toLowerCase().replace(/\s|ω|ohms?/g, '');
+    if (!raw) { box.innerHTML = ''; return; }
+    const m = raw.match(/^(\d*\.?\d+)([kmg]?)$/) || raw.match(/^(\d+)([kmgr])(\d+)$/);
+    if (!m) { box.innerHTML = '<p class="mt-err">Type a value like 470, 4.7k, 4k7 or 1M.</p>'; return; }
+    const mul = { '': 1, r: 1, k: 1e3, m: 1e6, g: 1e9 }[m[2] as '' | 'r' | 'k' | 'm' | 'g'];
+    const v = (m[3] !== undefined ? +`${m[1]}.${m[3]}` : +m[1]) * mul;
+    const code = (n: number) => {
+      if (!(v >= 0.1)) return null;
+      let e = Math.floor(Math.log10(v)) - (n - 1), sig = Math.round(v / 10 ** e);
+      if (sig >= 10 ** n) { sig /= 10; e++; }
+      const mk = MULT.find((k) => Math.abs(COL[k].m! - 10 ** e) / 10 ** e < 1e-9);
+      if (!mk) return null;
+      const exact = Math.abs(sig * 10 ** e - v) / v < 1e-9;
+      return { cols: [...String(sig).padStart(n, '0').split('').map((d) => DIGITS[+d]), mk], exact, got: sig * 10 ** e };
+    };
+    const tolK = $<HTMLSelectElement>('rs-tol').value;
+    const row = (n: number) => { const c = code(n); if (!c) return ''; return `<div class="mt-steps" style="margin-top:6px"><div><b>${n + 2} bands:</b> ${[...c.cols, tolK].map((k) => `<span class="rs-sw" style="background:${COL[k].hex}"></span>${COL[k].name}`).join(' · ')}</div>${c.exact ? '' : `<div class="tx-note">Rounded to ${ohm(c.got)}. ${ohm(v)} needs more digits.</div>`}</div>`; };
+    box.innerHTML = row(2) + row(3) || '<p class="mt-err">That value is outside what colour bands can show.</p>';
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-rb]').forEach((b) => b.addEventListener('click', () => {
+    bands = +b.dataset.rb!; document.querySelectorAll('[data-rb]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    if (bands >= 5 && pick.tol === 'gold') pick.tol = 'brown'; selects(); draw();
+  }));
+  $('rs-val').addEventListener('input', reverse); $('rs-tol').addEventListener('change', reverse);
+  selects(); draw(); used = false;
+</script>
