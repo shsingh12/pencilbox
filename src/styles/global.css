@@ -105,6 +105,8 @@ label{font-weight:800;font-size:14px}
 .tile .tag{position:absolute;top:-4px;left:50%;margin-left:12px;font:900 10px/1 var(--body);letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:var(--pill);background:#fff;color:var(--ink-muted);box-shadow:0 2px 4px rgba(30,27,75,.18)}
 .tile .tag.new{background:var(--sun);color:var(--ink)}
 .tile .tag.hot{background:var(--peri-700,#4b4fc9);color:#fff}
+/* Keep tags inside the tile so right-hand tiles don't push them off-screen. */
+@media(max-width:760px){.tile .tag{left:auto;right:0;margin-left:0;font-size:9px;padding:4px 6px}}
 button.tile{border:0;background:none;font:inherit;color:inherit;cursor:default;width:100%}
 .tile.soon img{filter:grayscale(.55) blur(1.2px) opacity(.55) drop-shadow(0 4px 4px rgba(30,27,75,.12))}
 .tile.soon span{opacity:.55}

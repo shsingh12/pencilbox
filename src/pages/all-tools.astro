@@ -7,6 +7,11 @@ import { GROUPS, CATS, siteTools, toolsInCat, slugify, LIVE } from '../data/site
   <main class="wrap" style="padding-top:24px">
     <style is:global>
       .filters{position:sticky;top:68px;z-index:5;background:rgba(140,147,255,.94);padding:10px 0 4px;margin:0 -4px}
+      @media(max-width:760px){
+        .filters{top:56px;padding:6px 0 2px;transition:top .25s ease}
+        .hdr-off .filters{top:0}
+        .filters .chip{min-height:40px;padding:0 14px;font-size:14px}
+      }
       .count{font-weight:800;margin:10px 0 18px}
       .cat{margin-top:18px}
       .cat h2{display:flex;align-items:center;gap:10px;margin-bottom:12px}
