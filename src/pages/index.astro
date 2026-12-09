@@ -140,7 +140,7 @@ const SHOW = 16;
       <div class="wrap">
         <div class="section-head"><h2 id="comp-h">Browse by compartment</h2></div>
         <div class="comps">
-          {CATS.map((c) => <a class="comp" href={`all-tools.html#${slugify(c)}`}><img src={`icons/cat-${slugify(c)}.svg`} alt="" width="46" height="46" loading="lazy" /><span>{c}<small>{toolsInCat(c).filter((t) => LIVE.has(t.slug)).length} tools</small></span></a>)}
+          {CATS.map((c) => <a class="comp" href={`all-tools.html#${slugify(c)}`}><img src={`icons/cat-${slugify(c)}.svg`} alt="" width="46" height="46" loading="lazy" /><span>{c}<small>{((n) => n === 0 ? 'Coming soon' : n === 1 ? '1 tool' : `${n} tools`)(toolsInCat(c).filter((t) => LIVE.has(t.slug)).length)}</small></span></a>)}
         </div>
       </div>
     </section>
