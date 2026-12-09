@@ -82,7 +82,7 @@ const title = gst ? 'TAX INVOICE' : d.title;
       </fieldset>
       <div style="display:grid;gap:12px;align-content:start">
         <div class="tx-card win"><div class="iv-tot" id="iv-tot"></div></div>
-        <button class="btn" type="button" id="iv-go">{gst ? 'Download invoice PDF' : d.btn}</button>
+        <button class="btn go" type="button" id="iv-go">{gst ? 'Download invoice PDF' : d.btn}</button>
         <p class="im-msg" id="iv-msg" role="status"></p>
         {gst ? <p class="tx-note">Same state as your client: GST splits into CGST + SGST. Different state: IGST. Check each item’s HSN or SAC code and rate. This makes the invoice only; it doesn’t file anything on the GST portal.</p>
              : d.flat ? <p class="tx-note">{d.word === 'Quote' ? 'A quote isn’t a bill. When the client agrees, turn it into an invoice with Invoice Generator.' : 'Send this to your supplier. Their invoice should quote your PO number.'} GST here is shown as one line; for CGST/SGST splits use GST Invoice Generator.</p>

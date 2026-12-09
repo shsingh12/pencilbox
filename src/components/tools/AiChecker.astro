@@ -2,7 +2,7 @@
   <style is:global>
     .ai{display:grid;gap:18px}
     @media(min-width:960px){.ai{grid-template-columns:1fr 1fr;align-items:start}}
-    .ai textarea{min-height:300px;resize:vertical;font:500 15px/1.6 var(--body)}
+    .ai textarea{min-height:300px;resize:vertical;font:500 16px/1.6 var(--body)}
     .ai-sum{padding:16px;border-radius:var(--r-md);background:#fff;display:grid;gap:10px}
     .ai-meter{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
     .ai-meter i{height:10px;border-radius:5px;background:#ECEEFF}
@@ -26,7 +26,7 @@
       </label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
         <span style="display:flex;gap:8px;align-items:center"><label class="btn small ghost" for="ai-f">Open a file</label><input class="sr" id="ai-f" type="file" /><span class="tx-note" id="ai-n"></span></span>
-        <button class="btn" type="button" id="ai-go">Check writing</button>
+        <button class="btn go" type="button" id="ai-go">Check writing</button>
       </div>
       <p class="ai-warn">No tool can prove whether a person or AI wrote something. This shows patterns AI detectors look for. Careful human writing, and writing in a second language, can show them too. Don’t use it to accuse anyone.</p>
     </div>

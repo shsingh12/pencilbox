@@ -25,7 +25,7 @@ const exams = [...new Set(PRESETS.map((p) => p.exam))];
         <canvas id="ep-cv" width="680" tabindex="0" aria-label="Crop area. Drag or use arrow keys to move the photo."></canvas>
         <div class="im-zoom"><span>Zoom</span><input type="range" id="ep-zoom" aria-label="Zoom" /></div>
         <label class="im-check" id="ep-clean-l"><input type="checkbox" id="ep-clean" /> Clean up signature (white paper, dark ink)</label>
-        <button class="btn" type="button" id="ep-go">Resize and download</button>
+        <button class="btn go" type="button" id="ep-go">Resize and download</button>
       </div>
       <div class="im-res" id="ep-res" hidden aria-live="polite"></div>
     </div>

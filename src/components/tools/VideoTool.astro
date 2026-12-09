@@ -65,7 +65,7 @@ const trim = mode === 'trim';
       )}
       {trim && <label class="ck"><input type="checkbox" id="vt-re" /> Cut exactly to the frame (slower, re-encodes)</label>}
       <label class="ck"><input type="checkbox" id="vt-mute" /> Remove sound</label>
-      <button class="btn" type="button" id="vt-go">{trim ? 'Trim video' : 'Compress video'}</button>
+      <button class="btn go" type="button" id="vt-go">{trim ? 'Trim video' : 'Compress video'}</button>
       <div class="vt-bar" id="vt-barw" hidden><i id="vt-bar"></i></div>
       <p class="im-msg" id="vt-msg" role="status"></p>
       <div id="vt-done" hidden style="display:grid;gap:8px">

@@ -2,7 +2,7 @@
   <style is:global>
     .pg{display:grid;gap:18px}
     @media(min-width:960px){.pg{grid-template-columns:1fr 1fr;align-items:start}}
-    .pg textarea{min-height:220px;resize:vertical;font:500 15px/1.6 var(--body)}
+    .pg textarea{min-height:220px;resize:vertical;font:500 16px/1.6 var(--body)}
     .pg-src{display:grid;gap:8px}
     .pg-s{display:grid;gap:6px;padding:12px;border-radius:var(--r-md);background:#fff;border-left:8px solid var(--c)}
     .pg-s header{display:flex;gap:8px;align-items:center}
@@ -43,7 +43,7 @@
           <button class="btn small ghost" type="button" id="pg-add">+ Paste a source</button>
           <label class="btn small ghost" for="pg-sf">+ Add source files</label><input class="sr" id="pg-sf" type="file" multiple />
         </div>
-        <button class="btn" type="button" id="pg-go">Check for matches</button>
+        <button class="btn go" type="button" id="pg-go">Check for matches</button>
       </div>
     </div>
     <div class="pg-out" id="pg-out" aria-live="polite">

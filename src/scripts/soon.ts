@@ -15,3 +15,12 @@ export function initSoon() {
     timer = window.setTimeout(() => tip?.remove(), 5000);
   });
 }
+
+/** A short dark note at the bottom of the screen (same look as the coming-soon note). */
+export function toast(text: string, ms = 2500) {
+  tip?.remove(); clearTimeout(timer);
+  tip = document.createElement('div'); tip.className = 'soon-tip'; tip.setAttribute('role', 'status');
+  tip.textContent = text;
+  document.body.appendChild(tip);
+  timer = window.setTimeout(() => tip?.remove(), ms);
+}

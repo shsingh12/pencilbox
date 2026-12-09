@@ -147,7 +147,7 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
     applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any (works in the browser)', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' } },
   ...(c.faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: c.faq.map((f: any) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
 ] : []}>
-  <main class="wrap" style="padding-top:18px">
+  <main class="wrap" style="padding-top:18px;position:relative">
     <style is:global>
       .crumbs{display:flex;flex-wrap:wrap;gap:6px;font-weight:800;font-size:14px;margin-bottom:14px}
       .crumbs a{text-decoration:none}.crumbs a:hover{text-decoration:underline}
@@ -157,6 +157,24 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
       .tactions{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}
       @media(min-width:760px){.thead{grid-template-columns:auto 1fr auto}.tactions{grid-column:auto}}
       .pin[aria-pressed=true]{background:#fff;box-shadow:0 6px 14px rgba(43,40,140,.22)}
+      /* Phones: get the tool on screen sooner. The title already names the tool, so the crumb trail stops at the group,
+         and Pin / Share become two icon buttons on the crumb line. */
+      @media(max-width:759px){
+        .crumbs{min-height:44px;align-items:center;padding-right:104px;margin-bottom:8px}
+        .crumbs .crumb-last,.crumbs [aria-current]{display:none}
+        .thead{gap:12px;margin-bottom:16px}
+        .thead img{width:54px;height:54px}
+        .thead h1{font-size:clamp(25px,7.2vw,32px)!important;line-height:1.12}
+        .thead p{font-size:15px;margin-top:4px}
+        .tactions{position:absolute;top:18px;right:max(16px,4vw);flex-wrap:nowrap;gap:8px}
+        .tactions .chip{width:44px;padding:0;justify-content:center;font-size:0;background:rgba(255,255,255,.7)}
+        .tactions .chip::before{font-size:20px;line-height:1}
+        .tactions .pin::before{content:'☆'}
+        .tactions .pin[aria-pressed=true]::before{content:'★';color:#d59a00}
+        .tactions #share::before{content:'';width:20px;height:20px;background:currentColor;
+          -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5'/%3E%3C/svg%3E") center/contain no-repeat}
+      }
       .work{padding:20px}
       @media(min-width:640px){.work{padding:28px}}
       .privacy{display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:800;font-size:15px}
@@ -181,7 +199,7 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
 
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href="../index.html">Home</a><span aria-hidden="true">›</span>
-      <a href={`../all-tools.html#${group.id}`}>{group.name}</a><span aria-hidden="true">›</span>
+      <a href={`../all-tools.html#${group.id}`}>{group.name}</a><span aria-hidden="true" class="crumb-last">›</span>
       <span aria-current="page">{tool.short}</span>
     </nav>
 
@@ -189,8 +207,8 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
       <img src={`../${iconFor(tool)}`} alt="" width="76" height="76" />
       <div><h1 style="font-size:clamp(30px,5vw,44px)">{tool.short}</h1><p>{c.tagline}</p></div>
       <div class="tactions">
-        <button class="chip pin" type="button" id="pin" aria-pressed="false" data-slug={tool.slug}>☆ Pin to home</button>
-        <button class="chip" type="button" id="share" data-results={live && tool.type === 'Calculator' && tool.slug !== 'scientific-calculator' ? tool.short : undefined}>Share</button>
+        <button class="chip pin" type="button" id="pin" aria-pressed="false" data-slug={tool.slug} title="Pin to home">☆ Pin to home</button>
+        <button class="chip" type="button" id="share" title="Share this tool" data-files={live && (tool.type === 'File in, file out' || tool.type === 'Maker') ? '1' : undefined} data-results={live && tool.type === 'Calculator' && tool.slug !== 'scientific-calculator' ? tool.short : undefined}>Share</button>
       </div>
     </div>
 
@@ -237,16 +255,20 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
     import { mailto } from '../../scripts/contact';
     import { track } from '../../scripts/analytics';
     import { initResults } from '../../scripts/results';
+    import { toast } from '../../scripts/soon';
+    import { initPhone } from '../../scripts/phone';
+    const phone = () => matchMedia('(max-width:759px)').matches; // icon-only buttons there, so confirm with a toast
     const pin = document.getElementById('pin') as HTMLButtonElement;
     const show = (on: boolean) => { pin.setAttribute('aria-pressed', String(on)); pin.textContent = on ? '★ Pinned' : '☆ Pin to home'; };
     show(isPinned(pin.dataset.slug!));
-    pin.addEventListener('click', () => show(togglePin(pin.dataset.slug!)));
+    pin.addEventListener('click', () => { const on = togglePin(pin.dataset.slug!); show(on); if (phone()) toast(on ? '★ Pinned to your home page' : 'Removed from your home page'); });
     const share = document.getElementById('share') as HTMLButtonElement;
     if (share.dataset.results) initResults(pin.dataset.slug!, share.dataset.results);
+    if (share.dataset.files) initPhone();
     share.addEventListener('click', async () => {
       const url = location.href.split('#')[0];
       try { if (navigator.share) { await navigator.share({ title: document.title, url }); return; } } catch { /* fall back to copy */ }
-      try { await navigator.clipboard.writeText(url); share.textContent = 'Link copied'; } catch { share.textContent = 'Copy the address bar link'; }
+      try { await navigator.clipboard.writeText(url); share.textContent = 'Link copied'; if (phone()) toast('Link copied ✓'); } catch { share.textContent = 'Copy the address bar link'; if (phone()) toast('Copy the link from the address bar'); }
       setTimeout(() => (share.textContent = 'Share'), 2500);
     });
     const fb = document.getElementById('fb');

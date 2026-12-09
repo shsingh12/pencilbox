@@ -156,3 +156,25 @@ button.tile{border:0;background:none;font:inherit;color:inherit;cursor:default;w
   .work canvas,.work svg{max-width:100%!important}
   .work [hidden]{display:none!important}
 }
+/* iPhones zoom into any field under 16px when tapped; keep text boxes at 16px on phones. */
+@media(max-width:759px){.work textarea,.work input.field,.work select.field{font-size:max(16px,1em)}}
+
+/* Action row shared by file tools (status text + main button). */
+.work .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:18px}
+@media(max-width:600px){.work .bar>.btn.go{width:100%}}
+
+/* Phones: slim drop zone once a file is in, and a floating copy of the main button while the real one is off-screen. */
+@media(max-width:759px){
+  .work .compact{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;gap:10px!important;padding:10px 14px!important;min-height:52px!important;height:auto!important;text-align:left}
+  .work .compact img,.work .compact svg{width:30px!important;height:30px!important;flex:none}
+  .work .compact>span,.work .compact>small,.work .compact>p{display:none!important}
+  .work .compact>b,.work .compact>strong{font-size:15px}
+}
+.gofloat{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;padding:18px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(rgba(140,147,255,0),rgba(140,147,255,.96) 40%)}
+.gofloat[hidden]{display:none}
+.gofloat .btn{width:100%;max-width:420px}
+.gofloat .btn.off{opacity:.55}
+@media print{.gofloat{display:none!important}}
+/* Bigger hit areas for sliders and the page-order arrows; the visible track stays thin. */
+.work input[type=range]{min-height:44px}
+.work button[data-up],.work button[data-down]{min-width:44px;min-height:44px}
