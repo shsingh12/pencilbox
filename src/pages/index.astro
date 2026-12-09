@@ -25,8 +25,25 @@ const SHOW = 16;
       .hero-search .sres a:hover{background:var(--peri-100)}
       .hero-search .sres small{display:block;font-weight:700;color:var(--ink-muted);font-size:12px}
       .hero-search .sres p{padding:12px;color:var(--ink-muted)}
-      .facts{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:16px;font-weight:800;font-size:15px}
-      .facts span::before{content:"✓ ";}
+      /* Three trust points as small cards: icon, bold line, short explanation. */
+      .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px;max-width:640px}
+      .fact{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+      .fact i{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:#fff;color:var(--peri-700);box-shadow:0 3px 8px rgba(43,40,140,.15)}
+      .fact b{display:block;font:800 15px/1.2 var(--body);letter-spacing:-.1px}
+      .fact small{display:block;font:700 12.5px/1.3 var(--body);color:var(--ink-muted);margin-top:2px}
+            /* Phones: one compact strip, icon above a short label, no second line. */
+      @media(max-width:560px){
+        .facts{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:10px 4px;border-radius:18px;background:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+        .fact{flex-direction:column;gap:6px;padding:2px 4px;background:none!important;box-shadow:none!important;border-radius:0;text-align:center}
+        .fact+.fact{border-left:1.5px solid rgba(75,69,201,.15)}
+        .fact i{width:34px;height:34px}
+        .fact b{font-size:13px;white-space:normal}
+        .fact small{display:none}
+        [data-theme=dark] .facts{background:rgba(255,255,255,.06);box-shadow:none}
+        [data-theme=dark] .fact+.fact{border-left-color:rgba(255,255,255,.1)}
+      }
+      [data-theme=dark] .fact{background:rgba(255,255,255,.06);box-shadow:none}
+      [data-theme=dark] .fact i{background:#2F2E58;color:#C9C6FF}
       /* Phones and tablets: the box sits beside the headline, the rest runs full width below. */
       @media(max-width:899px){
         .hero .wrap{grid-template-columns:1fr minmax(110px,36%);gap:0 10px;align-items:center}
@@ -71,7 +88,7 @@ const SHOW = 16;
             <input id="hq" class="field" type="search" data-search-input aria-controls="hres" placeholder="Search, e.g. compress pdf" autocomplete="off" />
             <div id="hres" class="sres plate solid"></div>
           </div>
-          <div class="facts"><span>{LIVE.size} tools live</span><span>Phone and laptop</span><span>Files stay on your device</span></div>
+          <div class="facts"><div class="fact"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></i><span><b>{LIVE.size} free tools</b><small>No sign-up needed</small></span></div><div class="fact"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="14" height="10" rx="2"/><path d="M6 18h6"/><rect x="17" y="8" width="5" height="12" rx="1.5"/></svg></i><span><b>Phone and laptop</b><small>Works in any browser</small></span></div><div class="fact"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></i><span><b>Files stay private</b><small>Processed on your device</small></span></div></div>
         </div>
         <HeroArt />
       </div>
