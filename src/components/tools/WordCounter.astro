@@ -57,7 +57,7 @@
   const msg = document.getElementById('wc-msg')!;
   document.getElementById('wc-clear')!.addEventListener('click', () => { t.value = ''; count(); t.focus(); msg.textContent = ''; });
   document.getElementById('wc-copy')!.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(t.value); msg.textContent = 'Copied!'; }
+    try { await navigator.clipboard.writeText(t.value); msg.textContent = 'Copied ✓'; }
     catch { t.select(); msg.textContent = 'Press Ctrl+C to copy'; }
     setTimeout(() => (msg.textContent = ''), 2500);
   });

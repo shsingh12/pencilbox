@@ -29,7 +29,8 @@
   </div>
 </section>
 <script>
-  import { PDFDocument } from 'pdf-lib';
+  import { pdfLib, warm } from '../../scripts/lazy';
+  import type { PDFDocument } from 'pdf-lib';
   import { zipSync } from 'fflate';
   import { saveFile, prettySize } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
@@ -46,7 +47,7 @@
     $('sp-done').hidden = true; say('');
     if (!(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) return say('Choose a PDF file.', true);
     try {
-      src = await PDFDocument.load(await f.arrayBuffer()); file = f; total = src.getPageCount();
+      src = await (await pdfLib()).PDFDocument.load(await f.arrayBuffer()); file = f; total = src.getPageCount();
       $('sp-file').textContent = `${f.name} · ${total} page${total === 1 ? '' : 's'} · ${prettySize(f.size)}`;
       $('sp-opts').hidden = false; sum();
     } catch (e) {
@@ -91,7 +92,7 @@
       const files: Record<string, Uint8Array> = {};
       for (const [n, pages] of g.entries()) {
         go.textContent = `Making file ${n + 1} of ${g.length}…`;
-        const d = await PDFDocument.create();
+        const d = await (await pdfLib()).PDFDocument.create();
         (await d.copyPages(src, pages)).forEach((p) => d.addPage(p));
         files[`${base()}-pages-${pagesLabel(pages).replace(/, /g, '_')}.pdf`] = await d.save();
       }
@@ -107,4 +108,5 @@
     } finally { go.textContent = 'Split PDF'; sum(); }
   });
   $('sp-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+  warm(pdfLib);
 </script>

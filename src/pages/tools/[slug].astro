@@ -137,7 +137,7 @@ const WORK: Record<string, any> = {
 const Work = WORK[tool.slug];
 // Related: live tools first, then same compartment, then same group.
 const related = siteTools
-  .filter((t) => t.slug !== tool.slug && (t.cat === tool.cat || inGroup(t, tool.group)))
+  .filter((t) => t.slug !== tool.slug && LIVE.has(t.slug) && (t.cat === tool.cat || inGroup(t, tool.group)))
   .sort((a, b) => (+LIVE.has(b.slug) - +LIVE.has(a.slug)) || (+(b.cat === tool.cat) - +(a.cat === tool.cat)) || byPriority(a, b))
   .slice(0, 4);
 const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : `${tool.short} | Pencil Box`;

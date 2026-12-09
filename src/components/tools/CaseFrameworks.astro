@@ -25,7 +25,7 @@
   <div class="cf-box" style="margin-top:10px;--c:#FFD54A"><h3>Key takeaway / recommendation</h3><small>What should the company do, and why? One or two lines.</small><textarea class="field" id="cf-rec"></textarea></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">
     <button class="btn small ghost" type="button" id="cf-clear">Clear this framework</button>
-    <button class="btn small ghost" type="button" id="cf-copy">Copy as text</button>
+    <button class="btn small ghost" type="button" id="cf-copy">Copy text</button>
     <button class="btn small" type="button" id="cf-docx">Download Word</button>
   </div>
 </section>
@@ -127,7 +127,7 @@
   $('cf-copy').addEventListener('click', async () => {
     const f = FWS[cur], title = `${f.name}${(store._?.name || '') ? ': ' + (store._?.name || '') : ''}`;
     const txt = [title, '', ...rows().map((r) => `${r.t.toUpperCase()}\n${r.v || '—'}\n`), d()._rec ? `KEY TAKEAWAY\n${d()._rec}` : ''].join('\n').trim();
-    const btn = $('cf-copy'); try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copied ✓'; } catch { btn.textContent = 'Couldn’t copy'; }
+    const btn = $('cf-copy'); try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copied ✓'; } catch { btn.textContent = 'Select text to copy'; }
     setTimeout(() => (btn.textContent = 'Copy as text'), 1500); touched();
   });
   $('cf-docx').addEventListener('click', async () => {

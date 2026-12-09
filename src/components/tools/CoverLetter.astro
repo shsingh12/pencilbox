@@ -83,7 +83,7 @@
   root.addEventListener('input', (e) => { if (e.target === ta) { edited = true; save(); $('cl-note').textContent = 'You’ve edited the letter, so changes on the left no longer update it. Press Reset to rebuild it.'; return; } draw(); if (!used) { used = true; recordUse('cover-letter-builder'); } });
   $('cl-keep').addEventListener('change', save);
   $('cl-reset').addEventListener('click', () => { edited = false; draw(); });
-  $('cl-copy').addEventListener('click', async () => { const b = $<HTMLButtonElement>('cl-copy'); try { await navigator.clipboard.writeText(ta.value); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Couldn’t copy'; } setTimeout(() => (b.textContent = 'Copy text'), 1500); });
+  $('cl-copy').addEventListener('click', async () => { const b = $<HTMLButtonElement>('cl-copy'); try { await navigator.clipboard.writeText(ta.value); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Select text to copy'; } setTimeout(() => (b.textContent = 'Copy text'), 1500); });
   $('cl-pdf').addEventListener('click', async () => {
     const msg = $('cl-msg');
     if (!v('name') || /\[(Role|Company|Your name)\]/.test(ta.value)) { msg.textContent = 'Fill in your name, the role and the company first.'; msg.style.color = 'var(--danger)'; return; }

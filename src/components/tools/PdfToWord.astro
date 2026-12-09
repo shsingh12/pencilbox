@@ -15,11 +15,9 @@
   <p class="im-tip" style="margin-top:14px">Text, headings, bold and paragraphs come across. Tables, columns, images and exact fonts may not. For scanned PDFs (photos of pages), use Image to Text instead.</p>
 </section>
 <script>
-  import * as pdfjs from 'pdfjs-dist';
-  import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  import { pdfJs, warm } from '../../scripts/lazy';
   import { saveFile, prettySize } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerUrl.replace(/^\//, '../'), location.href).href;
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
   const msg = $('pw-msg'); const say = (t: string, err = false) => { msg.textContent = t; msg.classList.toggle('err', err); };
   const prog = (p: number) => { $('pw-prog').hidden = p < 0; $('pw-pi').style.width = `${Math.round(p * 100)}%`; };
@@ -30,7 +28,7 @@
   async function convert(f: File) {
     $('pw-done').hidden = true; say('Reading the PDF…'); prog(0);
     try {
-      const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+      const doc = await (await pdfJs()).getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
       const { Document, Packer, Paragraph, TextRun, HeadingLevel, PageBreak } = await import('docx');
       const pages: Line[][] = []; const sizes: number[] = []; let chars = 0;
       for (let i = 1; i <= doc.numPages; i++) {
@@ -90,4 +88,5 @@
   ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
   drop.addEventListener('drop', (e) => { e.preventDefault(); const f = (e as DragEvent).dataTransfer?.files?.[0]; if (f) convert(f); });
   $('pw-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+  warm(pdfJs);
 </script>

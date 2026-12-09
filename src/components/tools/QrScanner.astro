@@ -27,7 +27,8 @@
   </div>
 </section>
 <script>
-  import jsQR from 'jsqr';
+  import { qrLib, warm } from '../../scripts/lazy';
+  let jsQR: Awaited<ReturnType<typeof qrLib>>;
   import { recordUse } from '../../scripts/store';
   const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
   const msg = $('qs-msg'); const say = (t: string, err = false) => { msg.textContent = t; msg.className = 'im-msg' + (err ? ' err' : ''); };
@@ -95,7 +96,7 @@
       <div class="qs-acts"><button class="btn small" type="button" id="qs-copy">Copy text</button>${acts}</div>
       ${preview ? `<img class="qs-prev" src="${preview}" alt="The image you added" />` : ''}</div>`;
     const cb = $<HTMLButtonElement>('qs-copy');
-    cb.addEventListener('click', async () => { try { await navigator.clipboard.writeText(text); cb.textContent = 'Copied ✓'; } catch { cb.textContent = 'Select and copy'; } setTimeout(() => (cb.textContent = 'Copy text'), 1500); });
+    cb.addEventListener('click', async () => { try { await navigator.clipboard.writeText(text); cb.textContent = 'Copied ✓'; } catch { cb.textContent = 'Select text to copy'; } setTimeout(() => (cb.textContent = 'Copy text'), 1500); });
     recordUse('image-qr-code-scanner');
   }
 
@@ -107,6 +108,7 @@
     const img = new Image();
     try {
       await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+      jsQR = await qrLib();
       const text = decode(img, img.naturalWidth, img.naturalHeight);
       if (text) { say(''); show(text, url); }
       else { say('No QR code found. Try a sharper, closer photo with the whole code in view.', true); $('qs-out').innerHTML = ''; }
@@ -131,6 +133,7 @@
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
     } catch { say('Camera access was blocked. Allow it in your browser, or add a photo instead.', true); return; }
+    jsQR = await qrLib();
     const v = $<HTMLVideoElement>('qs-v'); v.srcObject = stream; await v.play().catch(() => {});
     $('qs-cam').hidden = false; $('qs-camb').textContent = 'Stop camera'; say('Point at a QR code…');
     const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true })!;
@@ -150,4 +153,5 @@
     raf = requestAnimationFrame(tick);
   });
   addEventListener('pagehide', stopCam);
+  warm(qrLib);
 </script>

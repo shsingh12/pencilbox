@@ -1,7 +1,7 @@
 // Video trimming and compression with WebCodecs (via mediabunny). Runs on the device's own video hardware.
 import { Input, Output, Conversion, BlobSource, BufferTarget, ALL_FORMATS, Mp4OutputFormat, WebMOutputFormat, getFirstEncodableVideoCodec, getFirstEncodableAudioCodec } from 'mediabunny';
 
-export const supported = () => typeof (globalThis as any).VideoEncoder === 'function' && typeof (globalThis as any).VideoDecoder === 'function';
+export { supported, clock } from './videoutil';
 
 export interface Info { duration: number; width: number; height: number; hasAudio: boolean; codec: string | null; container: string }
 export async function probe(file: File): Promise<Info> {
@@ -47,4 +47,3 @@ export async function convert(file: File, o: Opts, onProgress?: (p: number) => v
   return { blob: new Blob([buf], { type: useMp4 ? 'video/mp4' : 'video/webm' }), ext: useMp4 ? 'mp4' : 'webm', width: ow, height: oh };
 }
 
-export const clock = (s: number) => { const t = Math.max(0, s); const m = Math.floor(t / 60), sec = t - m * 60; return `${m}:${sec.toFixed(1).padStart(4, '0')}`; };

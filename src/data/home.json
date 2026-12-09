@@ -1,0 +1,23 @@
+{
+  "_how_to_edit": "Change these lists and save. The site updates in about 2 minutes. Use the tool's web address name, e.g. merge-pdf for pencilbox.online/tools/merge-pdf.html. Popular shows 8 tools on the home page. New adds a NEW tag on those tools everywhere. Tools that aren't built yet are skipped automatically.",
+  "popular": [
+    "merge-pdf",
+    "compress-pdf",
+    "exam-form-photo-and-signature-resizer",
+    "compress-image-to-exact-kb",
+    "passport-photo-maker",
+    "ctc-to-in-hand-salary",
+    "cgpa-sgpa-calculator",
+    "attendance-calculator-75-rule"
+  ],
+  "new": [
+    "csv-studio",
+    "business-card-maker",
+    "journal-entry-and-trial-balance-helper",
+    "expense-splitter",
+    "percentile-calculator",
+    "cover-letter-builder",
+    "working-days-calculator",
+    "quadratic-equation-solver"
+  ]
+}

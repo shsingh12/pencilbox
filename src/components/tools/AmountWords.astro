@@ -44,7 +44,7 @@
       <div class="tx-cards"><div class="tx-card"><h3>In figures</h3><div class="amt" style="font-size:22px">₹${(r + p / 100).toLocaleString(num, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div><small>${style === 'in' ? 'Indian commas' : 'International commas'}</small></div>
       <div class="tx-card"><h3>Other style</h3><p style="font-weight:700;font-size:14px">${style === 'in' ? intl(r) : indian(r)}</p></div></div>
       <p class="tx-note">On a cheque, start writing right at the edge of the line and draw a line after “Only” so nothing can be added.</p>`;
-    const copy = async (b: HTMLButtonElement, t: string) => { const l = b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Select and copy the text'; } setTimeout(() => (b.textContent = l), 1600); };
+    const copy = async (b: HTMLButtonElement, t: string) => { const l = b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Select text to copy'; } setTimeout(() => (b.textContent = l), 1600); };
     $<HTMLButtonElement>('aw-copy').onclick = (e) => copy(e.currentTarget as HTMLButtonElement, text);
     $<HTMLButtonElement>('aw-up').onclick = (e) => copy(e.currentTarget as HTMLButtonElement, text.toUpperCase());
     if (!used) { recordUse('amount-in-words'); used = true; }

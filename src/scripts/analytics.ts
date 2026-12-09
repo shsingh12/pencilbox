@@ -30,6 +30,18 @@ export function initAnalytics() {
     if (term.length < 2) return;
     t = window.setTimeout(() => { if (!sent.has('s:' + term)) { sent.add('s:' + term); track('search', { search_term: term }); } }, 1500);
   });
+  // Searches that found no ready tool: either we need that tool, or we need that word as an alias.
+  window.addEventListener('pb:search-gap', (e) => {
+    const { term, soon } = (e as CustomEvent).detail as { term: string; soon: string };
+    if (!sent.has('g:' + term)) { sent.add('g:' + term); track('search_no_tool', { search_term: term, tool_name: soon || 'none' }); }
+  });
+  // Which result people pick for what they typed (helps rank results).
+  document.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('.sres a[href*="tools/"]');
+    if (!a) return;
+    const input = (document.getElementById('q') as HTMLInputElement)?.value || (document.querySelector('[data-search-input]') as HTMLInputElement)?.value || '';
+    track('search_select', { search_term: input.trim().toLowerCase().slice(0, 60), tool_name: a.href.split('/').pop()!.replace('.html', '') });
+  });
   const tool = toolSlug();
   if (!tool) return;
   // A tool showing an error message (only the fact that it happened, not the message)

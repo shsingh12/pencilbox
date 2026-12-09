@@ -45,7 +45,7 @@
   </div>
 </section>
 <script>
-  import { PDFDocument } from 'pdf-lib';
+  import { pdfLib, warm } from '../../scripts/lazy';
   import { zipSync } from 'fflate';
   import { loadImage } from '../../scripts/imaging';
   import { saveFile } from '../../scripts/download';
@@ -173,7 +173,7 @@
   $('ds-gal').addEventListener('change', () => { take($('ds-gal').files); $('ds-gal').value = ''; });
   const jpg = (c: HTMLCanvasElement) => new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.85));
   $('ds-pdf').addEventListener('click', async () => {
-    const pdf = await PDFDocument.create(), A4 = [595.28, 841.89];
+    const pdf = await (await pdfLib()).PDFDocument.create(), A4 = [595.28, 841.89];
     for (const p of pagesOut) {
       const im = await pdf.embedJpg(await (await jpg(p.c)).arrayBuffer()), land = p.c.width > p.c.height;
       const [pw, ph] = land ? [A4[1], A4[0]] : A4, s = Math.min((pw - 24) / p.c.width, (ph - 24) / p.c.height);
@@ -188,4 +188,5 @@
     for (const [i, p] of pagesOut.entries()) files[`scan-page-${i + 1}.jpg`] = new Uint8Array(await (await jpg(p.c)).arrayBuffer());
     await saveFile('scan-pages.zip', new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' }));
   });
+  warm(pdfLib);
 </script>

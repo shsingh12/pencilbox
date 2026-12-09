@@ -62,7 +62,9 @@ const { withSaved = false } = Astro.props;
   const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
   let mode = 'draw', ink: string = INKS.blue, font = SIG_FONTS[0], photo: HTMLImageElement | null = null, run = 0;
   const p = pad($<HTMLCanvasElement>('sg-cv'), () => { $('sg-hint').hidden = !p.empty(); update(); });
-  SIG_FONTS.forEach((f) => loadFont(f));
+  // Handwriting fonts (~185 KB) load only when someone opens the Type tab.
+  let fontsAsked = false;
+  const wantFonts = () => { if (!fontsAsked) { fontsAsked = true; SIG_FONTS.forEach((f) => loadFont(f)); } };
 
   async function current(): Promise<HTMLCanvasElement | null> {
     if (mode === 'draw') return p.export(4);
@@ -84,12 +86,16 @@ const { withSaved = false } = Astro.props;
   const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-sg]')];
   function show(m: string) {
     mode = m;
+    if (m === 'type') wantFonts();
     tabs.forEach((x) => x.setAttribute('aria-selected', String(x.dataset.sg === m)));
     root.querySelectorAll<HTMLElement>('[data-sgp]').forEach((x) => (x.hidden = x.dataset.sgp !== m));
     $('sg-inkrow').hidden = m === 'saved';
     update();
   }
-  tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.sg!)));
+  tabs.forEach((b) => {
+    b.addEventListener('click', () => show(b.dataset.sg!));
+    if (b.dataset.sg === 'type') ['pointerenter', 'focus', 'touchstart'].forEach((ev) => b.addEventListener(ev, wantFonts, { once: true, passive: true }));
+  });
   const savedTab = tabs.find((t) => t.dataset.sg === 'saved');
   if (savedTab && savedSig()) { savedTab.hidden = false; show('saved'); }
   $('sg-forget')?.addEventListener('click', () => { forgetSig(); if (savedTab) savedTab.hidden = true; show('draw'); });

@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
-import { GROUPS, CATS, siteTools, toolsInCat, iconFor, slugify } from '../data/site';
+import Tile from '../components/Tile.astro';
+import { GROUPS, CATS, siteTools, toolsInCat, slugify, LIVE } from '../data/site';
 ---
 <Base path="all-tools.html" title="All tools A–Z — Pencil Box" description="Every Pencil Box tool in one list. Filter by stream (Science, Commerce, Arts, Management) or by compartment (PDF, photos, study, money and more).">
   <main class="wrap" style="padding-top:24px">
@@ -22,13 +23,14 @@ import { GROUPS, CATS, siteTools, toolsInCat, iconFor, slugify } from '../data/s
         {GROUPS.map((g) => <button class="chip" aria-pressed="false" data-g={g.name}>{g.name}</button>)}
       </div>
     </div>
-    <p class="count" id="count" aria-live="polite">{siteTools.length} tools</p>
+    <p class="count" id="count" aria-live="polite">{siteTools.filter((t) => LIVE.has(t.slug)).length} tools ready</p>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:14px;margin:-8px 0 14px"><input type="checkbox" id="soon-toggle" checked /> Show tools coming soon</label>
     {CATS.map((c) => (
       <section class="cat" id={slugify(c)} data-cat={c}>
         <h2><img src={`icons/cat-${slugify(c)}.svg`} alt="" width="40" height="40" />{c}</h2>
         <div class="plate"><div class="tiles">
-          {toolsInCat(c).sort((a, b) => a.short.localeCompare(b.short)).map((t) => (
-            <a class="tile" href={`tools/${t.slug}.html`} data-g={[t.group, ...t.also].join('|')}><img src={iconFor(t)} alt="" width="64" height="64" loading="lazy" /><span>{t.short}</span></a>
+          {toolsInCat(c).sort((a, b) => +LIVE.has(b.slug) - +LIVE.has(a.slug) || a.short.localeCompare(b.short)).map((t) => (
+            <Tile t={t} group={[t.group, ...t.also].join('|')} />
           ))}
         </div></div>
       </section>
@@ -42,19 +44,24 @@ import { GROUPS, CATS, siteTools, toolsInCat, iconFor, slugify } from '../data/s
       chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.g === g)));
       let n = 0;
       document.querySelectorAll<HTMLElement>('.cat').forEach((sec) => {
-        let shown = 0;
+        let shown = 0, shownSoon = 0;
+        const soon = (document.getElementById('soon-toggle') as HTMLInputElement).checked;
         sec.querySelectorAll<HTMLElement>('.tile').forEach((t) => {
-          const on = !g || (t.dataset.g || '').split('|').includes(g);
-          t.hidden = !on; if (on) shown++;
+          const on = (!g || (t.dataset.g || '').split('|').includes(g)) && (soon || !t.dataset.soon);
+          t.hidden = !on; if (on && !t.dataset.soon) shown++;
+          if (on && t.dataset.soon) shownSoon++;
         });
-        sec.hidden = shown === 0; n += shown;
+        if (shown + shownSoon === 0) { sec.hidden = true; return; }
+        sec.hidden = false; n += shown;
       });
-      document.getElementById('count')!.textContent = `${n} tools${g ? ` for ${g}` : ''}`;
+      document.getElementById('count')!.textContent = `${n} tools ready${g ? ` for ${g}` : ''}`;
       document.getElementById('empty')!.hidden = n > 0;
     };
-    chips.forEach((c) => c.addEventListener('click', () => apply(c.dataset.g || '')));
+    let cur = '';
+    chips.forEach((c) => c.addEventListener('click', () => apply((cur = c.dataset.g || ''))));
+    document.getElementById('soon-toggle')!.addEventListener('change', () => apply(cur));
     // #science etc. filters by group; #pdf-and-documents etc. jumps to a compartment.
     const h = location.hash.slice(1);
-    if (names[h]) apply(names[h]);
+    if (names[h]) apply((cur = names[h]));
   </script>
 </Base>

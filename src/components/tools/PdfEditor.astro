@@ -46,7 +46,7 @@
       <select id="pd-size" aria-label="Text size" title="Text size">{[8, 9, 10, 11, 12, 14, 16, 18, 24, 32].map((s) => <option value={s} selected={s === 12}>{s} pt</option>)}</select>
       <span class="sep"></span>
       <button class="tool" type="button" id="pd-undo" title="Undo">↶</button>
-      <button class="btn small" type="button" id="pd-save">Save PDF</button>
+      <button class="btn small" type="button" id="pd-save">Download PDF</button>
     </div>
     <p class="tx-note" id="pd-hint" style="margin-bottom:10px">Pick a tool, then tap the page. Drag to move things; use the corner handle to resize.</p>
     <div class="pd-pages" id="pd-pages"></div>
@@ -55,12 +55,10 @@
   </div>
 </section>
 <script>
-  import * as pdfjs from 'pdfjs-dist';
-  import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  import { pdfJs, warm } from '../../scripts/lazy';
   import { pdfWithFonts } from '../../scripts/money';
   import { saveFile } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerUrl.replace(/^\//, '../'), location.href).href;
   const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
   type Kind = 'text' | 'hl' | 'white' | 'rect' | 'draw' | 'img';
   // positions are fractions of the page as shown (0..1), so they survive resizing
@@ -76,7 +74,7 @@
     msg('Opening…', 'pd-msg0');
     bytes = new Uint8Array(await f.arrayBuffer()); name = f.name.replace(/\.pdf$/i, '');
     let doc: any;
-    try { doc = await pdfjs.getDocument({ data: bytes.slice() }).promise; }
+    try { doc = await (await pdfJs()).getDocument({ data: bytes.slice() }).promise; }
     catch (e) { msg((e as any)?.name === 'PasswordException' ? 'This PDF has a password. Unlock it first with Unlock PDF.' : 'Couldn’t open this PDF. It may be damaged.', 'pd-msg0'); return; }
     objs = []; sel = null; views.length = 0;
     const box = $('pd-pages'); box.innerHTML = '';
@@ -263,6 +261,7 @@
       await saveFile(`${name}-edited.pdf`, new Blob([out], { type: 'application/pdf' }));
       msg(`Saved with ${objs.length} change${objs.length === 1 ? '' : 's'}.`); recordUse('pdf-editor'); used = true;
     } catch (e) { msg(/encrypt/i.test(String(e)) ? 'This PDF is protected. Unlock it first with Unlock PDF.' : 'Couldn’t save this PDF. Try again.'); }
-    btn.disabled = false; btn.textContent = 'Save PDF';
+    btn.disabled = false; btn.textContent = 'Download PDF';
   });
+  warm(pdfJs);
 </script>

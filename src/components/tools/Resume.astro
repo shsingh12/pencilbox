@@ -55,7 +55,8 @@
   </div>
 </section>
 <script>
-  import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
+  import { pdfLib, warm } from '../../scripts/lazy';
+  import type { PDFFont } from 'pdf-lib';
   import { saveFile } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
   type Edu = { deg: string; inst: string; yr: string; score: string };
@@ -118,6 +119,7 @@
   // ---------- PDF ----------
   const WINANSI = /[^\x20-\x7E\xA0-\xFF–—‘’“”•€]/g;
   async function makePdf() {
+    const { PDFDocument, StandardFonts, rgb } = await pdfLib();
     let dropped = false;
     const clean = (s: string) => { const r = s.replace(/₹/g, 'Rs. ').replace(/\t/g, ' '); const c = r.replace(WINANSI, ''); if (c !== r) dropped = true; return c; };
     const doc = await PDFDocument.create();
@@ -176,4 +178,5 @@
     st = structuredClone(blank); save(); fillForm(); drawLists(); preview(); b.dataset.sure = ''; b.textContent = 'Start over';
   });
   fillForm(); drawLists(); preview();
+  warm(pdfLib);
 </script>

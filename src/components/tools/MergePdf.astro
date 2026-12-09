@@ -40,7 +40,7 @@
   </div>
 </section>
 <script>
-  import { PDFDocument } from 'pdf-lib';
+  import { pdfLib, warm } from '../../scripts/lazy';
   import { saveFile, prettySize } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
 
@@ -61,7 +61,7 @@
       const it: Item = { file, pages: null };
       items.push(it);
       try {
-        const doc = await PDFDocument.load(await file.arrayBuffer());
+        const doc = await (await pdfLib()).PDFDocument.load(await file.arrayBuffer());
         it.pages = doc.getPageCount();
       } catch (e) {
         it.err = /encrypt/i.test(String(e)) ? 'Locked with a password. Unlock it first.' : 'Can’t read this PDF. It may be damaged.';
@@ -109,10 +109,10 @@
     const good = items.filter((i) => !i.err);
     go.disabled = true; go.textContent = 'Merging…'; say('');
     try {
-      const out = await PDFDocument.create();
+      const out = await (await pdfLib()).PDFDocument.create();
       for (const [n, it] of good.entries()) {
         say(`Adding file ${n + 1} of ${good.length}…`);
-        const src = await PDFDocument.load(await it.file.arrayBuffer());
+        const src = await (await pdfLib()).PDFDocument.load(await it.file.arrayBuffer());
         (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
       }
       const bytes = await out.save();
@@ -129,4 +129,5 @@
   $('mp-dl').addEventListener('click', async () => { if (result && !(await saveFile('merged.pdf', result))) say('Download was cancelled.', true); });
   $('mp-new').addEventListener('click', () => { items = []; result = null; $('mp-done').hidden = true; draw(); });
   $('mp-clear').addEventListener('click', () => { items = []; say(''); draw(); });
+  warm(pdfLib);
 </script>

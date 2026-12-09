@@ -30,7 +30,7 @@
       <div class="tx-cards"><div class="tx-card"><h3>Total with tip</h3><div class="amt" style="font-size:22px">${inr(total)}</div><small>${tip ? `incl. ${inr(tip)} tip` : 'no tip'}</small></div>
       <div class="tx-card"><h3>${extra > 0 ? 'Extra from rounding' : 'Collected'}</h3><div class="amt" style="font-size:22px">${inr(extra > 0 ? extra : rounded * n)}</div>${extra > 0 ? '<small>add it to the tip, or keep it</small>' : ''}</div></div>
       <button class="btn" type="button" id="sb-copy" style="justify-self:start">Copy for the group</button>`;
-    $<HTMLButtonElement>('sb-copy').onclick = async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(text); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Couldn’t copy'; } setTimeout(() => (b.textContent = 'Copy for the group'), 1500); };
+    $<HTMLButtonElement>('sb-copy').onclick = async (e) => { const b = e.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(text); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Select text to copy'; } setTimeout(() => (b.textContent = 'Copy for the group'), 1500); };
     if (!used) { recordUse('split-bill-calculator'); used = true; }
   }
   $('sb').addEventListener('input', draw); $('sb').addEventListener('change', draw);

@@ -87,7 +87,7 @@
       <button class="btn small" type="button" id="ms-copy" style="justify-self:start">Copy</button>
       <p class="tx-note">Investors trust bottom-up numbers more. Write down where each number comes from (Census, industry report, your own survey).</p>`;
     $('ms-pitch').textContent = pitch;
-    $('ms-copy').addEventListener('click', async () => { const b = $('ms-copy'); try { await navigator.clipboard.writeText(pitch); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Couldn’t copy'; } setTimeout(() => (b.textContent = 'Copy'), 1500); });
+    $('ms-copy').addEventListener('click', async () => { const b = $('ms-copy'); try { await navigator.clipboard.writeText(pitch); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Select text to copy'; } setTimeout(() => (b.textContent = 'Copy'), 1500); });
     if (!used) { recordUse('market-size-calculator'); used = true; }
   }
   const HELP: Record<string, string> = {

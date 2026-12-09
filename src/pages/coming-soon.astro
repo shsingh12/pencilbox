@@ -1,0 +1,41 @@
+---
+import Base from '../layouts/Base.astro';
+import { CATS, siteTools, LIVE, iconFor, slugify } from '../data/site';
+const soon = siteTools.filter((t) => !LIVE.has(t.slug));
+const PR: Record<string, string> = { 'P0 (MVP)': 'Next up', P1: 'Next up', P2: 'Planned', P3: 'Later' };
+---
+<Base path="coming-soon.html" noindex title="Coming soon — Pencil Box" description="Tools we're building next. Tell us which one you need first.">
+  <main class="wrap" style="padding-top:24px">
+    <style is:global>
+      .cs-list{display:grid;gap:8px}
+      .cs-item{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.7);border-radius:var(--r-md);padding:10px 14px}
+      .cs-item img{width:40px;height:40px;filter:grayscale(.45) opacity(.8)}
+      .cs-item .nm{font-weight:800;flex:1}
+      .cs-item small{display:block;font-weight:700;color:var(--ink-muted);font-size:12px}
+      .cs-item a{white-space:nowrap;font-weight:800;color:var(--peri-700);font-size:14px}
+      .cs-cat{margin-top:22px}
+      .cs-cat h2{font-size:22px;margin-bottom:10px;display:flex;gap:10px;align-items:center}
+      .cs-cat h2 img{width:34px;height:34px}
+    </style>
+    <h1>Coming soon</h1>
+    <p class="muted" style="font-size:18px;max-width:60ch;margin-top:6px">{soon.length} tools we’re working on. Tell us which one you need first, and it moves up the list.</p>
+    {CATS.map((c) => { const list = soon.filter((t) => t.cat === c); return list.length > 0 && (
+      <section class="cs-cat">
+        <h2><img src={`icons/cat-${slugify(c)}.svg`} alt="" width="34" height="34" />{c} <small class="muted" style="font-size:15px">{list.length}</small></h2>
+        <div class="cs-list">
+          {list.map((t) => (
+            <div class="cs-item"><img src={iconFor(t)} alt="" width="40" height="40" loading="lazy" /><span class="nm">{t.short}<small>{PR[t.pr] || 'Planned'}</small></span><a href="#" data-want={t.slug} data-name={t.short}>I want this</a></div>
+          ))}
+        </div>
+      </section>
+    ); })}
+  </main>
+  <script>
+    import { mailto } from '../scripts/contact';
+    import { track } from '../scripts/analytics';
+    document.querySelectorAll<HTMLAnchorElement>('[data-want]').forEach((a) => {
+      a.href = mailto(`Please build: ${a.dataset.name}`, `Hi Pencil Box team,\n\nI'd use ${a.dataset.name}. Here's what I need it for:\n\n`);
+      a.addEventListener('click', () => track('soon_interest', { tool_name: a.dataset.want! }));
+    });
+  </script>
+</Base>

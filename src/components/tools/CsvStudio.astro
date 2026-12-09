@@ -142,5 +142,5 @@
   $('cs-cols').addEventListener('change', (e) => { const c = e.target as HTMLInputElement; keep[+c.dataset.col!] = c.checked; if (!keep.some(Boolean)) { keep[+c.dataset.col!] = true; c.checked = true; } draw(); });
   document.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', () => act(b.dataset.act!)));
   document.querySelectorAll<HTMLButtonElement>('[data-out]').forEach((b) => b.addEventListener('click', () => download(b.dataset.out!)));
-  $('cs-copy').addEventListener('click', async () => { const b = $<HTMLButtonElement>('cs-copy'); try { await navigator.clipboard.writeText(toCSV(view(), '\t')); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Couldn’t copy'; } setTimeout(() => (b.textContent = 'Copy for Sheets'), 1500); });
+  $('cs-copy').addEventListener('click', async () => { const b = $<HTMLButtonElement>('cs-copy'); try { await navigator.clipboard.writeText(toCSV(view(), '\t')); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Select text to copy'; } setTimeout(() => (b.textContent = 'Copy for Sheets'), 1500); });
 </script>

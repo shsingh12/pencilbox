@@ -23,12 +23,9 @@
   </style>
 </section>
 <script>
-  import { PDFDocument } from 'pdf-lib';
-  import * as pdfjs from 'pdfjs-dist';
-  import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  import { pdfJs, pdfLib, warm } from '../../scripts/lazy';
   import { saveFile, prettySize } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerUrl.replace(/^\//, '../'), location.href).href;
 
   const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
   const go = $<HTMLButtonElement>('cx-go'), max = $('cx-max'), msg = $('cx-msg');
@@ -57,7 +54,7 @@
 
   /** Render every page once per scale, keep a JPEG at each quality, then pick the best quality whose total fits. */
   async function shrink(bytes: ArrayBuffer, target: number) {
-    const src = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise;
+    const src = await (await pdfJs()).getDocument({ data: new Uint8Array(bytes) }).promise;
     const n = src.numPages, sizes: { w: number; h: number }[] = [];
     const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')!;
     for (const [si, scale] of SCALES.entries()) {
@@ -76,7 +73,7 @@
       const overhead = 2048 + n * 700; // PDF structure per page, measured
       const qi = QUALITIES.findIndex((_, k) => jpgs.reduce((s, p) => s + p[k].size, 0) + overhead <= target);
       if (qi >= 0) {
-        const doc = await PDFDocument.create();
+        const doc = await (await pdfLib()).PDFDocument.create();
         for (let i = 0; i < n; i++) {
           const img = await doc.embedJpg(await jpgs[i][qi].arrayBuffer());
           doc.addPage([sizes[i].w, sizes[i].h]).drawImage(img, { x: 0, y: 0, width: sizes[i].w, height: sizes[i].h });
@@ -103,7 +100,7 @@
     try {
       const bytes = await file.arrayBuffer();
       say('Trying without touching the text…');
-      const light = await PDFDocument.load(bytes);
+      const light = await (await pdfLib()).PDFDocument.load(bytes);
       const lb = new Blob([await light.save({ useObjectStreams: true })], { type: 'application/pdf' });
       const done = lb.size <= target ? { blob: lb, sharp: true, text: true } : await shrink(bytes, target).then((r) => (r ? { ...r, text: false } : null));
       prog(-1); say('');
@@ -126,4 +123,5 @@
       say(/password|encrypt/i.test(String(e)) ? 'This PDF is locked with a password. Unlock it first.' : 'Couldn’t compress this PDF. It may be damaged.', true);
     } finally { go.disabled = false; }
   });
+  warm(pdfJs, pdfLib);
 </script>

@@ -129,7 +129,7 @@
   $('eo-copy').addEventListener('click', async () => {
     const o = outline();
     const txt = (o.topic ? o.topic + '\n\n' : '') + o.list.map((b) => `${b.title.toUpperCase()} (~${b.target} words)\n` + b.items.map(([l, v]) => `- ${l}: ${v || '…'}`).join('\n')).join('\n\n');
-    const btn = $('eo-copy'); try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copied ✓'; } catch { btn.textContent = 'Couldn’t copy'; }
+    const btn = $('eo-copy'); try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copied ✓'; } catch { btn.textContent = 'Select text to copy'; }
     setTimeout(() => (btn.textContent = 'Copy outline'), 1500);
   });
   $('eo-docx').addEventListener('click', async () => {

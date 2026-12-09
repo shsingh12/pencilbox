@@ -76,7 +76,9 @@ const trim = mode === 'trim';
   </div>
 </section>
 <script>
-  import { supported, probe, convert, clock, type Info } from '../../scripts/videoops';
+  import { videoLib, warm } from '../../scripts/lazy';
+  import { supported, clock } from '../../scripts/videoutil';
+  import type { Info } from '../../scripts/videoops';
   import { saveFile, prettySize } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
   const root = document.getElementById('vt')!, mode = root.dataset.vmode as 'trim' | 'compress', slug = mode === 'trim' ? 'trim-video' : 'compress-video';
@@ -89,7 +91,7 @@ const trim = mode === 'trim';
   async function open(f: File) {
     if (!f.type.startsWith('video/') && !/\.(mp4|mov|webm|mkv|m4v)$/i.test(f.name)) { say('That isn’t a video file.', true, 'vt-msg0'); return; }
     say('Reading video…', false, 'vt-msg0');
-    try { info = await probe(f); } catch (e) { say((e as Error).message?.startsWith('No video') ? 'No video found in this file.' : 'Couldn’t read this video. Try an MP4.', true, 'vt-msg0'); return; }
+    try { info = await (await videoLib()).probe(f); } catch (e) { say((e as Error).message?.startsWith('No video') ? 'No video found in this file.' : 'Couldn’t read this video. Try an MP4.', true, 'vt-msg0'); return; }
     file = f; out = null; $('vt-done').hidden = true; say(''); say('', false, 'vt-msg0');
     if (v.src) URL.revokeObjectURL(v.src); v.src = URL.createObjectURL(f);
     $('vt-empty').hidden = true; $('vt-main').hidden = false;
@@ -158,7 +160,7 @@ const trim = mode === 'trim';
         ? { start: a, end: b, mute: $('vt-mute').checked, reencode: $('vt-re').checked }
         : { mute: $('vt-mute').checked, bitrate: target().bitrate, maxHeight: target().maxH || undefined, reencode: true };
       cancel = {};
-      const r = await convert(file, o, (p) => { $('vt-bar').style.width = Math.round(p * 100) + '%'; say(`Working… ${Math.round(p * 100)}%`); }, cancel);
+      const r = await (await videoLib()).convert(file, o, (p) => { $('vt-bar').style.width = Math.round(p * 100) + '%'; say(`Working… ${Math.round(p * 100)}%`); }, cancel);
       const base = file.name.replace(/\.[^.]+$/, '');
       out = { blob: r.blob, name: `${base}-${mode === 'trim' ? 'trimmed' : 'compressed'}.${r.ext}` };
       const secs = ((performance.now() - t0) / 1000).toFixed(0);
@@ -173,4 +175,5 @@ const trim = mode === 'trim';
     busy = false; go.textContent = label; $('vt-barw').hidden = true;
   });
   $('vt-dl').addEventListener('click', () => out && saveFile(out.name, out.blob));
+  warm(videoLib);
 </script>

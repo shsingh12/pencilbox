@@ -22,7 +22,7 @@
   <div class="wp-stage" id="wp-stage" aria-hidden="true"></div>
 </section>
 <script>
-  import { PDFDocument } from 'pdf-lib';
+  import { pdfLib, warm } from '../../scripts/lazy';
   import { saveFile, prettySize } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -42,7 +42,7 @@
       await document.fonts.ready;
       const sections = [...stage.querySelectorAll<HTMLElement>('section.docx')];
       if (!sections.length) throw new Error('empty');
-      const pdf = await PDFDocument.create(), shots: string[] = [];
+      const pdf = await (await pdfLib()).PDFDocument.create(), shots: string[] = [];
       for (const [i, sec] of sections.entries()) {
         say(`Making page ${i + 1} of ${sections.length}…`); prog(0.1 + (i / sections.length) * 0.85);
         const pageW = sec.offsetWidth, pageH = Math.round(pageW * 1.4142); // A4 shape at the document's width
@@ -75,4 +75,5 @@
   ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
   drop.addEventListener('drop', (e) => { e.preventDefault(); const f = (e as DragEvent).dataTransfer?.files?.[0]; if (f) convert(f); });
   $('wp-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
+  warm(pdfLib);
 </script>

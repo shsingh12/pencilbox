@@ -114,7 +114,7 @@
     notes = notes.filter((n) => n !== cur); persist();
     const next = notes.sort((a, b) => b.at - a.at)[0]; if (next) open(next); else create();
   });
-  $('nt-copy').addEventListener('click', async () => { if (!cur) return; save(); try { await navigator.clipboard.writeText(plain(cur)); $('nt-meta').textContent = 'Copied.'; } catch {} });
+  $('nt-copy').addEventListener('click', async () => { if (!cur) return; save(); try { await navigator.clipboard.writeText(plain(cur)); $('nt-meta').textContent = 'Copied ✓'; } catch {} });
   $('nt-txt').addEventListener('click', () => { if (!cur) return; save(); saveFile(label(cur).replace(/[^\p{L}\p{N} ._-]+/gu, '').slice(0, 50) + '.txt', new Blob([(cur.title ? cur.title + '\n\n' : '') + plain(cur)], { type: 'text/plain;charset=utf-8' })); });
   window.addEventListener('pagehide', save);
   load();

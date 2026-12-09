@@ -64,7 +64,7 @@ import { IPC_BNS } from '../../data/ipc-bns';
     document.getElementById('ib-copy')!.addEventListener('click', async () => {
       const text = `IPC ${ipc} → BNS ${bns === '—' ? 'no equivalent' : bns} (${topic})`;
       const m = document.getElementById('ib-cmsg')!;
-      try { await navigator.clipboard.writeText(text); m.textContent = 'Copied!'; } catch { m.textContent = text; }
+      try { await navigator.clipboard.writeText(text); m.textContent = 'Copied ✓'; } catch { m.textContent = text; }
     });
     if (!counted) { recordUse('ipc-to-bns-section-mapper'); counted = true; }
   }

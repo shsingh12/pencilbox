@@ -62,7 +62,7 @@
       <button class="btn" type="button" id="es-copy" style="margin-top:6px;justify-self:start">Copy for WhatsApp</button></div>
       <div class="emi-tbl"><table class="tx-break"><thead><tr><th>Person</th><th>Paid</th><th>Share</th><th>Balance</th></tr></thead><tbody>${ppl.map((p, j) => `<tr><td>${esc(p)}</td><td>${inr(paid[j])}</td><td>${inr(owe[j])}</td><td style="color:${bal[j] >= 0 ? 'var(--ok)' : 'var(--danger)'}">${bal[j] >= 0 ? '+' : '−'}${inr(Math.abs(bal[j]))}</td></tr>`).join('')}</tbody></table></div>
       <p class="tx-note">Total ${inr(total)}. Plus means they get money back. Amounts are rounded to the nearest rupee.</p>`;
-    $<HTMLButtonElement>('es-copy').onclick = async (ev) => { const b = ev.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(summary); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Couldn’t copy'; } setTimeout(() => (b.textContent = 'Copy for WhatsApp'), 1600); };
+    $<HTMLButtonElement>('es-copy').onclick = async (ev) => { const b = ev.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(summary); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Select text to copy'; } setTimeout(() => (b.textContent = 'Copy for WhatsApp'), 1600); };
     if (!used) { recordUse('expense-splitter'); used = true; }
   }
   $('es-rows').addEventListener('input', (ev) => {

@@ -39,11 +39,11 @@ const { slug = 'images-to-pdf' } = Astro.props;
   <div class="done" id="ip-done" hidden>
     <b>Done! Your PDF is ready.</b>
     <span id="ip-out"></span>
-    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="ip-dl">Download again</button><button class="btn ghost" type="button" id="ip-new">Start again</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="ip-dl">Download again</button><button class="btn ghost" type="button" id="ip-new">Start over</button></div>
   </div>
 </section>
 <script>
-  import { PDFDocument } from 'pdf-lib';
+  import { pdfLib, warm } from '../../scripts/lazy';
   import { loadImage } from '../../scripts/imaging';
   import { saveFile, prettySize } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
@@ -101,7 +101,7 @@ const { slug = 'images-to-pdf' } = Astro.props;
     if (!items.length) return;
     go.disabled = true; say('');
     try {
-      const pdf = await PDFDocument.create();
+      const pdf = await (await pdfLib()).PDFDocument.create();
       const sizeSel = $<HTMLSelectElement>('ip-size').value, margin = +$<HTMLSelectElement>('ip-margin').value;
       const small = $<HTMLSelectElement>('ip-q').value === 'small';
       for (const [n, it] of items.entries()) {
@@ -132,4 +132,5 @@ const { slug = 'images-to-pdf' } = Astro.props;
   $('ip-dl').addEventListener('click', async () => { if (result && !(await saveFile('photos.pdf', result))) say('Download was cancelled.', true); });
   $('ip-new').addEventListener('click', () => { items = []; result = null; $('ip-done').hidden = true; draw(); });
   $('ip-clear').addEventListener('click', () => { items = []; say(''); draw(); });
+  warm(pdfLib);
 </script>

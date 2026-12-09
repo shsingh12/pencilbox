@@ -49,13 +49,14 @@ export const byPriority = (a: Tool, b: Tool) => PRANK[a.pr] - PRANK[b.pr] || CAT
 
 /** Launchable list: v2 tools stay off the site. */
 export const siteTools = tools.filter((t) => t.pr !== 'Later (v2)');
-export const toolsInGroup = (g: string) => siteTools.filter((t) => inGroup(t, g)).sort(byPriority);
-export const toolsInCat = (c: string) => siteTools.filter((t) => t.cat === c).sort(byPriority);
+/** Ready tools first, then the rest by priority. */
+export const byLive = (a: Tool, b: Tool) => +LIVE.has(b.slug) - +LIVE.has(a.slug) || byPriority(a, b);
+export const toolsInGroup = (g: string) => siteTools.filter((t) => inGroup(t, g)).sort(byLive);
+export const toolsInCat = (c: string) => siteTools.filter((t) => t.cat === c).sort(byLive);
 
 export const iconFor = (t: Tool) => `icons/${t.icon ?? 'cat-' + slugify(t.cat)}.svg`;
 
-/** Popular tools on the home page: the same for every visitor, live tools only, most-searched first. */
-export const POPULAR = [
-  'merge-pdf', 'compress-pdf', 'exam-form-photo-and-signature-resizer', 'compress-image-to-exact-kb',
-  'passport-photo-maker', 'ctc-to-in-hand-salary', 'cgpa-sgpa-calculator', 'attendance-calculator-75-rule',
-];
+/** Home page lists live in src/data/home.json so they can be edited without touching code. Unbuilt tools are dropped. */
+import HOME from './home.json';
+export const POPULAR: string[] = HOME.popular.filter((s: string) => LIVE.has(s)).slice(0, 8);
+export const NEW = new Set<string>(HOME.new.filter((s: string) => LIVE.has(s)));

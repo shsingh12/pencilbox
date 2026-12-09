@@ -44,13 +44,10 @@
   </div>
 </section>
 <script>
-  import { PDFDocument } from 'pdf-lib';
-  import * as pdfjs from 'pdfjs-dist';
-  import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+  import { pdfJs, pdfLib, warm } from '../../scripts/lazy';
   import { saveFile, prettySize } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
   // The tool page lives one folder down, so point at the worker relatively.
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL(workerUrl.replace(/^\//, '../'), location.href).href;
 
   const LV = { medium: { scale: 1.5, q: 0.62 }, strong: { scale: 1.1, q: 0.45 } } as const;
   const $ = (id: string) => document.getElementById(id)!;
@@ -77,14 +74,14 @@
   }));
 
   async function light(bytes: ArrayBuffer) {
-    const doc = await PDFDocument.load(bytes);
+    const doc = await (await pdfLib()).PDFDocument.load(bytes);
     doc.setProducer('Pencil Box'); doc.setCreator('Pencil Box');
     prog(0.6);
     return new Blob([await doc.save({ useObjectStreams: true })], { type: 'application/pdf' });
   }
   async function asImages(bytes: ArrayBuffer, scale: number, q: number) {
-    const src = await pdfjs.getDocument({ data: new Uint8Array(bytes) }).promise;
-    const outDoc = await PDFDocument.create();
+    const src = await (await pdfJs()).getDocument({ data: new Uint8Array(bytes) }).promise;
+    const outDoc = await (await pdfLib()).PDFDocument.create();
     const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d')!;
     for (let i = 1; i <= src.numPages; i++) {
       say(`Compressing page ${i} of ${src.numPages}…`);
@@ -127,4 +124,5 @@
   });
   $('cp-dl').addEventListener('click', async () => { if (out && !(await saveFile(outName, out))) say('Download was cancelled.', true); });
   $('cp-new').addEventListener('click', () => { file = null; out = null; $('cp-done').hidden = true; $('cp-opts').hidden = true; say(''); inp.click(); });
+  warm(pdfJs, pdfLib);
 </script>

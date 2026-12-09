@@ -1,0 +1,11 @@
+---
+// One tool tile. Ready tools link to their page (with a NEW tag if listed in home.json).
+// Tools not built yet are dimmed and can't be opened; tapping one shows a short "coming soon" note.
+import { LIVE, NEW, iconFor, type Tool } from '../data/site';
+interface Props { t: Tool; base?: string; group?: string }
+const { t, base = '', group } = Astro.props;
+const live = LIVE.has(t.slug);
+---
+{live
+  ? <a class="tile" href={`${base}tools/${t.slug}.html`} data-g={group}><img src={`${base}${iconFor(t)}`} alt="" width="64" height="64" loading="lazy" /><span>{t.short}</span>{NEW.has(t.slug) && <b class="tag new">New</b>}</a>
+  : <button type="button" class="tile soon" data-soon={t.slug} data-name={t.short} data-g={group} aria-label={`${t.short}, coming soon`}><img src={`${base}${iconFor(t)}`} alt="" width="64" height="64" loading="lazy" /><span>{t.short}</span><b class="tag">Soon</b></button>}
