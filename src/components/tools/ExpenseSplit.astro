@@ -1,0 +1,80 @@
+<section class="work plate" aria-label="Expense splitter" id="es">
+  <style is:global>
+    .es-row{display:grid;grid-template-columns:1.4fr .8fr 1fr auto;gap:8px;align-items:end;background:rgba(255,255,255,.7);border-radius:var(--r-md);padding:10px}
+    .es-row label{display:grid;gap:4px;font-size:12px}
+    .es-row .field{min-height:44px;padding:8px 10px}
+    .es-for{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;font-weight:700}
+    .es-for label{display:flex;gap:5px;align-items:center}
+    @media(max-width:560px){.es-row{grid-template-columns:1fr 1fr}.es-row .x{grid-column:2;justify-self:end}}
+    .es-x{min-width:44px;min-height:44px;border:0;border-radius:12px;background:#fff;font-weight:800;cursor:pointer}
+  </style>
+  <div class="tx">
+    <div class="tx-in">
+      <label>People (comma separated)<input class="field" id="es-ppl" value="Riya, Arjun, Meera, Kabir" /></label>
+      <div id="es-rows" style="display:grid;gap:10px"></div>
+      <button class="chip" type="button" id="es-add" style="justify-self:start;background:#fff">+ Add expense</button>
+      <p class="tx-note">Untick people who weren’t part of an expense, like someone who skipped dinner. Saved on this device only.</p>
+    </div>
+    <div class="tx-out" id="es-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  type Exp = { what: string; amt: string; by: number; skip: number[] };
+  const KEY = 'pb.split';
+  let exps: Exp[] = [{ what: 'Hotel', amt: '6000', by: 0, skip: [] }, { what: 'Cab', amt: '1800', by: 1, skip: [] }, { what: 'Dinner', amt: '2400', by: 2, skip: [3] }];
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.exps) { exps = s.exps; $('es-ppl').value = s.ppl; } } catch {}
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const inr = (v: number) => '₹' + Math.round(v).toLocaleString('en-IN');
+  const people = () => $('es-ppl').value.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 20);
+  let used = true;
+  function rows() {
+    const ppl = people();
+    $('es-rows').innerHTML = exps.map((e, i) => `<div class="es-row" data-i="${i}">
+      <label>What<input class="field" data-k="what" value="${esc(e.what)}" placeholder="e.g. Food" /></label>
+      <label>₹<input class="field" data-k="amt" inputmode="decimal" value="${esc(e.amt)}" /></label>
+      <label>Paid by<select class="field" data-k="by">${ppl.map((p, j) => `<option value="${j}" ${e.by === j ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
+      <button class="es-x x" type="button" data-del aria-label="Remove ${esc(e.what || 'expense')}">✕</button>
+      <div class="es-for">Split between: ${ppl.map((p, j) => `<label><input type="checkbox" data-for="${j}" ${e.skip.includes(j) ? '' : 'checked'} />${esc(p)}</label>`).join('')}</div></div>`).join('');
+  }
+  function draw() {
+    const out = $('es-out'), ppl = people();
+    try { localStorage.setItem(KEY, JSON.stringify({ ppl: $('es-ppl').value, exps })); } catch {}
+    if (ppl.length < 2) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Add at least two people.</p></div>'; return; }
+    const paid = ppl.map(() => 0), owe = ppl.map(() => 0); let total = 0;
+    for (const e of exps) {
+      const a = +e.amt; if (!(a > 0) || e.by >= ppl.length) continue;
+      const among = ppl.map((_, j) => j).filter((j) => !e.skip.includes(j)); if (!among.length) continue;
+      total += a; paid[e.by] += a; among.forEach((j) => (owe[j] += a / among.length));
+    }
+    if (!total) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Add an expense with an amount.</p></div>'; return; }
+    // Settle up with as few payments as possible: biggest debtor pays biggest creditor.
+    const bal = ppl.map((_, j) => paid[j] - owe[j]), pay: [number, number, number][] = [];
+    const cr = bal.map((b, j) => [j, b]).filter(([, b]) => b > 0.5).sort((x, y) => y[1] - x[1]);
+    const db = bal.map((b, j) => [j, -b]).filter(([, b]) => b > 0.5).sort((x, y) => y[1] - x[1]);
+    let ci = 0, di = 0;
+    while (ci < cr.length && di < db.length) {
+      const m = Math.min(cr[ci][1], db[di][1]); pay.push([db[di][0], cr[ci][0], m]);
+      cr[ci][1] -= m; db[di][1] -= m; if (cr[ci][1] < 0.5) ci++; if (db[di][1] < 0.5) di++;
+    }
+    const summary = `Trip total ${inr(total)}\n` + (pay.length ? pay.map(([f, t, m]) => `${ppl[f]} pays ${ppl[t]} ${inr(m)}`).join('\n') : 'Everyone is settled.');
+    out.innerHTML = `<div class="tx-card win"><h3>Who pays whom</h3>${pay.length ? pay.map(([f, t, m]) => `<p style="font:800 19px/1.4 var(--display)">${esc(ppl[f])} → ${esc(ppl[t])} <span style="float:right">${inr(m)}</span></p>`).join('') : '<p style="font-weight:800">Everyone is settled.</p>'}
+      <button class="btn" type="button" id="es-copy" style="margin-top:6px;justify-self:start">Copy for WhatsApp</button></div>
+      <div class="emi-tbl"><table class="tx-break"><thead><tr><th>Person</th><th>Paid</th><th>Share</th><th>Balance</th></tr></thead><tbody>${ppl.map((p, j) => `<tr><td>${esc(p)}</td><td>${inr(paid[j])}</td><td>${inr(owe[j])}</td><td style="color:${bal[j] >= 0 ? 'var(--ok)' : 'var(--danger)'}">${bal[j] >= 0 ? '+' : '−'}${inr(Math.abs(bal[j]))}</td></tr>`).join('')}</tbody></table></div>
+      <p class="tx-note">Total ${inr(total)}. Plus means they get money back. Amounts are rounded to the nearest rupee.</p>`;
+    $<HTMLButtonElement>('es-copy').onclick = async (ev) => { const b = ev.currentTarget as HTMLButtonElement; try { await navigator.clipboard.writeText(summary); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Couldn’t copy'; } setTimeout(() => (b.textContent = 'Copy for WhatsApp'), 1600); };
+    if (!used) { recordUse('expense-splitter'); used = true; }
+  }
+  $('es-rows').addEventListener('input', (ev) => {
+    const el = ev.target as HTMLInputElement, row = el.closest<HTMLElement>('.es-row'); if (!row) return;
+    const e = exps[+row.dataset.i!];
+    if (el.dataset.k === 'what') e.what = el.value; else if (el.dataset.k === 'amt') e.amt = el.value; else if (el.dataset.k === 'by') e.by = +el.value;
+    else if (el.dataset.for) { const j = +el.dataset.for; e.skip = el.checked ? e.skip.filter((x) => x !== j) : [...e.skip, j]; }
+    draw();
+  });
+  $('es-rows').addEventListener('click', (ev) => { const b = (ev.target as HTMLElement).closest('[data-del]'); if (!b) return; exps.splice(+b.closest<HTMLElement>('.es-row')!.dataset.i!, 1); rows(); draw(); });
+  $('es-add').addEventListener('click', () => { exps.push({ what: '', amt: '', by: 0, skip: [] }); rows(); draw(); ($('es-rows').lastElementChild?.querySelector('input') as HTMLInputElement)?.focus(); });
+  $('es-ppl').addEventListener('input', () => { rows(); draw(); });
+  rows(); draw(); used = false;
+</script>

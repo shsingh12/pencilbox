@@ -1,0 +1,54 @@
+<section class="work plate" aria-label="Amount in words" id="aw">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Amount (₹)<input class="field" id="aw-v" inputmode="decimal" value="125450.50" style="font-size:22px" /></label>
+      <label>Style<select class="field" id="aw-s">
+        <option value="in">Indian: lakh and crore</option>
+        <option value="intl">International: million and billion</option>
+      </select></label>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="aw-only" checked /> End with “Only” (for cheques)</label>
+      <p class="tx-note">Up to ₹9,99,99,99,99,999.99. Paise are rounded to 2 decimals.</p>
+    </div>
+    <div class="tx-out" id="aw-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const two = (n: number) => (n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : ''));
+  const three = (n: number) => [n >= 100 && `${ONES[Math.floor(n / 100)]} Hundred`, n % 100 && two(n % 100)].filter(Boolean).join(' ');
+  function indian(n: number): string {
+    if (n === 0) return 'Zero';
+    const crore = Math.floor(n / 1e7), lakh = Math.floor((n % 1e7) / 1e5), th = Math.floor((n % 1e5) / 1e3), rest = n % 1e3;
+    return [crore && `${crore > 99 ? indian(crore) : two(crore)} Crore`, lakh && `${two(lakh)} Lakh`, th && `${two(th)} Thousand`, rest && three(rest)].filter(Boolean).join(' ');
+  }
+  function intl(n: number): string {
+    if (n === 0) return 'Zero';
+    const sc = ['', 'Thousand', 'Million', 'Billion', 'Trillion'], parts: string[] = [];
+    for (let i = 0; n > 0; i++, n = Math.floor(n / 1000)) { const c = n % 1000; if (c) parts.unshift(`${three(c)}${sc[i] ? ' ' + sc[i] : ''}`); }
+    return parts.join(' ');
+  }
+  let used = true;
+  function draw() {
+    const out = $('aw-out'), raw = $('aw-v').value.replace(/[₹,\s]/g, '');
+    if (!/^\d+(\.\d*)?$|^\.\d+$/.test(raw)) { out.innerHTML = `<div class="tx-card"><p style="font-weight:800">${raw ? 'Use digits only, like 125450.50' : 'Type an amount.'}</p></div>`; return; }
+    const [ip, fp = ''] = raw.split('.'), paise = Math.round(+('0.' + (fp || '0')) * 100), r = +(ip || '0') + (paise === 100 ? 1 : 0), p = paise % 100;
+    if (r > 999999999999) { out.innerHTML = '<div class="tx-card"><p class="mt-err">That’s too large. Keep it under ₹1 lakh crore.</p></div>'; return; }
+    const style = $<HTMLSelectElement>('aw-s').value, w = style === 'in' ? indian : intl, only = $('aw-only').checked ? ' Only' : '';
+    const text = `Rupees ${w(r)}${p ? ` and ${two(p)} Paise` : ''}${only}`;
+    const num = (style === 'in' ? 'en-IN' : 'en-US');
+    out.innerHTML = `<div class="tx-card win"><h3>In words</h3><p style="font:800 clamp(18px,3vw,22px)/1.4 var(--display)" id="aw-t">${text}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" type="button" id="aw-copy">Copy</button><button class="btn ghost" type="button" id="aw-up">Copy in CAPITALS</button></div></div>
+      <div class="tx-cards"><div class="tx-card"><h3>In figures</h3><div class="amt" style="font-size:22px">₹${(r + p / 100).toLocaleString(num, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div><small>${style === 'in' ? 'Indian commas' : 'International commas'}</small></div>
+      <div class="tx-card"><h3>Other style</h3><p style="font-weight:700;font-size:14px">${style === 'in' ? intl(r) : indian(r)}</p></div></div>
+      <p class="tx-note">On a cheque, start writing right at the edge of the line and draw a line after “Only” so nothing can be added.</p>`;
+    const copy = async (b: HTMLButtonElement, t: string) => { const l = b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = 'Copied ✓'; } catch { b.textContent = 'Select and copy the text'; } setTimeout(() => (b.textContent = l), 1600); };
+    $<HTMLButtonElement>('aw-copy').onclick = (e) => copy(e.currentTarget as HTMLButtonElement, text);
+    $<HTMLButtonElement>('aw-up').onclick = (e) => copy(e.currentTarget as HTMLButtonElement, text.toUpperCase());
+    if (!used) { recordUse('amount-in-words'); used = true; }
+  }
+  $('aw').addEventListener('input', draw); $('aw').addEventListener('change', draw);
+  draw(); used = false;
+</script>

@@ -1,0 +1,79 @@
+---
+const { slug } = Astro.props as { slug: string };
+const add = slug === 'add-subtract-days';
+---
+<section class="work plate" aria-label="Date calculator" data-start={add ? 'add' : 'diff'} id="dd">
+  <div class="mt-seg" role="group" aria-label="What do you want to do">
+    <button class="chip" type="button" data-dm="diff" aria-pressed={add ? 'false' : 'true'}>Days between two dates</button>
+    <button class="chip" type="button" data-dm="add" aria-pressed={add ? 'true' : 'false'}>Add or subtract days</button>
+  </div>
+  <div class="tx" style="margin-top:16px">
+    <div class="tx-in">
+      <div id="dd-diff" hidden={add}>
+        <div class="two">
+          <label>From<input class="field" id="dd-a" type="date" /></label>
+          <label>To<input class="field" id="dd-b" type="date" /></label>
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:10px"><input type="checkbox" id="dd-inc" /> Count the end date too (+1 day)</label>
+        <p class="tx-note">Leave on for things like leave or a hotel stay where both days count.</p>
+      </div>
+      <div id="dd-add" hidden={!add}>
+        <label>Start date<input class="field" id="dd-s" type="date" /></label>
+        <div class="two" style="margin-top:10px">
+          <label>Add or subtract<select class="field" id="dd-op"><option value="1">Add (+)</option><option value="-1">Subtract (−)</option></select></label>
+          <label>How many<input class="field" id="dd-n" type="number" min="0" inputmode="numeric" value="90" /></label>
+        </div>
+        <label style="margin-top:10px">Of<select class="field" id="dd-u"><option value="d">Days</option><option value="w">Weeks</option><option value="m">Months</option><option value="y">Years</option></select></label>
+        <p class="tx-note">Months land on the same date, or the last day of a shorter month (31 Jan + 1 month = 28 Feb).</p>
+      </div>
+      <div class="mt-seg" id="dd-quick" aria-label="Quick picks"></div>
+    </div>
+    <div class="tx-out" id="dd-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { parse, iso, today, pretty, short, ymd, addMonths, plural, DAY } from '../../scripts/dates';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const root = $('dd');
+  let mode = root.dataset.start!, used = true;
+  const T = today();
+  $('dd-a').value = iso(T); $('dd-b').value = iso(Date.UTC(new Date(T).getUTCFullYear(), 11, 31)); $('dd-s').value = iso(T);
+  function quick() {
+    const q = mode === 'diff'
+      ? [['Today → 31 Dec', () => { $('dd-a').value = iso(T); $('dd-b').value = iso(Date.UTC(new Date(T).getUTCFullYear(), 11, 31)); }], ['Swap dates', () => { const a = $('dd-a').value; $('dd-a').value = $('dd-b').value; $('dd-b').value = a; }]]
+      : [['+30 days', () => { $('dd-op').value = '1'; $('dd-n').value = '30'; $('dd-u').value = 'd'; }], ['+90 days', () => { $('dd-op').value = '1'; $('dd-n').value = '90'; $('dd-u').value = 'd'; }], ['+6 months', () => { $('dd-op').value = '1'; $('dd-n').value = '6'; $('dd-u').value = 'm'; }], ['−1 year', () => { $('dd-op').value = '-1'; $('dd-n').value = '1'; $('dd-u').value = 'y'; }]];
+    $('dd-quick').innerHTML = q.map(([l], i) => `<button class="chip" type="button" data-q="${i}">${l}</button>`).join('');
+    $('dd-quick').querySelectorAll<HTMLButtonElement>('[data-q]').forEach((b) => b.addEventListener('click', () => { (q[+b.dataset.q!][1] as () => void)(); draw(); }));
+  }
+  function draw() {
+    const out = $('dd-out'), msg = (m: string) => (out.innerHTML = `<div class="tx-card"><p style="font-weight:800">${m}</p></div>`);
+    if (mode === 'diff') {
+      let a = parse($('dd-a').value), b = parse($('dd-b').value);
+      if (a === null || b === null) return msg('Pick both dates.');
+      const back = b < a; if (back) [a, b] = [b, a];
+      const inc = $('dd-inc').checked ? 1 : 0, days = Math.round((b - a) / DAY) + inc;
+      const p = ymd(a, b + inc * DAY), wk = Math.floor(days / 7);
+      const parts = [p.y && plural(p.y, 'year'), p.m && plural(p.m, 'month'), (p.d || (!p.y && !p.m)) && plural(p.d, 'day')].filter(Boolean).join(', ');
+      out.innerHTML = `<div class="tx-card win"><h3>${back ? 'The “To” date is earlier, so counting backwards' : 'Difference'}</h3><div class="amt">${plural(days, 'day')}</div><small>${parts}</small></div>
+        <div class="tx-cards"><div class="tx-card"><h3>In weeks</h3><div class="amt" style="font-size:22px">${plural(wk, 'week')}${days % 7 ? ` ${plural(days % 7, 'day')}` : ''}</div></div>
+        <div class="tx-card"><h3>In hours</h3><div class="amt" style="font-size:22px">${(days * 24).toLocaleString('en-IN')}</div><small>${(days * 1440).toLocaleString('en-IN')} minutes</small></div></div>
+        <p class="tx-note">${short(a)} → ${short(b)}${inc ? ', counting both days' : ''}. Need only weekdays? Try the Working Days Calculator.</p>`;
+    } else {
+      const s = parse($('dd-s').value), n = Math.round(+$('dd-n').value), sg = +$('dd-op').value, u = $<HTMLSelectElement>('dd-u').value;
+      if (s === null) return msg('Pick a start date.');
+      if (!(n >= 0) || n > 100000) return msg('Enter how many, from 0 to 1,00,000.');
+      const r = u === 'd' ? s + sg * n * DAY : u === 'w' ? s + sg * n * 7 * DAY : addMonths(s, sg * n * (u === 'y' ? 12 : 1));
+      const unit = { d: 'day', w: 'week', m: 'month', y: 'year' }[u]!;
+      out.innerHTML = `<div class="tx-card win"><h3>${short(s)} ${sg > 0 ? '+' : '−'} ${plural(n, unit)}</h3><div class="amt" style="font-size:clamp(22px,4vw,30px)">${pretty(r)}</div><small>${Math.abs(Math.round((r - s) / DAY)).toLocaleString('en-IN')} days ${sg > 0 ? 'later' : 'earlier'}</small></div>
+        <p class="tx-note">For notice periods and deadlines, check whether your company counts the start day. Need working days only? Use the Working Days Calculator.</p>`;
+    }
+    if (!used) { recordUse(location.pathname.includes('add-subtract') ? 'add-subtract-days' : 'date-difference'); used = true; }
+  }
+  root.querySelectorAll<HTMLButtonElement>('[data-dm]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.dm!; root.querySelectorAll('[data-dm]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    $('dd-diff').hidden = mode !== 'diff'; $('dd-add').hidden = mode !== 'add'; quick(); draw();
+  }));
+  root.addEventListener('input', draw); root.addEventListener('change', draw);
+  quick(); draw(); used = false;
+</script>

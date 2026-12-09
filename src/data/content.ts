@@ -967,6 +967,86 @@ export const CONTENT: Record<string, Content> = {
       { q: 'How is it different from compound interest?', a: 'Simple interest is only on the principal. Compound interest also earns on past interest, so it grows faster.' },
     ],
   },
+  'date-difference': {
+    tagline: 'Count the days, weeks and months between two dates.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Pick the two dates', 'Choose whether to count the end date', 'See days, weeks and months'],
+    faq: [
+      { q: 'Does it count the end date?', a: 'Not by default. Tick “Count the end date too” for things like leave or hotel stays where both days count.' },
+      { q: 'How are months counted?', a: 'Like birthdays: 15 Jan to 14 Feb is 30 days, but 0 months. A full month is reached on 15 Feb.' },
+      { q: 'Can I count only weekdays?', a: 'Use the Working Days Calculator to skip weekends and holidays.' },
+    ],
+  },
+  'add-subtract-days': {
+    tagline: 'Find the date that’s a number of days, weeks, months or years away.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Pick a start date', 'Choose add or subtract and how many', 'See the new date and weekday'],
+    faq: [
+      { q: 'What happens with 31 Jan + 1 month?', a: 'There’s no 31 Feb, so it lands on the last day of February: 28 Feb, or 29 Feb in a leap year.' },
+      { q: 'Is the start day counted?', a: 'No. Today + 1 day is tomorrow.' },
+      { q: 'Can I use it for notice periods?', a: 'Yes. Check whether your company counts the start day, as policies differ.' },
+    ],
+  },
+  'working-days-calculator': {
+    tagline: 'Count working days between dates, skipping weekends and holidays.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Pick the dates and weekly offs', 'Paste your holiday list', 'See working days, or add working days to a date'],
+    faq: [
+      { q: 'Which holidays are included?', a: 'Only the dates you add. There’s a button for 26 Jan, 15 Aug and 2 Oct. Festival holidays change by year and state, so paste your own list.' },
+      { q: 'What does the bank option do?', a: 'It treats Sundays and the 2nd and 4th Saturday of each month as off, as banks and many government offices do.' },
+      { q: 'Are the start and end dates counted?', a: 'Yes, both are counted if they’re working days. When adding working days, counting starts the next day.' },
+    ],
+  },
+  'bmi-calculator': {
+    tagline: 'Check your BMI with Asian Indian or WHO ranges.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Enter weight and height', 'Pick the ranges to use', 'See your BMI and normal weight range'],
+    faq: [
+      { q: 'Why are the Indian ranges different?', a: 'Studies show health risks like diabetes start at a lower BMI in South Asians, so ICMR and WHO Asia-Pacific use 23 and 25 as the overweight and obese cut-offs.' },
+      { q: 'Is BMI accurate for everyone?', a: 'No. It doesn’t tell muscle from fat and isn’t meant for children, teens, pregnant women or athletes. Treat it as a quick check, not a diagnosis.' },
+      { q: 'Is my data saved?', a: 'No. Nothing you type is stored or sent.' },
+    ],
+  },
+  'amount-in-words': {
+    tagline: 'Write any amount in words for cheques, invoices and forms.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Type the amount', 'Pick Indian or international style', 'Copy the words'],
+    faq: [
+      { q: 'What’s the difference between the two styles?', a: 'Indian uses lakh and crore (1,00,000 is one lakh). International uses thousand, million and billion (100,000 is one hundred thousand).' },
+      { q: 'How do I write paise?', a: 'Type the amount with decimals, like 1250.50. It becomes “Rupees One Thousand Two Hundred Fifty and Fifty Paise Only”.' },
+      { q: 'Should I write “Only” on a cheque?', a: 'Yes, it’s the usual practice. It stops anyone adding words after the amount.' },
+    ],
+  },
+  'expense-splitter': {
+    tagline: 'Split trip, hostel or flat expenses and see who pays whom.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Add people and expenses', 'Untick anyone not in an expense', 'See the fewest payments to settle up'],
+    faq: [
+      { q: 'How does it decide who pays whom?', a: 'It works out each person’s balance, then matches the biggest debts to the biggest credits so you need as few UPI transfers as possible.' },
+      { q: 'What if someone skipped an expense?', a: 'Untick their name under that expense and it’s split only among the others.' },
+      { q: 'Is my list saved?', a: 'Yes, on this device only, so you can keep adding during the trip.' },
+    ],
+  },
+  'profit-margin-calculator': {
+    tagline: 'Find profit, margin and markup, or the price for a target margin.',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Enter cost and selling price', 'Add GST if you charge it', 'See profit, margin and markup'],
+    faq: [
+      { q: 'What’s the difference between margin and markup?', a: 'Margin is profit as a share of the selling price. Markup is profit as a share of cost. ₹400 cost and ₹600 price is 33% margin but 50% markup.' },
+      { q: 'Should prices include GST?', a: 'Enter prices before GST. GST you collect goes to the government, so it isn’t profit.' },
+      { q: 'How do I price for a 30% margin?', a: 'Choose “Price for a target margin”. Price = cost ÷ (1 − 0.30).' },
+    ],
+  },
+  'roi-calculator': {
+    tagline: 'Work out return on investment and the yearly return (CAGR).',
+    privacy: 'Runs on your device. Nothing you type is sent anywhere.',
+    steps: ['Enter what you put in and got back', 'Add how long you held it', 'See total ROI and yearly return'],
+    faq: [
+      { q: 'What’s a good ROI?', a: 'Compare the yearly figure with safe options like an FD over the same years. Higher returns usually come with higher risk.' },
+      { q: 'What is annualised return?', a: 'It’s the steady yearly rate that would turn your investment into the final value over the same time, also called CAGR.' },
+      { q: 'Does it include tax?', a: 'No, it’s before tax and inflation.' },
+    ],
+  },
 };
 
 const TYPE_LINE: Record<ToolType, string> = {

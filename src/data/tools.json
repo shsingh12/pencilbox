@@ -817,7 +817,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "bmi"
  },
  {
   "name": "Calorie Calculator (TDEE)",
@@ -1038,7 +1038,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "cheque"
  },
  {
   "name": "Break-even Calculator",
@@ -1092,7 +1092,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "margin"
  },
  {
   "name": "Compound Interest",
@@ -1268,7 +1268,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "roi"
  },
  {
   "name": "Cover Letter Builder",
@@ -1438,7 +1438,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "calendar"
  },
  {
   "name": "Working Days Calculator",
@@ -1450,7 +1450,7 @@
   "status": "Existing",
   "pr": "P1",
   "type": "Calculator",
-  "icon": null
+  "icon": "workdays"
  },
  {
   "name": "Indian Legal Citation Formatter (SCC, AIR)",
@@ -2170,7 +2170,7 @@
   "status": "Existing",
   "pr": "P2",
   "type": "Calculator",
-  "icon": null
+  "icon": "calplus"
  },
  {
   "name": "Age Calculator",

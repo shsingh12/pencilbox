@@ -1,0 +1,52 @@
+<section class="work plate" aria-label="Profit margin calculator" id="pmg">
+  <div class="mt-seg" role="group" aria-label="What do you want to find">
+    <button class="chip" type="button" data-pg="margin" aria-pressed="true">Margin from cost and price</button>
+    <button class="chip" type="button" data-pg="price" aria-pressed="false">Price for a target margin</button>
+  </div>
+  <div class="tx" style="margin-top:16px">
+    <div class="tx-in">
+      <label>Cost per item (₹)<input class="field" id="pg-c" type="number" min="0" step="0.01" inputmode="decimal" value="400" /></label>
+      <label id="pg-pw">Selling price (₹, before GST)<input class="field" id="pg-p" type="number" min="0" step="0.01" inputmode="decimal" value="600" /></label>
+      <div class="two" id="pg-tw" hidden>
+        <label>Target<input class="field" id="pg-t" type="number" min="0" max="500" step="0.1" inputmode="decimal" value="30" /></label>
+        <label>%<select class="field" id="pg-tk"><option value="m">Margin (on price)</option><option value="u">Markup (on cost)</option></select></label>
+      </div>
+      <label>GST on the sale<select class="field" id="pg-g"><option value="0">No GST / not registered</option><option value="5">5%</option><option value="12">12%</option><option value="18" selected>18%</option><option value="28">28%</option></select></label>
+      <p class="tx-note">Margin and markup aren’t the same. Buying at ₹400 and selling at ₹600 is a 50% markup but a 33% margin.</p>
+    </div>
+    <div class="tx-out" id="pg-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const inr = (v: number) => (v < 0 ? '−₹' : '₹') + Math.abs(+v.toFixed(2)).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  const pc = (v: number) => `${(+v.toFixed(2)).toLocaleString('en-IN')}%`;
+  let mode = 'margin', used = true;
+  function draw() {
+    const out = $('pg-out'), c = +$('pg-c').value, g = +$<HTMLSelectElement>('pg-g').value;
+    $('pg-pw').hidden = mode !== 'margin'; $('pg-tw').hidden = mode !== 'price';
+    if (!(c > 0)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter your cost.</p></div>'; return; }
+    let p: number;
+    if (mode === 'margin') { p = +$('pg-p').value; if (!(p > 0)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter the selling price.</p></div>'; return; } }
+    else {
+      const t = +$('pg-t').value, k = $<HTMLSelectElement>('pg-tk').value;
+      if (!(t >= 0)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter your target.</p></div>'; return; }
+      if (k === 'm' && t >= 100) { out.innerHTML = '<div class="tx-card"><p class="mt-err">Margin must be under 100%. A 100% margin would mean the item cost nothing.</p></div>'; return; }
+      p = k === 'm' ? c / (1 - t / 100) : c * (1 + t / 100);
+    }
+    const profit = p - c, margin = (profit / p) * 100, markup = (profit / c) * 100, mrp = p * (1 + g / 100);
+    out.innerHTML = `${mode === 'price' ? `<div class="tx-card win"><h3>Sell at</h3><div class="amt">${inr(p)}</div><small>before GST${g ? ` · ${inr(mrp)} with ${g}% GST` : ''}</small></div>` : ''}
+      <div class="tx-cards"><div class="tx-card ${mode === 'margin' ? 'win' : ''}" ${profit < 0 ? 'style="border-color:var(--danger);background:#FFF1F1"' : ''}><h3>${profit < 0 ? 'Loss' : 'Profit'} per item</h3><div class="amt">${inr(profit)}</div></div>
+      <div class="tx-card ${mode === 'margin' ? 'win' : ''}"><h3>Margin</h3><div class="amt">${pc(margin)}</div><small>profit ÷ selling price</small></div></div>
+      <div class="tx-cards"><div class="tx-card"><h3>Markup</h3><div class="amt" style="font-size:22px">${pc(markup)}</div><small>profit ÷ cost</small></div>
+      <div class="tx-card"><h3>Customer pays</h3><div class="amt" style="font-size:22px">${inr(mrp)}</div><small>${g ? `incl. ${inr(mrp - p)} GST` : 'no GST added'}</small></div></div>
+      <p class="tx-note">GST you collect goes to the government, so it isn’t part of your profit. ${g ? 'If you can claim input tax credit on your purchases, enter your cost without GST.' : ''}</p>`;
+    if (!used) { recordUse('profit-margin-calculator'); used = true; }
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-pg]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.pg!; document.querySelectorAll('[data-pg]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw();
+  }));
+  $('pmg').addEventListener('input', draw); $('pmg').addEventListener('change', draw);
+  draw(); used = false;
+</script>

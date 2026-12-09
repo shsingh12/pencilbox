@@ -1,0 +1,45 @@
+<section class="work plate" aria-label="ROI calculator" id="roi">
+  <div class="tx">
+    <div class="tx-in">
+      <label>Amount invested (₹)<input class="field" id="ro-i" type="number" min="0" inputmode="decimal" value="200000" /></label>
+      <label>Amount returned or current value (₹)<input class="field" id="ro-r" type="number" min="0" inputmode="decimal" value="275000" /></label>
+      <div class="two">
+        <label>Over (optional)<input class="field" id="ro-t" type="number" min="0" step="0.1" inputmode="decimal" value="3" /></label>
+        <label>in<select class="field" id="ro-tu"><option value="y">Years</option><option value="m">Months</option></select></label>
+      </div>
+      <details>
+        <summary>Add costs and income along the way</summary>
+        <div class="two" style="margin-top:10px">
+          <label>Extra costs (₹)<input class="field" id="ro-x" type="number" min="0" inputmode="decimal" value="0" /></label>
+          <label>Income received (₹)<input class="field" id="ro-d" type="number" min="0" inputmode="decimal" value="0" /></label>
+        </div>
+        <p class="tx-note">Costs like fees, brokerage or upkeep. Income like rent, dividends or interest already paid out.</p>
+      </details>
+    </div>
+    <div class="tx-out" id="ro-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const inr = (v: number) => (v < 0 ? '−₹' : '₹') + Math.abs(Math.round(v)).toLocaleString('en-IN');
+  const pc = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(+v.toFixed(2)).toLocaleString('en-IN')}%`;
+  let used = true;
+  function draw() {
+    const out = $('ro-out'), I = +$('ro-i').value, R = +$('ro-r').value, X = +$('ro-x').value || 0, D = +$('ro-d').value || 0;
+    const t = +$('ro-t').value, yrs = $<HTMLSelectElement>('ro-tu').value === 'm' ? t / 12 : t;
+    if (!(I > 0) || !(R >= 0) || $('ro-r').value === '') { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter what you put in and what you got back.</p></div>'; return; }
+    const cost = I + X, gain = R + D - cost, roi = (gain / cost) * 100;
+    const ann = yrs > 0 && R + D > 0 ? (Math.pow((R + D) / cost, 1 / yrs) - 1) * 100 : NaN;
+    const good = gain >= 0;
+    out.innerHTML = `<div class="tx-cards"><div class="tx-card win" ${good ? '' : 'style="border-color:var(--danger);background:#FFF1F1"'}><h3>ROI</h3><div class="amt">${pc(roi)}</div><small>${good ? 'total return' : 'total loss'}</small></div>
+      <div class="tx-card"><h3>${good ? 'Gain' : 'Loss'}</h3><div class="amt">${inr(Math.abs(gain))}</div><small>on ${inr(cost)} put in</small></div></div>
+      ${Number.isFinite(ann) ? `<div class="tx-card"><h3>Per year (annualised)</h3><div class="amt" style="font-size:26px">${pc(ann)}</div><small>Like earning this every year for ${(+yrs.toFixed(2))} years, compounded (CAGR)</small></div>` : '<p class="tx-note">Add how long you held it to see the yearly return.</p>'}
+      <div class="mt-steps"><div>ROI = (money back − money put in) ÷ money put in × 100</div><div class="mt-mono">= (${inr(R + D)} − ${inr(cost)}) ÷ ${inr(cost)} × 100</div>
+      ${Number.isFinite(ann) ? `<div>Yearly = (${inr(R + D)} ÷ ${inr(cost)})<sup>1/${+yrs.toFixed(2)}</sup> − 1</div>` : ''}</div>
+      <p class="tx-note">Compare the yearly figure with an FD or index fund over the same years. Before tax and inflation.${Number.isFinite(ann) && yrs < 1 ? ' For less than a year, the yearly figure can look extreme.' : ''}</p>`;
+    if (!used) { recordUse('roi-calculator'); used = true; }
+  }
+  $('roi').addEventListener('input', draw); $('roi').addEventListener('change', draw);
+  draw(); used = false;
+</script>

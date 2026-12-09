@@ -79,6 +79,13 @@ import Roman from '../../components/tools/Roman.astro';
 import Molarity from '../../components/tools/Molarity.astro';
 import Resistor from '../../components/tools/Resistor.astro';
 import TruthTable from '../../components/tools/TruthTable.astro';
+import DateDiff from '../../components/tools/DateDiff.astro';
+import WorkingDays from '../../components/tools/WorkingDays.astro';
+import Bmi from '../../components/tools/Bmi.astro';
+import AmountWords from '../../components/tools/AmountWords.astro';
+import ExpenseSplit from '../../components/tools/ExpenseSplit.astro';
+import ProfitMargin from '../../components/tools/ProfitMargin.astro';
+import Roi from '../../components/tools/Roi.astro';
 import SimpleInterest from '../../components/tools/SimpleInterest.astro';
 import AiChecker from '../../components/tools/AiChecker.astro';
 import Plagiarism from '../../components/tools/Plagiarism.astro';
@@ -108,7 +115,7 @@ const WORK: Record<string, any> = {
   'percentage-calculator': Percentage, 'age-calculator': Age,
   'image-compressor': ImageBatch, 'image-converter': ImageBatch, 'image-cropper': ImageCropper, 'signature-maker': SignatureMaker, 'sign-pdf': SignPdf, 'typing-speed-test': TypingTest,
   'document-scanner': DocScanner, 'image-to-text': ImageToText, 'pdf-to-word': PdfToWord, 'word-to-pdf': WordToPdf, 'background-remover': BgRemover, 'notes-editor': Notes,
-  'invoice-generator': Invoice, 'gst-invoice-generator': Invoice, 'quote-estimate-generator': Invoice, 'purchase-order-generator': Invoice, 'receipt-generator': Invoice, 'expense-report': ExpenseReport, 'offer-letter-experience-letter-template': HrLetter, 'fraction-calculator': Fraction, 'gcd-and-lcm-calculator': GcdLcm, 'logarithm-calculator': Logarithm, 'number-base-converter': NumberBase, 'percentile-calculator': Percentile, 'quadratic-equation-solver': Quadratic, 'standard-deviation-calculator': StdDev, 'roman-numeral-converter': Roman, 'molarity-and-dilution-calculator': Molarity, 'resistor-colour-code-calculator': Resistor, 'truth-table-and-logic-gate-generator': TruthTable, 'simple-interest': SimpleInterest, 'rent-receipt-generator': RentReceipt, 'hra-calculator': Hra, 'pf-epf-calculator': Epf, 'sip-calculator': Sip,
+  'invoice-generator': Invoice, 'gst-invoice-generator': Invoice, 'quote-estimate-generator': Invoice, 'purchase-order-generator': Invoice, 'receipt-generator': Invoice, 'expense-report': ExpenseReport, 'offer-letter-experience-letter-template': HrLetter, 'fraction-calculator': Fraction, 'gcd-and-lcm-calculator': GcdLcm, 'logarithm-calculator': Logarithm, 'number-base-converter': NumberBase, 'percentile-calculator': Percentile, 'quadratic-equation-solver': Quadratic, 'standard-deviation-calculator': StdDev, 'roman-numeral-converter': Roman, 'molarity-and-dilution-calculator': Molarity, 'resistor-colour-code-calculator': Resistor, 'truth-table-and-logic-gate-generator': TruthTable, 'simple-interest': SimpleInterest, 'date-difference': DateDiff, 'add-subtract-days': DateDiff, 'working-days-calculator': WorkingDays, 'bmi-calculator': Bmi, 'amount-in-words': AmountWords, 'expense-splitter': ExpenseSplit, 'profit-margin-calculator': ProfitMargin, 'roi-calculator': Roi, 'rent-receipt-generator': RentReceipt, 'hra-calculator': Hra, 'pf-epf-calculator': Epf, 'sip-calculator': Sip,
   'assignment-cover-page-maker': CoverPage, 'timetable-maker': Timetable, 'marks-and-grade-calculator': Marks, 'cgpa-to-percentage-converter': CgpaPct, 'exam-countdown': ExamCountdown, 'unit-converter': Units,
   'case-converter': CaseConverter, 'password-generator': Password, 'zip-creator': ZipCreator, 'image-qr-code-scanner': QrScanner, 'compound-interest': CompoundInterest, 'break-even-calculator': BreakEven,
   'scientific-calculator': SciCalc, 'graph-plotter': GraphPlotter, 'periodic-table': PeriodicTable, 'molar-mass-calculator': MolarMass, 'depreciation-calculator': Depreciation, 'npv-irr-calculator': NpvIrr,

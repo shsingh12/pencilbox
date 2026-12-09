@@ -1,0 +1,91 @@
+<section class="work plate" aria-label="Working days calculator" id="wd">
+  <div class="mt-seg" role="group" aria-label="What do you want to do">
+    <button class="chip" type="button" data-wm="count" aria-pressed="true">Count working days</button>
+    <button class="chip" type="button" data-wm="add" aria-pressed="false">Add working days</button>
+  </div>
+  <div class="tx" style="margin-top:16px">
+    <div class="tx-in">
+      <div class="two">
+        <label>Start date<input class="field" id="wd-a" type="date" /></label>
+        <label id="wd-bw">End date<input class="field" id="wd-b" type="date" /></label>
+        <label id="wd-nw" hidden>Working days to add<input class="field" id="wd-n" type="number" min="1" max="5000" inputmode="numeric" value="30" /></label>
+      </div>
+      <label>Weekly offs<select class="field" id="wd-off">
+        <option value="satsun">Saturday and Sunday</option>
+        <option value="sun">Sunday only</option>
+        <option value="bank">Sunday + 2nd and 4th Saturday (banks, many govt offices)</option>
+        <option value="none">None, count every day</option>
+      </select></label>
+      <label>Holidays (optional, one date per line)<textarea class="field" id="wd-hol" rows="4" placeholder="2026-01-26&#10;2026-08-15&#10;2026-10-02"></textarea></label>
+      <div class="mt-seg"><button class="chip" type="button" id="wd-nat">Add 26 Jan, 15 Aug, 2 Oct</button></div>
+      <p class="tx-note">Festival holidays change every year and by state, so paste your office or college holiday list. Dates can be 2026-01-26 or 26/01/2026.</p>
+    </div>
+    <div class="tx-out" id="wd-out" aria-live="polite"></div>
+  </div>
+</section>
+<script>
+  import { parse, iso, today, short, pretty, plural, DAY } from '../../scripts/dates';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  let mode = 'count', used = true;
+  const T = today(); $('wd-a').value = iso(T); $('wd-b').value = iso(T + 30 * DAY);
+  /** Is this day a weekly off under the chosen rule? */
+  function off(t: number, rule: string) {
+    const d = new Date(t), wd = d.getUTCDay();
+    if (rule === 'none') return false;
+    if (wd === 0) return true;
+    if (wd !== 6) return false;
+    if (rule === 'satsun') return true;
+    if (rule === 'bank') { const nth = Math.ceil(d.getUTCDate() / 7); return nth === 2 || nth === 4; }
+    return false;
+  }
+  function holidays() {
+    const set = new Set<number>(), bad: string[] = [];
+    $<HTMLTextAreaElement>('wd-hol').value.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean).forEach((s) => {
+      const m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+      const t = m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) : parse(s);
+      if (t === null || Number.isNaN(t)) bad.push(s); else set.add(t);
+    });
+    return { set, bad };
+  }
+  function draw() {
+    const out = $('wd-out'), rule = $<HTMLSelectElement>('wd-off').value, { set, bad } = holidays();
+    $('wd-bw').hidden = mode !== 'count'; $('wd-nw').hidden = mode !== 'add';
+    const a = parse($('wd-a').value);
+    if (a === null) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Pick a start date.</p></div>'; return; }
+    const warn = bad.length ? `<p class="mt-err" style="font-size:14px">Couldn’t read: ${bad.slice(0, 5).map((x) => x.replace(/</g, '&lt;')).join(', ')}</p>` : '';
+    if (mode === 'count') {
+      let b = parse($('wd-b').value);
+      if (b === null) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Pick an end date.</p></div>'; return; }
+      let s = a; if (b < s) [s, b] = [b, s];
+      if ((b - s) / DAY > 36600) { out.innerHTML = '<div class="tx-card"><p class="mt-err">Pick dates less than 100 years apart.</p></div>'; return; }
+      let work = 0, weekly = 0, hol = 0; const holList: number[] = [];
+      for (let t = s; t <= b; t += DAY) {
+        if (off(t, rule)) weekly++; else if (set.has(t)) { hol++; holList.push(t); } else work++;
+      }
+      const total = Math.round((b - s) / DAY) + 1;
+      out.innerHTML = `<div class="tx-card win"><h3>Working days</h3><div class="amt">${work.toLocaleString('en-IN')}</div><small>${short(s)} to ${short(b)}, both days included</small></div>
+        <div class="tx-cards"><div class="tx-card"><h3>Calendar days</h3><div class="amt" style="font-size:22px">${total.toLocaleString('en-IN')}</div></div><div class="tx-card"><h3>Days off</h3><div class="amt" style="font-size:22px">${weekly + hol}</div><small>${plural(weekly, 'weekly off')}, ${plural(hol, 'holiday')}</small></div></div>
+        ${holList.length ? `<p class="tx-note">Holidays on working days: ${holList.slice(0, 12).map(short).join(' · ')}${holList.length > 12 ? '…' : ''}</p>` : ''}${warn}`;
+    } else {
+      const n = Math.round(+$('wd-n').value);
+      if (!(n >= 1 && n <= 5000)) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter 1 to 5,000 working days.</p></div>'; return; }
+      let t = a, c = 0, guard = 0;
+      while (c < n && guard++ < 20000) { t += DAY; if (!off(t, rule) && !set.has(t)) c++; }
+      out.innerHTML = `<div class="tx-card win"><h3>${plural(n, 'working day')} after ${short(a)}</h3><div class="amt" style="font-size:clamp(22px,4vw,30px)">${pretty(t)}</div><small>${plural(Math.round((t - a) / DAY), 'calendar day')} later</small></div>
+        <p class="tx-note">Counting starts the day after the start date. ${rule === 'none' ? '' : 'Weekly offs and your holidays are skipped.'}</p>${warn}`;
+    }
+    if (!used) { recordUse('working-days-calculator'); used = true; }
+  }
+  $('wd-nat').addEventListener('click', () => {
+    const y = new Date(parse($('wd-a').value) ?? T).getUTCFullYear(), ys = new Set([y, new Date(parse($('wd-b').value) ?? T).getUTCFullYear()]);
+    const ta = $<HTMLTextAreaElement>('wd-hol'), have = new Set(ta.value.split('\n').map((s) => s.trim()));
+    const add = [...ys].sort().flatMap((yy) => [`${yy}-01-26`, `${yy}-08-15`, `${yy}-10-02`]).filter((d) => !have.has(d));
+    ta.value = [...ta.value.split('\n').filter((s) => s.trim()), ...add].join('\n'); draw();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-wm]').forEach((b) => b.addEventListener('click', () => {
+    mode = b.dataset.wm!; document.querySelectorAll('[data-wm]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw();
+  }));
+  $('wd').addEventListener('input', draw); $('wd').addEventListener('change', draw);
+  draw(); used = false;
+</script>
