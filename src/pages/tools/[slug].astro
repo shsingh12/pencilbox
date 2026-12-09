@@ -190,7 +190,7 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
       <div><h1 style="font-size:clamp(30px,5vw,44px)">{tool.short}</h1><p>{c.tagline}</p></div>
       <div class="tactions">
         <button class="chip pin" type="button" id="pin" aria-pressed="false" data-slug={tool.slug}>☆ Pin to home</button>
-        <button class="chip" type="button" id="share">Share</button>
+        <button class="chip" type="button" id="share" data-results={live && tool.type === 'Calculator' && tool.slug !== 'scientific-calculator' ? tool.short : undefined}>Share</button>
       </div>
     </div>
 
@@ -236,11 +236,13 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
     import { isPinned, togglePin } from '../../scripts/store';
     import { mailto } from '../../scripts/contact';
     import { track } from '../../scripts/analytics';
+    import { initResults } from '../../scripts/results';
     const pin = document.getElementById('pin') as HTMLButtonElement;
     const show = (on: boolean) => { pin.setAttribute('aria-pressed', String(on)); pin.textContent = on ? '★ Pinned' : '☆ Pin to home'; };
     show(isPinned(pin.dataset.slug!));
     pin.addEventListener('click', () => show(togglePin(pin.dataset.slug!)));
     const share = document.getElementById('share') as HTMLButtonElement;
+    if (share.dataset.results) initResults(pin.dataset.slug!, share.dataset.results);
     share.addEventListener('click', async () => {
       const url = location.href.split('#')[0];
       try { if (navigator.share) { await navigator.share({ title: document.title, url }); return; } } catch { /* fall back to copy */ }

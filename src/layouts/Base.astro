@@ -38,7 +38,7 @@ const canonical = SITE + path;
     try { if (localStorage.getItem('pb.noga') === '1') window['ga-disable-G-25Y16EN1V3'] = true; } catch (e) {}
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
-    gtag('config', 'G-25Y16EN1V3', { allow_google_signals: false, allow_ad_personalization_signals: false });
+    gtag('config', 'G-25Y16EN1V3', { allow_google_signals: false, allow_ad_personalization_signals: false, page_location: location.href.split('#')[0] });
   </script>
 </head>
 <body data-root={root}>

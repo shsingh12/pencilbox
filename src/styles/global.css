@@ -123,3 +123,35 @@ button.tile{border:0;background:none;font:inherit;color:inherit;cursor:default;w
 .work .nt-title{min-height:44px}
 .work button[aria-label^="Remove"],.work .rm{min-width:44px;min-height:44px}
 .work table input{min-height:40px}
+
+/* ── Share result + print bar (calculators) ── */
+.rbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0 0}
+.rbar .btn{min-height:44px}
+.rbar-note{font-size:13px;font-weight:600;color:var(--ink-2,#4a4f7a)}
+.print-head{display:none}
+
+@media print{
+  @page{margin:14mm}
+  html,body{background:#fff!important;color:#111!important}
+  body *{box-shadow:none!important;text-shadow:none!important}
+  .top,footer,.crumbs,.thead,.tactions,.feedback,.info,.rel,.steps,.privacy,.faq,.section-head,.tiles,
+  .rbar,.soon-tip,.toast,#sres,.sbox,.work .btn,.work .chip,.work .mt-seg,.work input[type=file],.work .drop,.work .hint{display:none!important}
+  main.wrap{padding:0!important;max-width:none!important}
+  .print-head{display:flex!important;justify-content:space-between;align-items:baseline;border-bottom:2px solid #111;padding:0 0 8px;margin:0 0 14px;font:600 12px/1.4 system-ui,sans-serif}
+  .print-head b{font-size:20px}
+  .work,.work .plate,.work .tx-card,.work .tx-out,.work .tx-in,.work .tx-note,.work input,.work select,.work textarea,.work table,.work td,.work th{background:#fff!important}
+  .work,.work *{color:#111!important;border-color:#bbb!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .work{border:0!important;padding:0!important;margin:0!important}
+  .work input,.work select,.work textarea{border:1px solid #ccc!important;-webkit-appearance:none;appearance:none;min-height:0!important;height:auto!important;padding:3px 7px!important;font-size:12px!important;border-radius:5px!important}
+  .work input::placeholder,.work textarea::placeholder{color:transparent!important}
+  .work input::-webkit-calendar-picker-indicator,.work input::-webkit-inner-spin-button,.work input::-webkit-outer-spin-button{display:none;-webkit-appearance:none}
+  .work label{font-size:10.5px!important;margin-bottom:4px}
+  .work button{display:none!important}
+  .work button[aria-pressed=true],.work [role=tab][aria-selected=true]{display:inline-block!important;border:1px solid #111!important;padding:2px 8px!important;font-size:11px!important;min-height:0!important}
+  .work input[type=checkbox]:not(:checked),.work input[type=checkbox]:not(:checked)+*{display:none!important}
+  .work input[type=range]{display:none!important}
+  .work .two,.work .tx{display:block!important}
+  .work .tx-card,.work table,.work tr,.work .emi-tbl{break-inside:avoid}
+  .work canvas,.work svg{max-width:100%!important}
+  .work [hidden]{display:none!important}
+}
