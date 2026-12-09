@@ -1,0 +1,153 @@
+<section class="work plate" aria-label="Journal entry and trial balance helper" id="jn">
+  <style is:global>
+    .jn-row{display:grid;grid-template-columns:110px 1fr 1fr 110px auto;gap:8px;align-items:end;background:rgba(255,255,255,.7);border-radius:var(--r-md);padding:10px}
+    .jn-row label{display:grid;gap:4px;font-size:12px}
+    .jn-row .field{min-height:44px;padding:8px 10px}
+    .jn-row .nar{grid-column:1/-1}
+    @media(max-width:640px){.jn-row{grid-template-columns:1fr 1fr}.jn-row .dt{grid-column:1/-1}.jn-row .es-x{justify-self:end}}
+    .jn-out table{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
+    .jn-out th,.jn-out td{padding:8px 10px;border-bottom:1px solid var(--peri-100);text-align:left;vertical-align:top}
+    .jn-out thead th{background:var(--peri-100)}
+    .jn-out td.r,.jn-out th.r{text-align:right;white-space:nowrap}
+    .jn-out .to{padding-left:34px}
+    .jn-out .nar{font-size:12px;color:var(--ink-muted);font-style:italic}
+    .jn-out tfoot td{font-weight:900;border-top:2px solid var(--ink)}
+    .jn-led{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+    .jn-led h4{font:800 15px var(--display);margin:0 0 6px}
+    .jn-tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--peri-100);margin-left:6px;vertical-align:1px}
+  </style>
+  <div class="mt-seg" role="tablist" aria-label="View">
+    <button class="chip" type="button" data-jv="entries" aria-pressed="true">1. Enter transactions</button>
+    <button class="chip" type="button" data-jv="journal" aria-pressed="false">2. Journal</button>
+    <button class="chip" type="button" data-jv="ledger" aria-pressed="false">3. Ledger</button>
+    <button class="chip" type="button" data-jv="tb" aria-pressed="false">4. Trial balance</button>
+  </div>
+  <div id="jn-entries" style="display:grid;gap:10px;margin-top:16px">
+    <label style="max-width:360px">Business name (for headings)<input class="field" id="jn-biz" value="Sharma Traders" /></label>
+    <div id="jn-rows" style="display:grid;gap:10px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="chip" type="button" id="jn-add" style="background:#fff">+ Add transaction</button><button class="chip" type="button" id="jn-clear" style="background:#fff">Start empty</button><button class="chip" type="button" id="jn-sample" style="background:#fff">Load example</button></div>
+    <details class="mt-steps"><summary style="font-weight:800;cursor:pointer">Not sure which side? The rules</summary>
+      <div><b>Assets</b> (cash, bank, stock, furniture, debtors): Dr when they increase, Cr when they decrease.</div>
+      <div><b>Expenses and losses</b> (rent, salary, purchases): Dr.</div>
+      <div><b>Liabilities</b> (creditors, loans) and <b>Capital</b>: Cr when they increase.</div>
+      <div><b>Income and gains</b> (sales, commission received): Cr.</div>
+      <div>Old (golden) rules: Personal: Dr the receiver, Cr the giver. Real: Dr what comes in, Cr what goes out. Nominal: Dr expenses and losses, Cr incomes and gains.</div>
+    </details>
+    <p class="tx-note">One debit and one credit account per line. For an entry with more accounts, split it into lines with the same date. Saved on this device only.</p>
+  </div>
+  <div class="jn-out" id="jn-out" style="margin-top:16px"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" type="button" id="jn-xlsx">Download Excel</button><button class="btn ghost" type="button" id="jn-print">Print</button></div>
+</section>
+<script>
+  import { writeXLSX } from '../../scripts/table';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  type E = { d: string; dr: string; cr: string; amt: string; n: string };
+  const KEY = 'pb.journal';
+  const SAMPLE: E[] = [
+    { d: '2026-04-01', dr: 'Cash', cr: 'Capital', amt: '100000', n: 'Started business with cash' },
+    { d: '2026-04-02', dr: 'Bank', cr: 'Cash', amt: '60000', n: 'Deposited cash into bank' },
+    { d: '2026-04-05', dr: 'Purchases', cr: 'Bank', amt: '40000', n: 'Bought goods, paid by cheque' },
+    { d: '2026-04-10', dr: 'Ravi', cr: 'Sales', amt: '25000', n: 'Sold goods to Ravi on credit' },
+    { d: '2026-04-15', dr: 'Furniture', cr: 'Cash', amt: '12000', n: 'Bought furniture for office' },
+    { d: '2026-04-20', dr: 'Cash', cr: 'Ravi', amt: '15000', n: 'Received from Ravi' },
+    { d: '2026-04-30', dr: 'Rent', cr: 'Cash', amt: '8000', n: 'Paid rent for April' },
+    { d: '2026-04-30', dr: 'Drawings', cr: 'Cash', amt: '5000', n: 'Withdrew cash for personal use' },
+  ];
+  let rows: E[] = SAMPLE.map((r) => ({ ...r })), view = 'entries';
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.rows) { rows = s.rows; $('jn-biz').value = s.biz ?? ''; } } catch {}
+  const ACC = ['Cash', 'Bank', 'Capital', 'Drawings', 'Purchases', 'Sales', 'Purchase returns', 'Sales returns', 'Stock', 'Furniture', 'Machinery', 'Building', 'Computer', 'Vehicle', 'Rent', 'Salary', 'Wages', 'Electricity', 'Telephone', 'Advertisement', 'Carriage inwards', 'Carriage outwards', 'Interest', 'Commission received', 'Discount allowed', 'Discount received', 'Depreciation', 'Bad debts', 'Loan', 'Bank loan', 'Outstanding salary', 'Prepaid rent', 'GST input', 'GST output', 'Insurance', 'Repairs', 'Printing and stationery'];
+  /** Guess the account type from its name. Unknown names are treated as persons (debtors/creditors). */
+  function kind(a: string): 'Asset' | 'Liability' | 'Capital' | 'Income' | 'Expense' | 'Person' {
+    const s = a.toLowerCase();
+    if (/^capital|drawing/.test(s)) return 'Capital';
+    if (/sales$|^sales\b(?! return)|received|income|revenue|gain|purchase return|return outward/.test(s)) return 'Income';
+    if (/purchase|rent|salar|wage|electric|phone|telephone|advert|carriage|interest|discount allowed|depreciation|bad debt|insurance|repair|stationery|expense|loss|fee|sales return|return inward|travel|freight|postage|tax paid/.test(s)) return 'Expense';
+    if (/loan|creditor|payable|outstanding|gst output|overdraft/.test(s)) return 'Liability';
+    if (/cash|bank|stock|furniture|machin|building|land|computer|vehicle|equipment|debtor|receivable|prepaid|gst input|investment|plant|inventory/.test(s)) return 'Asset';
+    return 'Person';
+  }
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  const inr = (v: number) => v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const dt = (s: string) => { const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : s; };
+  const ac = (s: string) => s.trim().replace(/\s+/g, ' ').replace(/(^|\s)\S/g, (c) => c.toUpperCase()).replace(/ A\/c$/i, '');
+  /** "Started business" → "started business" so it reads "(Being started business…)"; keeps names like "Ravi" and "GST". */
+  const nar = (n: string) => { const t = n.trim().replace(/^being\s+/i, '').replace(/\.$/, ''); if (!t) return 'transaction recorded'; return /^[A-Z][a-z]/.test(t) && /^(Started|Bought|Sold|Paid|Received|Deposited|Withdrew|Withdrawn|Purchased|Goods|Cash|Rent|Salary|Commission|Interest|Amount|Being)\b/.test(t) ? t[0].toLowerCase() + t.slice(1) : t; };
+  const valid = () => rows.map((r, i) => ({ ...r, i, dr: ac(r.dr), cr: ac(r.cr), a: +r.amt })).filter((r) => r.dr && r.cr && r.a > 0 && r.dr !== r.cr);
+  function list() {
+    $('jn-rows').innerHTML = `<datalist id="jn-acc">${ACC.map((a) => `<option value="${a}">`).join('')}</datalist>` + rows.map((r, i) => `<div class="jn-row" data-i="${i}">
+      <label class="dt">Date<input class="field" type="date" data-k="d" value="${esc(r.d)}" /></label>
+      <label>Debit (Dr) account<input class="field" list="jn-acc" data-k="dr" value="${esc(r.dr)}" placeholder="e.g. Rent" /></label>
+      <label>Credit (Cr) account<input class="field" list="jn-acc" data-k="cr" value="${esc(r.cr)}" placeholder="e.g. Cash" /></label>
+      <label>Amount ₹<input class="field" inputmode="decimal" data-k="amt" value="${esc(r.amt)}" /></label>
+      <button class="es-x" type="button" data-del aria-label="Remove transaction ${i + 1}">✕</button>
+      <label class="nar">Narration<input class="field" data-k="n" value="${esc(r.n)}" placeholder="Being…" /></label></div>`).join('');
+  }
+  function ledger() {
+    const L = new Map<string, { dr: [string, string, number][]; cr: [string, string, number][] }>();
+    const get = (a: string) => L.get(a) || (L.set(a, { dr: [], cr: [] }), L.get(a)!);
+    for (const r of valid()) { get(r.dr).dr.push([r.d, `To ${r.cr}`, r.a]); get(r.cr).cr.push([r.d, `By ${r.dr}`, r.a]); }
+    return L;
+  }
+  const ORDER = ['Capital', 'Liability', 'Person', 'Asset', 'Expense', 'Income'];
+  function draw() {
+    try { localStorage.setItem(KEY, JSON.stringify({ rows, biz: $('jn-biz').value })); } catch {}
+    const out = $('jn-out'), v = valid(), biz = esc($('jn-biz').value.trim()), bad = rows.filter((r) => (r.dr || r.cr || r.amt) && !v.some((x) => x.i === rows.indexOf(r))).length;
+    $('jn-entries').hidden = view !== 'entries';
+    const warn = bad ? `<p class="mt-err" style="font-size:14px">${bad} line${bad > 1 ? 's are' : ' is'} incomplete (needs both accounts, different from each other, and an amount) and ${bad > 1 ? 'are' : 'is'} left out.</p>` : '';
+    if (view === 'entries') {
+      const tot = v.reduce((s, r) => s + r.a, 0);
+      out.innerHTML = `${warn}<div class="tx-card"><h3>${v.length} transaction${v.length === 1 ? '' : 's'} · ₹${inr(tot)}</h3><small>Open Journal, Ledger or Trial balance above to see the books.</small></div>`;
+    } else if (view === 'journal') {
+      const tot = v.reduce((s, r) => s + r.a, 0);
+      out.innerHTML = `${warn}<h3 style="margin-bottom:8px">Journal${biz ? ` of ${biz}` : ''}</h3><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Particulars</th><th>L.F.</th><th class="r">Dr (₹)</th><th class="r">Cr (₹)</th></tr></thead><tbody>${v.map((r) => `
+        <tr><td rowspan="3">${dt(r.d)}</td><td>${esc(r.dr)} A/c <span style="float:right">Dr.</span></td><td></td><td class="r">${inr(r.a)}</td><td></td></tr>
+        <tr><td class="to">To ${esc(r.cr)} A/c</td><td></td><td></td><td class="r">${inr(r.a)}</td></tr>
+        <tr><td class="nar">(Being ${esc(nar(r.n))})</td><td></td><td></td><td></td></tr>`).join('')}</tbody>
+        <tfoot><tr><td></td><td>Total</td><td></td><td class="r">${inr(tot)}</td><td class="r">${inr(tot)}</td></tr></tfoot></table></div>`;
+    } else if (view === 'ledger') {
+      const L = ledger();
+      out.innerHTML = `${warn}<h3 style="margin-bottom:8px">Ledger${biz ? ` of ${biz}` : ''}</h3><div class="jn-led">${[...L].sort((a, b) => ORDER.indexOf(kind(a[0])) - ORDER.indexOf(kind(b[0])) || a[0].localeCompare(b[0])).map(([a, x]) => {
+        const d = x.dr.reduce((s, e) => s + e[2], 0), c = x.cr.reduce((s, e) => s + e[2], 0), bal = d - c;
+        const side = (es: [string, string, number][], extra: string) => es.map((e) => `<tr><td>${dt(e[0])}</td><td>${esc(e[1])}</td><td class="r">${inr(e[2])}</td></tr>`).join('') + extra;
+        const close = Math.abs(bal) > 0.004 ? `<tr><td></td><td><b>${bal > 0 ? 'By Balance c/d' : 'To Balance c/d'}</b></td><td class="r"><b>${inr(Math.abs(bal))}</b></td></tr>` : '';
+        return `<div><h4>${esc(a)} A/c<span class="jn-tag">${kind(a)}</span></h4><div style="overflow-x:auto"><table><thead><tr><th colspan="3">Dr</th></tr></thead><tbody>${side(x.dr, bal < 0 ? close : '')}<tr><td></td><td><b>Total</b></td><td class="r"><b>${inr(Math.max(d, c))}</b></td></tr></tbody></table>
+          <table style="margin-top:4px"><thead><tr><th colspan="3">Cr</th></tr></thead><tbody>${side(x.cr, bal > 0 ? close : '')}<tr><td></td><td><b>Total</b></td><td class="r"><b>${inr(Math.max(d, c))}</b></td></tr></tbody></table></div>
+          <p class="tx-note" style="margin-top:4px">${Math.abs(bal) < 0.005 ? 'Balanced (nil)' : `Closing balance: ₹${inr(Math.abs(bal))} ${bal > 0 ? 'Dr' : 'Cr'}`}</p></div>`;
+      }).join('') || '<p>No transactions yet.</p>'}</div>`;
+    } else {
+      const L = ledger(); let td = 0, tc = 0;
+      const lines = [...L].map(([a, x]) => [a, x.dr.reduce((s, e) => s + e[2], 0) - x.cr.reduce((s, e) => s + e[2], 0)] as [string, number]).filter(([, b]) => Math.abs(b) > 0.004)
+        .sort((p, q) => ORDER.indexOf(kind(p[0])) - ORDER.indexOf(kind(q[0])) || p[0].localeCompare(q[0]));
+      lines.forEach(([, b]) => (b > 0 ? (td += b) : (tc -= b)));
+      const odd = lines.filter(([a, b]) => { const k = kind(a); return (k === 'Asset' || k === 'Expense') && b < 0 || (k === 'Liability' || k === 'Income') && b > 0; });
+      out.innerHTML = `${warn}<h3 style="margin-bottom:8px">Trial balance${biz ? ` of ${biz}` : ''}</h3><div style="overflow-x:auto"><table><thead><tr><th>S.No.</th><th>Name of account</th><th class="r">Dr balance (₹)</th><th class="r">Cr balance (₹)</th></tr></thead><tbody>${lines.map(([a, b], i) => `<tr><td>${i + 1}</td><td>${esc(a)} A/c <span class="jn-tag">${kind(a)}</span></td><td class="r">${b > 0 ? inr(b) : ''}</td><td class="r">${b < 0 ? inr(-b) : ''}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td></td><td>Total</td><td class="r">${inr(td)}</td><td class="r">${inr(tc)}</td></tr></tfoot></table></div>
+        <div class="tx-card ${Math.abs(td - tc) < 0.01 ? 'win' : ''}" style="margin-top:10px"><h3>${Math.abs(td - tc) < 0.01 ? '✓ Trial balance agrees' : 'Totals don’t match'}</h3><small>${Math.abs(td - tc) < 0.01 ? 'Every debit has a matching credit. It can still hide errors like a wrong account or a missed entry.' : 'This shouldn’t happen with paired entries. Check for blank lines.'}</small></div>
+        ${odd.length ? `<p class="tx-note">Unusual balances to double-check: ${odd.map(([a, b]) => `${esc(a)} (${b > 0 ? 'Dr' : 'Cr'})`).join(', ')}. For example, cash can’t go below zero.</p>` : ''}
+        <p class="tx-note">Account types are guessed from names, so the tags may be wrong for unusual names. Names we don’t recognise are treated as people (debtors or creditors).</p>`;
+    }
+  }
+  function toSheet() {
+    const v = valid(), L = ledger(), out: string[][] = [[$('jn-biz').value || 'Journal'], [], ['Journal'], ['Date', 'Particulars', 'Dr (₹)', 'Cr (₹)']];
+    let jt = 0; v.forEach((r) => { jt += r.a; out.push([dt(r.d), `${r.dr} A/c Dr.`, String(r.a), ''], ['', `To ${r.cr} A/c`, '', String(r.a)], ['', `(Being ${nar(r.n)})`, '', '']); });
+    out.push(['', 'Total', jt.toFixed(2), jt.toFixed(2)], [], ['Trial balance'], ['Account', 'Dr (₹)', 'Cr (₹)']);
+    let td = 0, tc = 0;
+    [...L].map(([a, x]) => [a, x.dr.reduce((s, e) => s + e[2], 0) - x.cr.reduce((s, e) => s + e[2], 0)] as [string, number]).filter(([, b]) => Math.abs(b) > 0.004)
+      .sort((p, q) => ORDER.indexOf(kind(p[0])) - ORDER.indexOf(kind(q[0])) || p[0].localeCompare(q[0]))
+      .forEach(([a, b]) => { if (b > 0) td += b; else tc -= b; out.push([`${a} A/c`, b > 0 ? b.toFixed(2) : '', b < 0 ? (-b).toFixed(2) : '']); });
+    out.push(['Total', td.toFixed(2), tc.toFixed(2)]);
+    return out;
+  }
+  $('jn-rows').addEventListener('input', (e) => { const el = e.target as HTMLInputElement, r = el.closest<HTMLElement>('.jn-row'); if (!r) return; (rows[+r.dataset.i!] as any)[el.dataset.k!] = el.value; draw(); recordUse('journal-entry-and-trial-balance-helper'); });
+  $('jn-rows').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-del]'); if (!b) return; rows.splice(+b.closest<HTMLElement>('.jn-row')!.dataset.i!, 1); list(); draw(); });
+  $('jn-add').addEventListener('click', () => { rows.push({ d: rows[rows.length - 1]?.d || new Date().toISOString().slice(0, 10), dr: '', cr: '', amt: '', n: '' }); list(); draw(); (document.querySelector('.jn-row:last-child [data-k=dr]') as HTMLInputElement)?.focus(); });
+  $('jn-clear').addEventListener('click', () => { if (rows.some((r) => r.amt) && !confirm('Clear all transactions?')) return; rows = [{ d: new Date().toISOString().slice(0, 10), dr: '', cr: '', amt: '', n: '' }]; list(); draw(); });
+  $('jn-sample').addEventListener('click', () => { if (rows.some((r) => r.amt) && !confirm('Replace your transactions with the example?')) return; rows = SAMPLE.map((r) => ({ ...r })); list(); draw(); });
+  $('jn-biz').addEventListener('input', draw);
+  document.querySelectorAll<HTMLButtonElement>('[data-jv]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.jv!; document.querySelectorAll('[data-jv]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(); }));
+  $('jn-xlsx').addEventListener('click', () => saveFile(`${($('jn-biz').value || 'journal').replace(/[^\p{L}\p{N}]+/gu, '-')}-books.xlsx`, new Blob([writeXLSX(toSheet())], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })));
+  $('jn-print').addEventListener('click', () => { if (view === 'entries') { view = 'journal'; document.querySelectorAll('[data-jv]').forEach((x) => x.setAttribute('aria-pressed', String((x as HTMLElement).dataset.jv === 'journal'))); draw(); } setTimeout(() => window.print(), 50); });
+  list(); draw();
+</script>

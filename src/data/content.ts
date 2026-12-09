@@ -1147,6 +1147,26 @@ export const CONTENT: Record<string, Content> = {
       { q: 'How is buyout worked out?', a: 'Often basic pay for the days you leave early. Some companies use gross pay, so confirm with HR.' },
     ],
   },
+  'journal-entry-and-trial-balance-helper': {
+    tagline: 'Turn transactions into a journal, ledger accounts and a trial balance.',
+    privacy: 'Runs on your device. Your entries stay in this browser only.',
+    steps: ['Enter each transaction’s debit, credit and amount', 'See the journal and ledger accounts', 'Check that the trial balance agrees'],
+    faq: [
+      { q: 'Which account do I debit?', a: 'Debit what comes in or what you spend on: assets that increase, expenses and losses. Credit where it comes from: income, capital, liabilities and assets that decrease. The rules are in the tool.' },
+      { q: 'Can I make an entry with three accounts?', a: 'Split it into lines with the same date, one debit and one credit each. The journal, ledger and trial balance still come out right.' },
+      { q: 'If the trial balance agrees, is everything correct?', a: 'Not always. Using the wrong account or missing a whole entry still balances. Check your entries against the question.' },
+    ],
+  },
+  'business-card-maker': {
+    tagline: 'Design a business card with a QR code and print 10 on an A4 sheet.',
+    privacy: 'Made on your device. Your details and logo aren’t uploaded.',
+    steps: ['Add your details and logo', 'Pick a layout and colour', 'Download the A4 print sheet or a card image'],
+    faq: [
+      { q: 'What size are the cards?', a: '3.5 × 2 inches (89 × 51 mm), the usual size in India. The A4 sheet fits 10 cards with cut marks.' },
+      { q: 'How do I print it?', a: 'Print the PDF at “Actual size” or 100%, not “Fit to page”. A print shop can print it on 300 gsm card.' },
+      { q: 'What does the QR code do?', a: '“Save my contact” adds your details to the scanner’s phone contacts. “Open my website” opens your site or Instagram.' },
+    ],
+  },
 };
 
 const TYPE_LINE: Record<ToolType, string> = {

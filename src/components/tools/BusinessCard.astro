@@ -1,0 +1,139 @@
+<section class="work plate" aria-label="Business card maker" id="bc">
+  <style is:global>
+    .bc{display:grid;gap:22px}
+    @media(min-width:960px){.bc{grid-template-columns:1fr 1.15fr;align-items:start}}
+    .bc-in{display:grid;gap:10px}
+    .bc-in label{display:grid;gap:4px;font-size:13px}
+    .bc-in .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media(max-width:520px){.bc-in .two{grid-template-columns:1fr}}
+    .bc-prev{display:grid;gap:12px;position:sticky;top:12px}
+    .bc-prev canvas{width:100%;height:auto;border-radius:10px;box-shadow:0 14px 30px rgba(43,40,140,.22);background:#fff}
+    .bc-sw{display:flex;gap:8px;flex-wrap:wrap}
+    .bc-sw button{width:36px;height:36px;border-radius:50%;border:3px solid #fff;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+    .bc-sw button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+  </style>
+  <div class="bc">
+    <div class="bc-in">
+      <div class="two"><label>Name *<input class="field" data-k="name" value="Ananya Verma" /></label><label>Job title<input class="field" data-k="title" value="Interior Designer" /></label></div>
+      <div class="two"><label>Business name<input class="field" data-k="co" value="Nest Studio" /></label><label>Tagline (optional)<input class="field" data-k="tag" value="Homes that feel like you" maxlength="40" /></label></div>
+      <div class="two"><label>Phone<input class="field" data-k="phone" inputmode="tel" value="+91 98765 43210" /></label><label>Email<input class="field" data-k="email" type="email" value="hello@neststudio.in" /></label></div>
+      <div class="two"><label>Website or Instagram<input class="field" data-k="web" value="neststudio.in" /></label><label>Address (short)<input class="field" data-k="addr" value="Sector 62, Noida" maxlength="60" /></label></div>
+      <label>Logo (optional)<input class="field" type="file" id="bc-logo" accept="image/*" /></label>
+      <label>Layout<select class="field" data-k="lay"><option value="band">Colour band</option><option value="left">Bold left panel</option><option value="minimal">Minimal</option></select></label>
+      <div><span style="font-size:13px;font-weight:800">Colour</span><div class="bc-sw" id="bc-sw" style="margin-top:6px"></div></div>
+      <label>QR code<select class="field" data-k="qr"><option value="contact">Save my contact (vCard)</option><option value="web">Open my website</option><option value="none">No QR code</option></select></label>
+      <p class="tx-note">Standard Indian card size: 3.5 × 2 in (89 × 51 mm). The print sheet has 10 cards on A4 with cut marks. Print at 100% / “Actual size”, on 300 gsm card if you can.</p>
+    </div>
+    <div class="bc-prev">
+      <canvas id="bc-c" width="1050" height="600" aria-label="Business card preview"></canvas>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" type="button" id="bc-pdf">Print sheet (PDF, 10 cards)</button>
+        <button class="btn ghost" type="button" id="bc-png">Card image (PNG)</button>
+      </div>
+      <p id="bc-msg" role="status" style="font-weight:800"></p>
+    </div>
+  </div>
+</section>
+<script>
+  import { makeQr, qrCanvas } from '../../scripts/qr';
+  import { saveFile } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
+  const root = $('bc'), cv = $<HTMLCanvasElement>('bc-c'), KEY = 'pb.bcard';
+  const COLORS = ['#4B45C9', '#0F766E', '#B4501B', '#C02D69', '#1F2937', '#A06A00', '#1F5FAF'];
+  let color = COLORS[0], logo: HTMLImageElement | null = null, used = false;
+  const v = (k: string) => (root.querySelector<HTMLInputElement>(`[data-k="${k}"]`)?.value || '').trim();
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { root.querySelectorAll<HTMLInputElement>('[data-k]').forEach((f) => { if (s[f.dataset.k!] != null) f.value = s[f.dataset.k!]; }); if (s.color) color = s.color; } } catch {}
+  $('bc-sw').innerHTML = COLORS.map((c) => `<button type="button" style="background:${c}" data-c="${c}" aria-label="Colour ${c}" aria-pressed="${c === color}"></button>`).join('');
+  const font = getComputedStyle(document.body).fontFamily, disp = getComputedStyle(document.querySelector('h1') || document.body).fontFamily;
+  /** Draw the card at w×h pixels (3.5:2). Everything is laid out in a 1050×600 box and scaled. */
+  function paint(g: CanvasRenderingContext2D, w: number, h: number) {
+    g.save(); g.scale(w / 1050, h / 600);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 1050, 600);
+    const lay = v('lay'), ink = '#16161F', mute = '#555566';
+    const fit = (t: string, max: number, size: number, weight: number, fam: string) => { let s = size; do { g.font = `${weight} ${s}px ${fam}`; s -= 2; } while (g.measureText(t).width > max && s > 14); return g.font; };
+    let x = 70, top = 0, textMax = 600;
+    const qrTxt = v('qr') === 'contact'
+      ? ['BEGIN:VCARD', 'VERSION:3.0', `N:${v('name').split(' ').slice(1).join(' ')};${v('name').split(' ')[0]};;;`, `FN:${v('name')}`, v('co') && `ORG:${v('co')}`, v('title') && `TITLE:${v('title')}`, v('phone') && `TEL;TYPE=CELL:${v('phone').replace(/\s/g, '')}`, v('email') && `EMAIL:${v('email')}`, v('web') && `URL:${/^https?:/i.test(v('web')) ? v('web') : 'https://' + v('web')}`, 'END:VCARD'].filter(Boolean).join('\n')
+      : v('qr') === 'web' && v('web') ? (/^https?:/i.test(v('web')) ? v('web') : 'https://' + v('web')) : '';
+    if (lay === 'band') { g.fillStyle = color; g.fillRect(0, 0, 1050, 150); top = 150; }
+    if (lay === 'left') { g.fillStyle = color; g.fillRect(0, 0, 360, 600); x = 410; textMax = 360; }
+    if (lay === 'minimal') { g.fillStyle = color; g.fillRect(70, 520, 120, 10); }
+    // Logo + company
+    if (lay === 'left') {
+      let ly = 200;
+      if (logo) { const s = Math.min(170 / logo.width, 170 / logo.height); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(180 - (logo.width * s) / 2 - 16, 90, logo.width * s + 32, logo.height * s + 32, 20); g.fill(); g.drawImage(logo, 180 - (logo.width * s) / 2, 106, logo.width * s, logo.height * s); ly = 140 + logo.height * s; }
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = fit(v('co'), 300, 46, 800, disp); g.fillText(v('co'), 180, ly + 50);
+      if (v('tag')) { g.font = fit(v('tag'), 300, 24, 600, font); g.globalAlpha = 0.9; g.fillText(v('tag'), 180, ly + 88); g.globalAlpha = 1; }
+      g.textAlign = 'left';
+    } else {
+      const onBand = lay === 'band', cy = onBand ? 92 : 110;
+      let cx = 70;
+      if (logo) { const hh = onBand ? 96 : 90, s = hh / logo.height, ww = Math.min(logo.width * s, 220); if (onBand) { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(56, 27, ww + 28, hh + 0, 16); g.fill(); } g.drawImage(logo, 70, onBand ? 27 : 50, ww, ww / (logo.width / logo.height)); cx = 70 + ww + 34; }
+      g.fillStyle = onBand ? '#fff' : color; g.font = fit(v('co'), 1050 - cx - 70, 44, 800, disp); g.fillText(v('co'), cx, cy);
+      if (v('tag') && !onBand) { g.fillStyle = mute; g.font = `600 22px ${font}`; g.fillText(v('tag'), cx, cy + 34); }
+      if (v('tag') && onBand) { g.fillStyle = '#fff'; g.globalAlpha = 0.9; g.font = `600 22px ${font}`; g.textAlign = 'right'; g.fillText(v('tag'), 980, cy); g.textAlign = 'left'; g.globalAlpha = 1; }
+    }
+    // QR
+    let qrS = 0;
+    if (qrTxt) { try { const q = qrCanvas(makeQr(qrTxt, 'L'), 440, 2); qrS = 215; g.imageSmoothingEnabled = false; g.drawImage(q, 1050 - 70 - qrS, 600 - 60 - qrS, qrS, qrS); g.imageSmoothingEnabled = true; } catch {} }
+    if (lay !== 'left') textMax = 1050 - 70 - x - (qrS ? qrS + 40 : 0);
+    else textMax = 1050 - x - 60 - (qrS ? qrS + 20 : 0);
+    // Name + title
+    let y = lay === 'band' ? top + 100 : lay === 'left' ? 140 : 240;
+    g.fillStyle = ink; g.font = fit(v('name'), lay === 'left' ? 1050 - x - 60 : textMax + (qrS ? 0 : 0), 58, 800, disp); g.fillText(v('name'), x, y);
+    if (v('title')) { y += 44; g.fillStyle = color; g.font = fit(v('title'), textMax, 28, 700, font); g.fillText(v('title'), x, y); }
+    // Contact lines
+    y += lay === 'minimal' ? 60 : 64;
+    const lines = [['phone', v('phone')], ['mail', v('email')], ['web', v('web')], ['pin', v('addr')]].filter(([, t]) => t);
+    for (const [ic, t] of lines) {
+      if (y > 560) break;
+      icon(g, ic, x + 12, y - 9);
+      g.fillStyle = ink; g.font = fit(t, textMax - 40, 26, 600, font); g.fillText(t, x + 40, y); y += 44;
+    }
+    g.restore();
+  }
+  /** Small line icons centred at (cx, cy), about 24px. Drawn, not font glyphs, so they look the same on every device. */
+  function icon(g: CanvasRenderingContext2D, k: string, cx: number, cy: number) {
+    g.save(); g.strokeStyle = color; g.fillStyle = color; g.lineWidth = 3; g.lineCap = g.lineJoin = 'round'; g.beginPath();
+    if (k === 'phone') { g.roundRect(cx - 7, cy - 12, 14, 24, 3); g.stroke(); g.beginPath(); g.arc(cx, cy + 7, 1.6, 0, 7); g.fill(); }
+    if (k === 'mail') { g.rect(cx - 12, cy - 8, 24, 16); g.moveTo(cx - 12, cy - 8); g.lineTo(cx, cy + 1); g.lineTo(cx + 12, cy - 8); g.stroke(); }
+    if (k === 'web') { g.arc(cx, cy, 11, 0, 7); g.moveTo(cx - 11, cy); g.lineTo(cx + 11, cy); g.ellipse(cx, cy, 5, 11, 0, 0, 7); g.stroke(); }
+    if (k === 'pin') { g.moveTo(cx, cy + 12); g.bezierCurveTo(cx - 13, cy - 2, cx - 9, cy - 13, cx, cy - 13); g.bezierCurveTo(cx + 9, cy - 13, cx + 13, cy - 2, cx, cy + 12); g.stroke(); g.beginPath(); g.arc(cx, cy - 4, 3.5, 0, 7); g.fill(); }
+    g.restore();
+  }
+  function draw() {
+    const g = cv.getContext('2d')!; paint(g, cv.width, cv.height);
+    const o: Record<string, string> = { color }; root.querySelectorAll<HTMLInputElement>('[data-k]').forEach((f) => (o[f.dataset.k!] = f.value));
+    try { localStorage.setItem(KEY, JSON.stringify(o)); } catch {}
+  }
+  function hiRes() { const c = document.createElement('canvas'); c.width = 1050; c.height = 600; paint(c.getContext('2d')!, 1050, 600); return c; } // 300 dpi at 3.5 × 2 in
+  const blobOf = (c: HTMLCanvasElement) => new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'));
+  const fname = () => (v('name') || 'card').replace(/[^\p{L}\p{N}]+/gu, '-');
+  $('bc-png').addEventListener('click', async () => { if (!v('name')) return say('Add your name first.', true); await saveFile(`${fname()}-business-card.png`, await blobOf(hiRes())); recordUse('business-card-maker'); });
+  $('bc-pdf').addEventListener('click', async () => {
+    if (!v('name')) return say('Add your name first.', true);
+    say('Making your print sheet…');
+    try {
+      const { PDFDocument, rgb } = await import('pdf-lib');
+      const pdf = await PDFDocument.create(), page = pdf.addPage([595.28, 841.89]);
+      const img = await pdf.embedPng(await (await blobOf(hiRes())).arrayBuffer());
+      const W = 3.5 * 72, H = 2 * 72, gx = (595.28 - 2 * W) / 2, gy = (841.89 - 5 * H) / 2, mark = rgb(0.6, 0.6, 0.6);
+      for (let r = 0; r < 5; r++) for (let c = 0; c < 2; c++) page.drawImage(img, { x: gx + c * W, y: gy + r * H, width: W, height: H });
+      // Cut marks outside the grid
+      for (const xx of [gx, gx + W, gx + 2 * W]) { page.drawLine({ start: { x: xx, y: gy - 6 }, end: { x: xx, y: gy - 22 }, thickness: 0.5, color: mark }); page.drawLine({ start: { x: xx, y: gy + 5 * H + 6 }, end: { x: xx, y: gy + 5 * H + 22 }, thickness: 0.5, color: mark }); }
+      for (let r = 0; r <= 5; r++) { const yy = gy + r * H; page.drawLine({ start: { x: gx - 6, y: yy }, end: { x: gx - 22, y: yy }, thickness: 0.5, color: mark }); page.drawLine({ start: { x: gx + 2 * W + 6, y: yy }, end: { x: gx + 2 * W + 22, y: yy }, thickness: 0.5, color: mark }); }
+      await saveFile(`${fname()}-business-cards-A4.pdf`, new Blob([await pdf.save()], { type: 'application/pdf' }));
+      say('Downloaded ✓ Print at “Actual size”, then cut along the marks.'); recordUse('business-card-maker');
+    } catch { say('Couldn’t make the PDF. Please try again.', true); }
+  });
+  function say(t: string, bad = false) { const m = $('bc-msg'); m.textContent = t; m.style.color = bad ? 'var(--danger)' : ''; }
+  $('bc-logo').addEventListener('change', () => {
+    const f = $('bc-logo').files?.[0]; if (!f) { logo = null; draw(); return; }
+    const im = new Image(); im.onload = () => { logo = im; draw(); }; im.onerror = () => say('Couldn’t open that image.', true); im.src = URL.createObjectURL(f);
+  });
+  $('bc-sw').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-c]'); if (!b) return; color = b.dataset.c!; $('bc-sw').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(); });
+  root.addEventListener('input', (e) => { if ((e.target as HTMLElement).id !== 'bc-logo') { draw(); if (!used) { used = true; recordUse('business-card-maker'); } } });
+  root.addEventListener('change', (e) => { if ((e.target as HTMLElement).tagName === 'SELECT') draw(); });
+  document.fonts.ready.then(draw); draw();
+</script>

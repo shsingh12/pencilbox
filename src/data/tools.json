@@ -2398,7 +2398,7 @@
   "status": "New",
   "pr": "P2",
   "type": "Calculator",
-  "icon": null
+  "icon": "journal"
  },
  {
   "name": "Discount Calculator",
@@ -2506,7 +2506,7 @@
   "status": "New",
   "pr": "P2",
   "type": "Maker",
-  "icon": null
+  "icon": "bizcard"
  },
  {
   "name": "Notice Period & Leave Calculator",
