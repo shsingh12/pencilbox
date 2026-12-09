@@ -20,7 +20,7 @@ export const PRESETS: Preset[] = [
   { id: 'bank-sign', exam: 'Bank exams (IBPS, SBI)', doc: 'Signature', w: 140, h: 60, min: 10, max: 20, tip: 'Running handwriting in black ink on white paper. Signatures in capital letters are rejected.' },
   { id: 'bank-thumb', exam: 'Bank exams (IBPS, SBI)', doc: 'Left thumb impression', w: 240, h: 240, min: 20, max: 50, tip: 'Left thumb in black or blue ink on white paper, about 3 × 3 cm.' },
   { id: 'bank-decl', exam: 'Bank exams (IBPS, SBI)', doc: 'Handwritten declaration', w: 800, h: 400, min: 50, max: 100, tip: 'Copy the declaration from the notice by hand, in English, in black ink on white paper. Don’t write it all in capital letters.' },
-  { id: 'rrb-sign', exam: 'Railways (RRB NTPC, ALP, Group D)', doc: 'Signature', w: 560, h: 240, min: 30, max: 49, tip: 'Black ink on white paper, at least 140 × 60 px. The photo is taken live on the form, so you only upload the signature.' },
+  { id: 'rrb-sign', exam: 'Railways (RRB)', doc: 'Signature', w: 560, h: 240, min: 30, max: 49, tip: 'For NTPC, ALP and Group D. Black ink on white paper, at least 140 × 60 px. The photo is taken live on the form, so you only upload the signature.' },
   { id: 'gate-photo', exam: 'GATE', doc: 'Photo', w: 413, h: 531, min: 5, max: 600, tip: 'Colour photo on a white or light background. Sides 200 × 260 to 530 × 690 px.' },
   { id: 'gate-sign', exam: 'GATE', doc: 'Signature', w: 540, h: 180, min: 3, max: 300, tip: 'Black or dark blue ink. Sides 250 × 80 to 580 × 180 px, about 3 times as wide as tall.' },
   { id: 'ctet-photo', exam: 'CTET', doc: 'Photo', w: 413, h: 531, min: 10, max: 100, tip: '3.5 × 4.5 cm on a white or light background, taken in the last 3 months.' },

@@ -2,10 +2,11 @@
 import { PRESETS } from '../../data/exam-presets';
 const exams = [...new Set(PRESETS.map((p) => p.exam))];
 ---
+<style>@media(max-width:560px){.ep-pick{grid-template-columns:1fr!important}}</style>
 <section class="work plate" aria-label="Exam photo and signature resizer">
   <div class="im-grid">
     <div class="im-row">
-      <div class="im-2">
+      <div class="im-2 ep-pick">
         <label>Exam<select class="field" id="ep-exam">{exams.map((e) => <option>{e}</option>)}<option>Custom</option></select></label>
         <label>What to upload<select class="field" id="ep-doc"></select></label>
       </div>
