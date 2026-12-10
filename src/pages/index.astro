@@ -139,9 +139,9 @@ const SHOW = 16;
               <div class="plate">
                 <p class="who" style="margin-top:0">{g.who} · {list.filter((t) => LIVE.has(t.slug)).length} tools ready{list.some((t) => !LIVE.has(t.slug)) && `, ${list.filter((t) => !LIVE.has(t.slug)).length} coming soon`}</p>
                 <div class="tiles">
-                  {list.slice(0, SHOW).map((t) => <Tile t={t} />)}
+                  {list.filter((t) => LIVE.has(t.slug)).slice(0, SHOW).map((t) => <Tile t={t} />)}
                 </div>
-                {list.length > SHOW && <div class="more"><a class="btn ghost" href={`all-tools.html#${g.id}`}>See all {g.name} tools</a></div>}
+                {list.length > Math.min(SHOW, list.filter((t) => LIVE.has(t.slug)).length) && <div class="more"><a class="btn ghost" href={`all-tools.html#${g.id}`}>See all {g.name} tools</a></div>}
               </div>
             </div>
           );

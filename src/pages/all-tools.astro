@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Tile from '../components/Tile.astro';
-import { GROUPS, CATS, siteTools, toolsInCat, slugify, LIVE } from '../data/site';
+import { GROUPS, CATS, siteTools, toolsInCat, slugify, LIVE, iconFor } from '../data/site';
 ---
 <Base path="all-tools.html" title="All tools A–Z — Pencil Box" description="Every Pencil Box tool in one list. Filter by stream (Science, Commerce, Arts, Management) or by compartment (PDF, photos, study, money and more).">
   <main class="wrap" style="padding-top:24px">
@@ -20,6 +20,24 @@ import { GROUPS, CATS, siteTools, toolsInCat, slugify, LIVE } from '../data/site
       @media(min-width:640px){.cat .plate{padding:24px 26px}}
       .tile[hidden],.cat[hidden]{display:none}
       .empty{padding:24px;text-align:center;font-weight:800}
+      .next{margin-top:18px;border-top:2px dashed rgba(75,69,201,.22);padding-top:14px}
+      .next.only{margin-top:0;border-top:0;padding-top:0}
+      .next[hidden]{display:none}
+      .peek{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;border:0;border-radius:18px;background:rgba(255,255,255,.55);font:inherit;color:var(--ink);cursor:pointer;text-align:left}
+      .peek:hover{background:rgba(255,255,255,.8)}
+      .peek .stack{display:flex;flex:none}
+      .peek .stack img{width:28px;height:28px;margin-right:-10px;filter:grayscale(.6);opacity:.75;background:#fff;border-radius:9px;padding:2px;box-shadow:0 1px 3px rgba(30,27,75,.18)}
+      .peek .stack img:last-child{margin-right:0}
+      .peek-t{display:flex;flex-direction:column;gap:2px;flex:1;padding-left:4px}
+      .peek-t b{font:800 15px/1.2 var(--body)}
+      .peek-t small{font:700 13px/1.2 var(--body);color:var(--ink-muted)}
+      .peek em{font-style:normal;font-weight:900;font-size:18px;transition:transform .2s}
+      .peek[aria-expanded=true] em{transform:rotate(180deg)}
+      .soon-tiles{margin-top:16px}
+      .soon-tiles .tag{display:none}
+      [data-theme=dark] .peek{background:rgba(255,255,255,.07)}
+      [data-theme=dark] .peek:hover{background:rgba(255,255,255,.12)}
+      [data-theme=dark] .next{border-top-color:rgba(255,255,255,.14)}
     </style>
     <h1>All tools</h1>
     <div class="filters">
@@ -29,20 +47,34 @@ import { GROUPS, CATS, siteTools, toolsInCat, slugify, LIVE } from '../data/site
       </div>
     </div>
     <p class="count" id="count" aria-live="polite">{siteTools.filter((t) => LIVE.has(t.slug)).length} tools ready</p>
-    <label style="display:flex;gap:8px;align-items:center;font-weight:800;font-size:14px;margin:-8px 0 14px"><input type="checkbox" id="soon-toggle" checked /> Show tools coming soon</label>
     {CATS.map((c) => (
       <section class="cat" id={slugify(c)} data-cat={c}>
         <h2><img src={`icons/cat-${slugify(c)}.svg`} alt="" width="40" height="40" />{c}</h2>
-        <div class="plate"><div class="tiles">
-          {toolsInCat(c).sort((a, b) => +LIVE.has(b.slug) - +LIVE.has(a.slug) || a.short.localeCompare(b.short)).map((t) => (
-            <Tile t={t} group={[t.group, ...t.also].join('|')} />
-          ))}
-        </div></div>
+        {(() => {
+          const all = toolsInCat(c).sort((a, b) => a.short.localeCompare(b.short));
+          const live = all.filter((t) => LIVE.has(t.slug)), soon = all.filter((t) => !LIVE.has(t.slug));
+          return (
+            <div class="plate">
+              {live.length > 0 && <div class="tiles">{live.map((t) => <Tile t={t} group={[t.group, ...t.also].join('|')} />)}</div>}
+              {soon.length > 0 && (
+                <div class={`next${live.length ? '' : ' only'}`}>
+                  <button type="button" class="peek" aria-expanded="false">
+                    <span class="stack" aria-hidden="true">{soon.slice(0, 3).map((t) => <img src={iconFor(t)} alt="" width="28" height="28" loading="lazy" />)}</span>
+                    <span class="peek-t"><b class="peek-n">{soon.length} more tools on the way</b><small>{live.length ? 'Take a sneak peek' : 'Nothing live here yet. Take a peek'}</small></span>
+                    <em aria-hidden="true">⌄</em>
+                  </button>
+                  <div class="tiles soon-tiles" hidden>{soon.map((t) => <Tile t={t} group={[t.group, ...t.also].join('|')} />)}</div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </section>
     ))}
     <p class="empty" id="empty" hidden>No tools here yet.</p>
   </main>
   <script>
+    import { track } from '../scripts/analytics';
     const chips = [...document.querySelectorAll('.chip[data-g]')] as HTMLButtonElement[];
     const names: Record<string, string> = { everyone: 'Everyone', science: 'Science', commerce: 'Commerce', arts: 'Arts', management: 'Management', others: 'Others' };
     const apply = (g: string) => {
@@ -50,12 +82,20 @@ import { GROUPS, CATS, siteTools, toolsInCat, slugify, LIVE } from '../data/site
       let n = 0;
       document.querySelectorAll<HTMLElement>('.cat').forEach((sec) => {
         let shown = 0, shownSoon = 0;
-        const soon = (document.getElementById('soon-toggle') as HTMLInputElement).checked;
         sec.querySelectorAll<HTMLElement>('.tile').forEach((t) => {
-          const on = (!g || (t.dataset.g || '').split('|').includes(g)) && (soon || !t.dataset.soon);
+          const on = !g || (t.dataset.g || '').split('|').includes(g);
           t.hidden = !on; if (on && !t.dataset.soon) shown++;
           if (on && t.dataset.soon) shownSoon++;
         });
+        const live = sec.querySelector<HTMLElement>('.plate > .tiles');
+        if (live) live.hidden = shown === 0;
+        const next = sec.querySelector<HTMLElement>('.next');
+        if (next) {
+          next.hidden = shownSoon === 0;
+          next.classList.toggle('only', shown === 0);
+          next.querySelector('.peek-n')!.textContent = `${shownSoon} more ${shownSoon === 1 ? 'tool' : 'tools'} on the way`;
+          next.querySelector('.peek-t small')!.textContent = shown ? 'Take a sneak peek' : 'Nothing live here yet. Take a peek';
+        }
         if (shown + shownSoon === 0) { sec.hidden = true; return; }
         sec.hidden = false; n += shown;
       });
@@ -64,9 +104,22 @@ import { GROUPS, CATS, siteTools, toolsInCat, slugify, LIVE } from '../data/site
     };
     let cur = '';
     chips.forEach((c) => c.addEventListener('click', () => apply((cur = c.dataset.g || ''))));
-    document.getElementById('soon-toggle')!.addEventListener('change', () => apply(cur));
+    const open = (btn: HTMLButtonElement, on: boolean) => {
+      btn.setAttribute('aria-expanded', String(on));
+      (btn.nextElementSibling as HTMLElement).hidden = !on;
+      btn.querySelector('.peek-t small')!.textContent = on ? 'Hide upcoming tools' : (btn.closest('.next')!.classList.contains('only') ? 'Nothing live here yet. Take a peek' : 'Take a sneak peek');
+    };
+    document.querySelectorAll<HTMLButtonElement>('.peek').forEach((b) => b.addEventListener('click', () => {
+      const on = b.getAttribute('aria-expanded') !== 'true';
+      open(b, on);
+      if (on) track('soon_peek', { category: b.closest<HTMLElement>('.cat')!.dataset.cat || '' });
+    }));
     // #science etc. filters by group; #pdf-and-documents etc. jumps to a compartment.
     const h = location.hash.slice(1);
     if (names[h]) apply((cur = names[h]));
+    // Jumping to a compartment with nothing live yet opens its upcoming list.
+    const sec = h && !names[h] ? document.getElementById(h) : null;
+    const pk = sec?.querySelector<HTMLButtonElement>('.next.only .peek');
+    if (pk) open(pk, true);
   </script>
 </Base>
