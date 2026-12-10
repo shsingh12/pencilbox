@@ -1,5 +1,5 @@
 // Contact address, put together in the browser so simple email-harvesting bots don't pick it up from the HTML.
-const USER = 'shreya.singhsh981', HOST = ['gmail', 'com'].join('.');
+const USER = 'shreya.singhsh9812', HOST = ['gmail', 'com'].join('.');
 export const EMAIL = `${USER}@${HOST}`;
 export const mailto = (subject: string, body = '') =>
   `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}${body ? `&body=${encodeURIComponent(body)}` : ''}`;
