@@ -104,11 +104,16 @@ label{font-weight:800;font-size:14px}
 .es-x:disabled{opacity:.35;cursor:default}
 /* Tiles: NEW and coming-soon states */
 .tile{position:relative}
-.tile .tag{position:absolute;top:-4px;left:50%;margin-left:12px;font:900 10px/1 var(--body);letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:var(--pill);background:#fff;color:var(--ink-muted);box-shadow:0 2px 4px rgba(30,27,75,.18)}
-.tile .tag.new{background:var(--sun);color:var(--ink)}
-.tile .tag.hot{background:var(--peri-700,#4b4fc9);color:#fff}
+/* Tags look like a garment hang tag: a string loop, a notched label with an eyelet, a slight swing. */
+.tile .tag{position:absolute;top:-2px;left:50%;margin-left:14px;transform:rotate(9deg);transform-origin:0 50%;filter:drop-shadow(0 2px 2px rgba(30,27,75,.2));pointer-events:none}
+.tile .tag i{display:block;font:900 9.5px/1 var(--body);font-style:normal;letter-spacing:.06em;text-transform:uppercase;padding:4px 7px 4px 15px;border-radius:0 4px 4px 0;background:#fff;color:var(--ink-muted);clip-path:polygon(7px 0,100% 0,100% 100%,7px 100%,0 50%)}
+.tile .tag i::before{content:"";position:absolute;left:6px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:var(--peri-100);box-shadow:inset 0 1px 1px rgba(30,27,75,.35)}
+.tile .tag::before{content:"";position:absolute;left:-7px;top:-6px;width:15px;height:12px;border:1.5px solid var(--ink-muted);border-right:0;border-bottom:0;border-radius:12px 0 0 0;opacity:.55}
+.tile .tag.new i{background:var(--sun);color:var(--ink)}
+.tile .tag.hot i{background:var(--peri-700);color:#fff}
+.tile:hover .tag{transform:rotate(3deg);transition:transform .25s}
 /* Keep tags inside the tile so right-hand tiles don't push them off-screen. */
-@media(max-width:760px){.tile .tag{left:auto;right:0;margin-left:0;font-size:9px;padding:4px 6px}}
+@media(max-width:760px){.tile .tag{left:auto;right:-4px;top:-12px;margin-left:0;transform:rotate(6deg)}.tile .tag i{font-size:8.5px;padding:4px 5px 4px 13px}}
 button.tile{border:0;background:none;font:inherit;color:inherit;cursor:default;width:100%}
 .tile.soon img{filter:grayscale(.55) blur(1.2px) opacity(.55) drop-shadow(0 4px 4px rgba(30,27,75,.12))}
 .tile.soon span{opacity:.55}

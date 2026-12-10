@@ -9,5 +9,5 @@ const tag = NEW.has(t.slug) ? 'new' : !inPopular && POPULAR.includes(t.slug) ? '
 const live = LIVE.has(t.slug);
 ---
 {live
-  ? <a class="tile" href={`${base}tools/${t.slug}.html`} data-g={group}><img src={`${base}${iconFor(t)}`} alt="" width="64" height="64" loading="lazy" /><span>{t.short}</span>{tag === 'new' && <b class="tag new">New</b>}{tag === 'hot' && <b class="tag hot">Popular</b>}</a>
-  : <button type="button" class="tile soon" data-soon={t.slug} data-name={t.short} data-g={group} aria-label={`${t.short}, coming soon`}><img src={`${base}${iconFor(t)}`} alt="" width="64" height="64" loading="lazy" /><span>{t.short}</span><b class="tag">Soon</b></button>}
+  ? <a class="tile" href={`${base}tools/${t.slug}.html`} data-g={group}><img src={`${base}${iconFor(t)}`} alt="" width="64" height="64" loading="lazy" /><span>{t.short}</span>{tag === 'new' && <b class="tag new"><i>New</i></b>}{tag === 'hot' && <b class="tag hot"><i>Popular</i></b>}</a>
+  : <button type="button" class="tile soon" data-soon={t.slug} data-name={t.short} data-g={group} aria-label={`${t.short}, coming soon`}><img src={`${base}${iconFor(t)}`} alt="" width="64" height="64" loading="lazy" /><span>{t.short}</span><b class="tag"><i>Soon</i></b></button>}

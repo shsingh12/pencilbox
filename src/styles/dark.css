@@ -18,9 +18,9 @@
 [data-theme=dark] .filters{background:rgba(20,19,43,.94)!important}
 [data-theme=dark] .btn{color:#1E1B4B}
 [data-theme=dark] .btn.ghost{background:#2F2E58;color:var(--ink)}
-[data-theme=dark] .tile .tag{background:#2F2E58;color:var(--ink)}
-[data-theme=dark] .tile .tag.new{background:var(--sun);color:#1E1B4B}
-[data-theme=dark] .tile .tag.hot{background:#5B55E0;color:#fff}
+[data-theme=dark] .tile .tag i{background:#2F2E58;color:var(--ink)}[data-theme=dark] .tile .tag i::before{background:#1B1A38}[data-theme=dark] .tile .tag::before{border-color:var(--ink)}
+[data-theme=dark] .tile .tag.new i{background:var(--sun);color:#1E1B4B}
+[data-theme=dark] .tile .tag.hot i{background:#5B55E0;color:#fff}
 [data-theme=dark] .tile:not(.soon) img{filter:drop-shadow(0 4px 4px rgba(0,0,0,.5))}
 [data-theme=dark] footer{background:rgba(0,0,0,.2)}
 [data-theme=dark] .soon-tip{background:#ECEBFF;color:#1E1B4B}
