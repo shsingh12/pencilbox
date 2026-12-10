@@ -116,13 +116,14 @@ export const CONTENT: Record<string, Content> = {
     ],
   },
   'ipc-to-bns-section-mapper': {
-    tagline: 'Find the new BNS section for common IPC sections, and the other way round.',
+    tagline: 'Find the BNS section for any IPC section, and the other way round.',
     privacy: 'Runs on your device. Nothing you search is sent anywhere.',
     steps: ['Type an IPC section or an offence', 'See the matching BNS section', 'Copy it for your notes or draft'],
     faq: [
       { q: 'When did BNS replace IPC?', a: 'The Bharatiya Nyaya Sanhita, 2023 came into force on 1 July 2024. Offences committed before that date are still dealt with under the IPC.' },
       { q: 'Why is there no BNS section for 124A or 377?', a: 'They were not carried over. Sedition (124A) has no direct match; the nearest new offence is BNS 152. Section 377 has no counterpart in BNS.' },
-      { q: 'Where is this data from?', a: 'Each row is cross-checked against the UP Police BNS–IPC comparative table and a second published conversion table. For court work, always confirm with the official Gazette.' },
+      { q: 'Does it cover every section?', a: 'Yes. All 575 IPC sections (including lettered ones like 498A and 304B) and all 358 BNS sections, with sub-sections. Sections that were dropped, repealed earlier, or are new in BNS are marked.' },
+      { q: 'Where is this data from?', a: 'The official NCRB Sankalan correspondence table, checked against the UP Police comparative table and a second open dataset. For court work, always confirm with the official Gazette.' },
       { q: 'What about CrPC and the Evidence Act?', a: 'CrPC → BNSS and Evidence Act → BSA lookups are coming next.' },
     ],
   },
