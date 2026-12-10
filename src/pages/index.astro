@@ -26,7 +26,7 @@ const SHOW = 16;
       .hero-search .sres small{display:block;font-weight:700;color:var(--ink-muted);font-size:12px}
       .hero-search .sres p{padding:12px;color:var(--ink-muted)}
       /* Three trust points as small cards: icon, bold line, short explanation. */
-      .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px;max-width:640px}
+      .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px;max-width:680px}
       .fact{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
       .fact i{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:#fff;color:var(--peri-700);box-shadow:0 3px 8px rgba(43,40,140,.15)}
       .fact{color:inherit;text-decoration:none;border:0;font:inherit;text-align:left;cursor:pointer;width:100%;transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
@@ -39,18 +39,19 @@ const SHOW = 16;
       .fact b{display:block;font:800 15px/1.2 var(--body);letter-spacing:-.1px}
       .fact small{display:block;font:700 12.5px/1.3 var(--body);color:var(--ink-muted);margin-top:2px}
             /* Phones: one compact strip, icon above a short label, no second line. */
-      @media(max-width:560px){
+      @media(min-width:0px){
         .facts{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:10px 4px;border-radius:18px;background:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
         .fact{flex-direction:column;gap:6px;padding:2px 4px;background:none!important;box-shadow:none!important;border-radius:0;text-align:center}
         .fact+.fact{border-left:1.5px solid rgba(75,69,201,.15)}
         .fact i{width:34px;height:34px}
         .fact b{font-size:13px;white-space:normal}
-        .fact small{display:none}
-        .fact:hover{transform:none;box-shadow:none!important}
+        .fact small{display:none;text-align:center}
+        .fact:hover{transform:none;box-shadow:none!important;background:rgba(255,255,255,.35)!important;border-radius:12px}
         .fact .go{font-size:15px;margin-top:-4px}
         [data-theme=dark] .facts{background:rgba(255,255,255,.06);box-shadow:none}
         [data-theme=dark] .fact+.fact{border-left-color:rgba(255,255,255,.1)}
       }
+      @media(min-width:1200px){.facts .fact small{display:block}.facts{max-width:600px}.fact b{font-size:14.5px}}
       [data-theme=dark] .fact{background:rgba(255,255,255,.06);box-shadow:none}
       [data-theme=dark] .fact i{background:#2F2E58;color:#C9C6FF}
       /* Phones and tablets: the box sits beside the headline, the rest runs full width below. */
