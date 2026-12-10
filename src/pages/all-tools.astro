@@ -2,6 +2,8 @@
 import Base from '../layouts/Base.astro';
 import Tile from '../components/Tile.astro';
 import { GROUPS, CATS, siteTools, toolsInCat, slugify, LIVE, iconFor } from '../data/site';
+// Compartments with nothing live yet go to the end.
+const CATS_LIVE_FIRST = [...CATS].sort((a, b) => +!toolsInCat(a).some((t) => LIVE.has(t.slug)) - +!toolsInCat(b).some((t) => LIVE.has(t.slug)));
 ---
 <Base path="all-tools.html" title="All tools A–Z — Pencil Box" description="Every Pencil Box tool in one list. Filter by stream (Science, Commerce, Arts, Management) or by compartment (PDF, photos, study, money and more).">
   <main class="wrap" style="padding-top:24px">
@@ -47,7 +49,7 @@ import { GROUPS, CATS, siteTools, toolsInCat, slugify, LIVE, iconFor } from '../
       </div>
     </div>
     <p class="count" id="count" aria-live="polite">{siteTools.filter((t) => LIVE.has(t.slug)).length} tools ready</p>
-    {CATS.map((c) => (
+    {CATS_LIVE_FIRST.map((c) => (
       <section class="cat" id={slugify(c)} data-cat={c}>
         <h2><img src={`icons/cat-${slugify(c)}.svg`} alt="" width="40" height="40" />{c}</h2>
         {(() => {

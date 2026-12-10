@@ -1,7 +1,7 @@
 <section class="work plate" aria-label="Background remover">
   <div class="im-grid">
     <div class="im-row">
-      <label class="im-drop" id="bg-drop" for="bg-in"><img src="../icons/bgremove.svg" alt="" width="56" height="56" /><b>Add a photo of a person</b><span class="muted">Selfies, portraits, profile photos</span></label>
+      <label class="im-drop" id="bg-drop" for="bg-in"><img src="../icons/bgremove.svg" alt="" width="56" height="56" /><b>Add a photo</b><span class="muted">People, products, pets and objects</span></label>
       <input id="bg-in" class="sr" type="file" accept="image/jpeg,image/png,image/webp" />
       <div>
         <p style="font-weight:800;margin-bottom:6px">New background</p>
@@ -13,7 +13,7 @@
         </div>
       </div>
       <p class="im-msg" id="bg-msg" role="status"></p>
-      <p class="im-tip">Made for photos of people. Products, pets and objects aren’t supported yet. Hair edges can look soft, so check the preview.</p>
+      <p class="im-tip">Works best when the subject stands out from the background. Fine hair can look soft, so check the preview.</p>
     </div>
     <div class="im-row">
       <div class="sg-prev" id="bg-prev" hidden style="min-height:240px"><img id="bg-img" alt="Photo without background" style="max-height:420px" /></div>
@@ -24,7 +24,7 @@
   </div>
 </section>
 <script>
-  import { cutoutPerson } from '../../scripts/cutout';
+  import { removeBackground, warmBg } from '../../scripts/bgremove';
   import { loadImage } from '../../scripts/imaging';
   import { saveFile } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
@@ -45,16 +45,17 @@
     try {
       const img = await loadImage(f); file = f; cut = null; $('bg-prev').hidden = $('bg-acts').hidden = true;
       say('Removing the background… first time takes a few seconds');
-      cut = await cutoutPerson(img); say('Done. Check the edges, then download.'); compose();
+      cut = await removeBackground(img); say('Done. Check the edges, then download.'); compose();
     } catch (e) {
       const m = (e as Error).message;
-      say(m === 'noperson' ? 'Couldn’t find a person in this photo. This tool works on photos of people.' : m.startsWith('Choose') || m.startsWith('iPhone') || m.startsWith('Couldn') ? m : 'Couldn’t remove the background on this device.', true);
+      say(m === 'nothing' ? 'Couldn’t find a clear subject in this photo. Try one where it stands out.' : m.startsWith('Choose') || m.startsWith('iPhone') || m.startsWith('Couldn') ? m : 'Couldn’t remove the background on this device.', true);
     }
   }
   document.querySelectorAll<HTMLButtonElement>('[data-bg]').forEach((b) => b.addEventListener('click', () => {
     bg = b.dataset.bg!; document.querySelectorAll('[data-bg]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); compose();
   }));
   $('bg-col').addEventListener('input', () => { bg = $('bg-col').value; document.querySelectorAll('[data-bg]').forEach((x) => x.setAttribute('aria-pressed', 'false')); compose(); });
+  ['pointerenter', 'touchstart', 'focusin'].forEach((t) => $('bg-drop').addEventListener(t, warmBg, { once: true, passive: true }));
   const inp = $('bg-in'); inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
   const drop = $('bg-drop');
   ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));

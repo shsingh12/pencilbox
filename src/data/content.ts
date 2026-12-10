@@ -398,11 +398,11 @@ export const CONTENT: Record<string, Content> = {
     ],
   },
   'background-remover': {
-    tagline: 'Remove the background from a photo of a person, or swap it for a colour.',
+    tagline: 'Remove the background from any photo, or swap it for a colour.',
     privacy: 'Runs on your device. Your files are never uploaded.',
-    steps: ['Add a photo of a person', 'Pick see-through or a colour', 'Download PNG or JPG'],
+    steps: ['Add a photo', 'Pick see-through or a colour', 'Download PNG or JPG'],
     faq: [
-      { q: 'Does it work on products or pets?', a: 'Not yet. It’s made for photos of people, like selfies and profile photos.' },
+      { q: 'Does it work on products or pets?', a: 'Yes. It works on people, products, pets and objects. It works best when the subject stands out clearly from the background.' },
       { q: 'Why do hair edges look soft?', a: 'Fine hair is hard to separate from the background. A plain wall behind you gives the cleanest edges.' },
       { q: 'Need a passport photo?', a: 'Use Passport Photo Maker. It whitens the background and sizes the photo for you.' },
     ],

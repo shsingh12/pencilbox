@@ -8,6 +8,8 @@ const bySlug = Object.fromEntries(siteTools.map((t) => [t.slug, t]));
 const total = siteTools.length;
 const lookup = Object.fromEntries(siteTools.map((t) => [t.slug, { n: t.short, i: iconFor(t) }]));
 const SHOW = 16;
+// Compartments with nothing live yet go to the end.
+const CATS_LIVE_FIRST = [...CATS].sort((a, b) => +!toolsInCat(a).some((t) => LIVE.has(t.slug)) - +!toolsInCat(b).some((t) => LIVE.has(t.slug)));
 ---
 <Base path="" jsonld={[{ "@context": "https://schema.org", "@type": "WebSite", name: "Pencil Box", url: "https://pencilbox.online/", description: "Free online tools for Indian students and working people." }]} title="Pencil Box — free tools for study and work" description="Free online tools for Indian students and working people: merge and compress PDFs, resize exam photos, CGPA and attendance calculators, resume builder, GST invoices and more. No sign-up.">
   <main>
@@ -150,7 +152,7 @@ const SHOW = 16;
           <div class="plate" id="compartments">
             <p class="who" style="margin-top:0">Every tool, grouped by what it does</p>
             <div class="comps">
-          {CATS.map((c) => <a class="comp" href={`all-tools.html#${slugify(c)}`}><img src={`icons/cat-${slugify(c)}.svg`} alt="" width="46" height="46" loading="lazy" /><span>{c}<small>{((n) => n === 0 ? 'Coming soon' : n === 1 ? '1 tool' : `${n} tools`)(toolsInCat(c).filter((t) => LIVE.has(t.slug)).length)}</small></span></a>)}
+          {CATS_LIVE_FIRST.map((c) => <a class="comp" href={`all-tools.html#${slugify(c)}`}><img src={`icons/cat-${slugify(c)}.svg`} alt="" width="46" height="46" loading="lazy" /><span>{c}<small>{((n) => n === 0 ? 'Coming soon' : n === 1 ? '1 tool' : `${n} tools`)(toolsInCat(c).filter((t) => LIVE.has(t.slug)).length)}</small></span></a>)}
         </div>
           </div>
         </div>
