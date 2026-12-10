@@ -13,7 +13,7 @@ export const tools: Tool[] = raw as Tool[];
 /** Tools whose working code ships in this build. Everything else shows an honest "being built" state. */
 export const LIVE = new Set([
   'merge-pdf', 'attendance-calculator-75-rule', 'word-counter',
-  'cgpa-sgpa-calculator', 'compress-pdf', 'resume-builder', 'pomodoro-timer', 'ipc-to-bns-section-mapper',
+  'cgpa-sgpa-calculator', 'compress-pdf', 'resume-builder', 'pomodoro-timer',
   'exam-form-photo-and-signature-resizer', 'compress-image-to-exact-kb', 'compress-pdf-to-exact-size', 'passport-photo-maker', 'ctc-to-in-hand-salary', 'income-tax-calculator',
   'images-to-pdf', 'image-to-pdf-from-phone-gallery', 'pdf-to-images', 'split-pdf', 'image-resizer', 'emi-calculator', 'gst-calculator',
   'qr-code-generator', 'upi-payment-qr-generator', 'rotate-pages', 'unlock-pdf', 'protect-pdf', 'percentage-calculator', 'age-calculator',
