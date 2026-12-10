@@ -77,8 +77,8 @@
 [data-theme=dark] div.flap{background-color:#26254A!important;color:var(--ink)}
 [data-theme=dark] div.cs-item{background-color:#232245!important;color:var(--ink)}
 [data-theme=dark] .rbar-note,[data-theme=dark] div.pt-ph{color:var(--ink-muted)!important}
-[data-theme=dark] .work .im-msg.err,[data-theme=dark] .work .msg.err,[data-theme=dark] .work .mt-err,[data-theme=dark] .work p.im-msg,[data-theme=dark] .work p.msg,[data-theme=dark] .work p.tx-note[style*=C7253E]{color:#FF9AA8}
+[data-theme=dark] .work .im-msg.err,[data-theme=dark] .work .msg.err,[data-theme=dark] .work .mt-err,[data-theme=dark] .work p.im-msg,[data-theme=dark] .work p.msg,[data-theme=dark] .work p.tx-note[style*="C7253E"]{color:#FF9AA8}
 [data-theme=dark] .work label.tool{color:var(--ink)}
 [data-theme=dark] .tt-text .todo{color:#9C9AC8}
 [data-theme=dark] .work [style*="4A50D6"]:not(canvas){color:#B3B6FF!important}
-[data-theme=dark] .work .gp-ex b,[data-theme=dark] .work b[style*=4A50D6]{color:#B3B6FF}
+[data-theme=dark] .work .gp-ex b,[data-theme=dark] .work b[style*="4A50D6"]{color:#B3B6FF}

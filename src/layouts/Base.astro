@@ -34,6 +34,10 @@ const canonical = SITE + path;
     try { if (localStorage.getItem('pb.theme') === 'dark') { document.documentElement.dataset.theme = 'dark'; document.querySelector('meta[name=theme-color]').content = '#14132B'; } } catch (e) {}
   </script>
   <link rel="icon" href={`${root}favicon.svg`} type="image/svg+xml" />
+  <link rel="manifest" href={`${root}manifest.webmanifest`} />
+  <link rel="apple-touch-icon" href={`${root}app/apple-touch-icon.png`} />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Pencil Box" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -133,9 +137,11 @@ const canonical = SITE + path;
     import { initSoon } from '../scripts/soon';
     import { initHeader } from '../scripts/hdr';
     import { initTheme } from '../scripts/theme';
+    import { initApp } from '../scripts/app';
     initSearch();
     initHeader();
     initTheme();
+    initApp();
     initAnalytics();
     initSoon();
   </script>

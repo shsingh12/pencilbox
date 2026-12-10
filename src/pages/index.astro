@@ -29,6 +29,13 @@ const SHOW = 16;
       .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px;max-width:640px}
       .fact{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
       .fact i{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:#fff;color:var(--peri-700);box-shadow:0 3px 8px rgba(43,40,140,.15)}
+      .fact{color:inherit;text-decoration:none;border:0;font:inherit;text-align:left;cursor:pointer;width:100%;transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
+      .fact:hover{transform:translateY(-2px);background:rgba(255,255,255,.65);box-shadow:0 8px 18px rgba(43,40,140,.16)}
+      .fact:active{transform:translateY(0) scale(.98)}
+      .fact:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+      .fact span{flex:1;min-width:0}
+      .fact .go{font-style:normal;font-weight:900;font-size:20px;line-height:1;color:var(--peri-700);flex:none}
+      .fact.done{cursor:default}.fact.done .go{display:none}.fact.done:hover{transform:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
       .fact b{display:block;font:800 15px/1.2 var(--body);letter-spacing:-.1px}
       .fact small{display:block;font:700 12.5px/1.3 var(--body);color:var(--ink-muted);margin-top:2px}
             /* Phones: one compact strip, icon above a short label, no second line. */
@@ -39,6 +46,8 @@ const SHOW = 16;
         .fact i{width:34px;height:34px}
         .fact b{font-size:13px;white-space:normal}
         .fact small{display:none}
+        .fact:hover{transform:none;box-shadow:none!important}
+        .fact .go{font-size:15px;margin-top:-4px}
         [data-theme=dark] .facts{background:rgba(255,255,255,.06);box-shadow:none}
         [data-theme=dark] .fact+.fact{border-left-color:rgba(255,255,255,.1)}
       }
@@ -57,7 +66,8 @@ const SHOW = 16;
       .panel .plate{padding:20px 16px 22px}
       @media(min-width:640px){.panel .plate{padding:26px 28px 28px}}
       .mybox-empty{font-weight:700;color:var(--ink-muted);margin:-6px 0 14px}
-      .gtabs{margin-top:44px}
+      .gtabs{margin-top:44px;scroll-margin-top:70px}
+      .find-sub{font-weight:700;color:var(--ink-muted);margin:-6px 0 14px}
       .gtabs p.who{font-weight:800;margin:4px 0 14px}
       .more{display:flex;justify-content:center;margin-top:20px}
       .comps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -88,7 +98,7 @@ const SHOW = 16;
             <input id="hq" class="field" type="search" data-search-input aria-controls="hres" placeholder="Search, e.g. compress pdf" autocomplete="off" />
             <div id="hres" class="sres plate solid"></div>
           </div>
-          <div class="facts"><div class="fact"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></i><span><b>{LIVE.size} free tools</b><small>No sign-up needed</small></span></div><div class="fact"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="14" height="10" rx="2"/><path d="M6 18h6"/><rect x="17" y="8" width="5" height="12" rx="1.5"/></svg></i><span><b>Phone and laptop</b><small>Works in any browser</small></span></div><div class="fact"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></i><span><b>Files stay private</b><small>Processed on your device</small></span></div></div>
+          <div class="facts"><a class="fact" href="#groups"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></i><span><b>{LIVE.size} free tools</b><small>Sorted by your stream</small></span><em class="go" aria-hidden="true">⌄</em></a><button class="fact" type="button" data-install><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8.5v6M9 11.5h6"/></svg></i><span><b>Use it like an app</b><small>Add to your home screen</small></span><em class="go" aria-hidden="true">›</em></button><a class="fact" href="privacy.html"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></i><span><b>Files stay private</b><small>See how it works</small></span><em class="go" aria-hidden="true">›</em></a></div></div>
         </div>
         <HeroArt />
       </div>
@@ -115,9 +125,11 @@ const SHOW = 16;
 
     <section class="gtabs" id="groups" aria-labelledby="groups-h">
       <div class="wrap">
-        <div class="section-head"><h2 id="groups-h">Tools for you</h2></div>
+        <div class="section-head"><h2 id="groups-h">Find your tools</h2></div>
+        <p class="find-sub">Pick your stream. We’ve sorted the rest.</p>
         <div class="chips" role="tablist" aria-label="Choose your group">
           {GROUPS.map((g, i) => <button class="chip" role="tab" id={`tab-${g.id}`} aria-controls={`pane-${g.id}`} aria-selected={i === 0 ? 'true' : 'false'} data-group={g.id}>{g.name}</button>)}
+          <button class="chip" role="tab" id="tab-types" aria-controls="pane-types" aria-selected="false" data-group="types">All types</button>
         </div>
         {GROUPS.map((g, i) => {
           const list = toolsInGroup(g.name);
@@ -133,17 +145,17 @@ const SHOW = 16;
             </div>
           );
         })}
-      </div>
-    </section>
-
-    <section id="compartments" style="margin-top:56px" aria-labelledby="comp-h">
-      <div class="wrap">
-        <div class="section-head"><h2 id="comp-h">Browse by compartment</h2></div>
-        <div class="comps">
+        <div class="panel" style="margin-top:12px" role="tabpanel" id="pane-types" aria-labelledby="tab-types" hidden>
+          <div class="plate" id="compartments">
+            <p class="who" style="margin-top:0">Every tool, grouped by what it does</p>
+            <div class="comps">
           {CATS.map((c) => <a class="comp" href={`all-tools.html#${slugify(c)}`}><img src={`icons/cat-${slugify(c)}.svg`} alt="" width="46" height="46" loading="lazy" /><span>{c}<small>{((n) => n === 0 ? 'Coming soon' : n === 1 ? '1 tool' : `${n} tools`)(toolsInCat(c).filter((t) => LIVE.has(t.slug)).length)}</small></span></a>)}
+        </div>
+          </div>
         </div>
       </div>
     </section>
+
 
     <section id="about">
       <div class="wrap">
@@ -177,6 +189,7 @@ const SHOW = 16;
     import { pins, recent, clearRecent, getGroup, setGroup } from '../scripts/store';
     import { mailto, fillEmails, EMAIL } from '../scripts/contact';
     import { track } from '../scripts/analytics';
+    import { installApp } from '../scripts/app';
     const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
     // Popular stays fixed. The visitor's pins show in their own row, only when there are some.
     const lookup = JSON.parse(document.getElementById('lookup')!.textContent || '{}');
@@ -205,6 +218,10 @@ const SHOW = 16;
     };
     const saved = getGroup();
     if (saved && tabs.some((t) => t.dataset.group === saved)) pick(saved);
+    // Links to #compartments (footer "By compartment") open the All types tab.
+    const fromHash = () => { if (location.hash === '#compartments') { pick('types'); document.getElementById('groups')!.scrollIntoView(); } };
+    fromHash(); addEventListener('hashchange', fromHash);
+    document.querySelector('[data-install]')?.addEventListener('click', () => installApp());
     tabs.forEach((t, i) => {
       t.addEventListener('click', () => { pick(t.dataset.group!); setGroup(t.dataset.group!); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
       t.addEventListener('keydown', (e) => {

@@ -19,10 +19,17 @@ import Base from '../layouts/Base.astro';
       .pv .ok{color:var(--ok);font-weight:800}
       .pv .bad{color:var(--danger);font-weight:800}
       .pv .short li::marker{content:'✓  ';color:var(--ok)}
-    </style>
+      .howsafe{list-style:none;padding:0;margin:18px 0 22px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .howsafe li{display:grid;gap:4px;padding:16px;border-radius:18px;background:var(--glass-strong,#fff);box-shadow:var(--sh-plate)}
+  .howsafe i{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#E7F8EC;color:#18804A;margin-bottom:4px}
+  .howsafe b{font-size:16px}.howsafe span{font-weight:600;font-size:14.5px;color:var(--ink-muted);line-height:1.4}
+  @media(max-width:700px){.howsafe{grid-template-columns:1fr}.howsafe li{grid-template-columns:auto 1fr;column-gap:12px}.howsafe i{grid-row:span 2;margin:0}}
+  [data-theme=dark] .howsafe i{background:#173A27;color:#9FEABF}
+</style>
 
     <h1>Privacy</h1>
     <p class="lead muted">Plain answers on what happens to your files and data. Last updated 9 December 2026.</p>
+    <ol class="howsafe" aria-label="How your files stay private"><li><i aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></i><b>1. You pick a file</b><span>It opens inside your browser, on your phone or laptop.</span></li><li><i aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></i><b>2. Your device does the work</b><span>Merging, compressing, resizing all happen right there. No upload.</span></li><li><i aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M5 20h14"/></svg></i><b>3. The result downloads</b><span>Straight to your phone or laptop. We never get a copy.</span></li></ol>
     <nav class="toc" aria-label="On this page">
       <a href="#files">Your files</a><a href="#internet">Internet use</a><a href="#device">Saved on this device</a><a href="#visits">Visit counting</a><a href="#limits">Limits</a><a href="#questions">Questions</a>
     </nav>
