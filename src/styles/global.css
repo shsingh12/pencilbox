@@ -51,7 +51,7 @@ label{font-weight:800;font-size:14px}
 .tile{display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;text-align:center;padding:4px 2px;border-radius:var(--r-md)}
 .tile img{width:58px;height:58px;filter:drop-shadow(0 4px 4px rgba(30,27,75,.25));transition:transform .15s}
 .tile:hover img{transform:scale(1.08)}
-.tile span{font:800 13px/1.2 var(--body);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tile span{font:800 13px/1.2 var(--body);display:block}
 /* Phones: show the whole tool name, never "Compress PDF to…". */
 @media(max-width:760px){.tile{padding:4px 0}.tile span{display:block;-webkit-line-clamp:unset;overflow:visible;font-size:12.5px;line-height:1.18;letter-spacing:-.1px}}
 .tile small{font:800 11px var(--body);color:var(--ink-muted);background:var(--peri-100);border-radius:var(--pill);padding:1px 8px}
