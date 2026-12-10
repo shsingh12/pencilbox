@@ -1,6 +1,6 @@
 // Tapping a "coming soon" tile: show a short note and count the interest, so we know what to build next.
 import { track } from './analytics';
-import { mailto } from './contact';
+import { vote, hasVoted } from './feedback';
 let tip: HTMLElement | null = null, timer = 0;
 export function initSoon() {
   document.addEventListener('click', (e) => {
@@ -10,9 +10,17 @@ export function initSoon() {
     track('soon_interest', { tool_name: slug });
     tip?.remove(); clearTimeout(timer);
     tip = document.createElement('div'); tip.className = 'soon-tip'; tip.setAttribute('role', 'status');
-    tip.innerHTML = `<span>${name.replace(/[<>&]/g, '')} is coming soon.</span><a href="${mailto(`Please build: ${name}`, `Hi Pencil Box team,\n\nI'd use ${name}. Here's what I need it for:\n\n`)}">Want it sooner?</a>`;
+    const safe = name.replace(/[<>&]/g, '');
+    tip.innerHTML = hasVoted(slug)
+      ? `<span>${safe} is coming soon. Your vote is in ✓</span>`
+      : `<span>${safe} is coming soon.</span><button type="button" class="vote">👍 Vote for it</button>`;
+    tip.querySelector('.vote')?.addEventListener('click', () => {
+      vote(slug);
+      tip!.innerHTML = `<span>Vote counted ✓ Most-voted tools launch first.</span>`;
+      clearTimeout(timer); timer = window.setTimeout(() => tip?.remove(), 3000);
+    });
     document.body.appendChild(tip);
-    timer = window.setTimeout(() => tip?.remove(), 5000);
+    timer = window.setTimeout(() => tip?.remove(), 6000);
   });
 }
 

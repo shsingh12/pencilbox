@@ -254,6 +254,7 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
     import { isPinned, togglePin } from '../../scripts/store';
     import { mailto } from '../../scripts/contact';
     import { track } from '../../scripts/analytics';
+    import { sendFeedback } from '../../scripts/feedback';
     import { initResults } from '../../scripts/results';
     import { toast } from '../../scripts/soon';
     import { initPhone } from '../../scripts/phone';
@@ -273,14 +274,19 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
     });
     const fb = document.getElementById('fb');
     fb?.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest('button');
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-fb]');
       if (!b) return;
       try { const k = 'pb.feedback'; const a = JSON.parse(localStorage.getItem(k) || '[]'); a.push({ p: location.pathname, v: b.dataset.fb, at: Date.now() }); localStorage.setItem(k, JSON.stringify(a)); } catch {}
       track('tool_feedback', { tool_name: pin.dataset.slug!, rating: b.dataset.fb! });
       if (b.dataset.fb === 'no') {
-        const name = document.querySelector('h1')?.textContent?.trim() || 'a tool';
-        const body = `Hi Pencil Box team,\n\n${name} didn't work for me. Here's what happened:\n\n\n---\nPage: ${location.href.split('#')[0]}\nDevice: ${navigator.userAgent}`;
-        fb.innerHTML = `<span>Sorry about that. Tell us what went wrong and we’ll fix it.</span><a class="btn small" href="${mailto('Problem with ' + name, body).replace(/"/g, '&quot;')}">Email us</a>`;
+        fb.innerHTML = `<form class="fb-inline"><label for="fb-why" style="font-weight:800">Sorry about that. What went wrong?</label><textarea id="fb-why" class="field" maxlength="1000" placeholder="e.g. The file came out blank on my phone"></textarea><div class="row"><button class="btn small" type="submit">Send</button><span class="muted" style="font-size:13px">No name or email needed.</span></div></form>`;
+        const f = fb.querySelector('form')!;
+        f.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const msg = (f.querySelector('textarea') as HTMLTextAreaElement).value.trim();
+          const okay = await sendFeedback('rating', msg || '(no details) Not really', pin.dataset.slug!);
+          fb.innerHTML = okay ? '<span>Thanks. We’ll look into it this week.</span>' : '<span>Couldn’t send. Please check your internet and try again.</span>';
+        });
       } else fb.innerHTML = '<span>Thanks! Glad it worked.</span>';
     });
   </script>
