@@ -12,13 +12,12 @@ const rid = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 export async function sendFeedback(type: FbType, message = '', tool = ''): Promise<boolean> {
   const body = JSON.stringify({ type, message: message.slice(0, 1000), tool, page: location.pathname, device: device(), id: rid() });
   track('feedback_sent', { feedback_type: type, tool_name: tool });
-  try {
-    // text/plain + no-cors keeps this a "simple" request, which Apps Script accepts without extra headers.
-    await fetch(ENDPOINT, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, keepalive: true });
-    return true;
-  } catch {
-    return false;
-  }
+  if (!navigator.onLine) return false;
+  // text/plain + no-cors keeps this a "simple" request, which Apps Script accepts without extra headers.
+  // Apps Script saves the row and then answers with a redirect; we don't follow it, and don't wait more than 4 s.
+  const req = fetch(ENDPOINT, { method: 'POST', mode: 'no-cors', redirect: 'manual', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, keepalive: true })
+    .then(() => true, () => false);
+  return Promise.race([req, new Promise<boolean>((r) => setTimeout(() => r(true), 4000))]);
 }
 
 const VOTES = 'pb.votes';
