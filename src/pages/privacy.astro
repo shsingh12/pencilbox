@@ -41,7 +41,7 @@ import Base from '../layouts/Base.astro';
           <li>Your files are worked on inside your browser. They are never uploaded to us.</li>
           <li>No sign-up and no accounts. We don't know who you are.</li>
           <li>Things you save in a tool, like resume details or your company name, stay in this browser only.</li>
-          <li>We count visits with Google Analytics. It never sees your files or what you type in a tool. You can turn it off below.</li>
+          <li>We count visits with Google Analytics and PostHog. They never see your files or what you type in a tool. You can turn them off below.</li>
         </ul>
       </section>
 
@@ -88,6 +88,7 @@ import Base from '../layouts/Base.astro';
           <li>When a tool shows an error, so we can fix it</li>
         </ul>
         <p style="margin-top:8px">It never receives your files, anything you type inside a tool, or your name or email. Google Signals and ad personalisation are switched off. Google Analytics uses cookies to tell repeat visits apart. Google's own policy covers how it handles this data.</p>
+        <p style="margin-top:8px">We also send the same counts to PostHog, a product analytics service (its servers are in the US), so we can see which tools work well. It gets the same events listed above, plus pages visited and device type. Screen recording, click tracking and cookies are switched off: it keeps an anonymous ID in this browser's storage to tell repeat visits apart. The button below turns off both Google Analytics and PostHog on this device.</p>
         <div class="stat">
           <span class="pill" id="pv-ga">Checking…</span>
           <button class="btn ghost" type="button" id="pv-ga-btn">Turn off on this device</button>

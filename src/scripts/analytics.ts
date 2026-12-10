@@ -1,12 +1,43 @@
 // Google Analytics 4 events. Only tool names, file types and search words are sent:
 // never file names, file contents or text typed into a tool.
+// The same events also go to PostHog (product analytics, US cloud): no autocapture, no session
+// recording, no cookies (an anonymous id in localStorage). Both are switched off by pb.noga.
 type Gtag = (...a: unknown[]) => void;
 const g = () => (window as unknown as { gtag?: Gtag }).gtag;
+const PH_KEY = 'phc_zvRDmjHu7W6WTkLEDavMZRTK8LoqCie76HtCcKS8csaA';
+const optedOut = () => { try { return localStorage.getItem('pb.noga') === '1'; } catch { return false; } };
+type PH = { capture: (n: string, p?: Record<string, unknown>) => void };
+let ph: PH | null = null;
+const queue: [string, Record<string, string | number>][] = [];
+function loadPostHog() {
+  if (optedOut() || /localhost|127\.0\.0\.1/.test(location.hostname)) return;
+  import('posthog-js/dist/module.slim').then(({ default: posthog }) => {
+    posthog.init(PH_KEY, {
+      api_host: 'https://us.i.posthog.com',
+      defaults: '2025-05-24',
+      persistence: 'localStorage',
+      person_profiles: 'identified_only',
+      autocapture: false,
+      capture_dead_clicks: false,
+      disable_session_recording: true,
+      disable_surveys: true,
+      enable_heatmaps: false,
+      capture_pageview: true,
+      capture_pageleave: true,
+      mask_all_text: true,
+      mask_all_element_attributes: true,
+    });
+    ph = posthog as unknown as PH;
+    posthog.register({ app: (matchMedia('(display-mode: standalone)').matches ? 'installed' : 'web') });
+    for (const [n, p] of queue.splice(0)) ph.capture(n, p);
+  }).catch(() => { /* blocked by an ad blocker: fine */ });
+}
 const toolSlug = () => (location.pathname.match(/tools\/([a-z0-9-]+)\.html/) || [])[1] || '';
 const sent = new Set<string>();
 
 export function track(name: string, params: Record<string, string | number> = {}) {
   try { g()?.('event', name, params); } catch { /* analytics must never break a tool */ }
+  try { if (ph) ph.capture(name, params); else if (!optedOut() && queue.length < 50) queue.push([name, params]); } catch {}
 }
 /** First real use of a tool on this page. */
 export function trackUse(slug: string) {
@@ -21,6 +52,9 @@ export function trackDownload(filename: string) {
 
 /** Searches (after the person pauses typing) and error messages shown by tools. */
 export function initAnalytics() {
+  // Load PostHog after the page is idle so tools open just as fast.
+  const later = (window as unknown as { requestIdleCallback?: (f: () => void, o?: object) => void }).requestIdleCallback;
+  if (later) later(loadPostHog, { timeout: 4000 }); else setTimeout(loadPostHog, 2000);
   let t = 0;
   document.addEventListener('input', (e) => {
     const el = e.target as HTMLInputElement;

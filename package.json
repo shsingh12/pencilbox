@@ -23,6 +23,7 @@
     "mediabunny": "^1.66.5",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^4.10.38",
+    "posthog-js": "^1.458.5",
     "qrcode-generator": "^2.0.4",
     "tesseract.js": "^5.1.1"
   },
