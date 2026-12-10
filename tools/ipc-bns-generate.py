@@ -6,7 +6,8 @@ def k(s):
     m=re.match(r'(\d+)(.*)',s); return (int(m[1]),m[2])
 def clean(t):
     t=re.sub(r'\s+',' ',(t or '').strip()).rstrip('.').strip().strip("'’‘")
-    t=t.replace("' and '",' and ')
+    t=t.replace("' and '",' and ').replace('". "',' / ')
+    if t.count("'")==1: t=t.replace("'","")
     return t[:1].upper()+t[1:]
 def bk(s):
     nums=[int(x) if x.isdigit() else x for x in re.findall(r'\d+|[A-Za-z]+',s)]
