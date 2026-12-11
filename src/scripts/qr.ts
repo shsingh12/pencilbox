@@ -14,11 +14,13 @@ export function makeQr(text: string, ecc: Ecc = 'M'): Qr {
 }
 
 export function qrCanvas(qr: Qr, size: number, margin = 4, fg = '#000000', bg = '#ffffff') {
-  const cells = qr.n + margin * 2, cell = Math.max(1, Math.ceil(size / cells)), px = cell * cells;
+  // Exactly `size` px wide: whole-pixel modules, and the leftover pixels go into an evenly split quiet zone.
+  const cells = qr.n + margin * 2, cell = Math.max(1, Math.floor(size / cells)), px = Math.max(size, cell * cells);
+  const pad = Math.floor((px - cell * qr.n) / 2);
   const c = document.createElement('canvas'); c.width = c.height = px;
   const g = c.getContext('2d')!;
   g.fillStyle = bg; g.fillRect(0, 0, px, px); g.fillStyle = fg;
-  for (let r = 0; r < qr.n; r++) for (let k = 0; k < qr.n; k++) if (qr.dark(r, k)) g.fillRect((k + margin) * cell, (r + margin) * cell, cell, cell);
+  for (let r = 0; r < qr.n; r++) for (let k = 0; k < qr.n; k++) if (qr.dark(r, k)) g.fillRect(pad + k * cell, pad + r * cell, cell, cell);
   return c;
 }
 

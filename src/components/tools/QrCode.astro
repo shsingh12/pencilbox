@@ -53,7 +53,7 @@
   import { saveFile } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
   const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
-  let kind = 'text', png: Blob | null = null, svg = '', t = 0;
+  let kind = 'text', cv: HTMLCanvasElement | null = null, svg = '', t = 0;
   const wifiEsc = (s: string) => s.replace(/([\\;,:"])/g, '\\$1');
   function payload(): string {
     if (kind === 'text') return $<HTMLTextAreaElement>('qr-t').value.trim();
@@ -72,15 +72,15 @@
   function draw() {
     const text = payload(), img = $<HTMLImageElement>('qr-img'), msg = $('qr-msg');
     const fg = $('qr-fg').value, bg = $('qr-bg').value;
-    const off = (m: string) => { img.hidden = true; msg.hidden = false; msg.textContent = m; png = null; ($('qr-png') as HTMLButtonElement).disabled = ($('qr-svg') as HTMLButtonElement).disabled = true; };
+    const off = (m: string) => { img.hidden = true; msg.hidden = false; msg.textContent = m; cv = null; ($('qr-png') as HTMLButtonElement).disabled = ($('qr-svg') as HTMLButtonElement).disabled = true; };
     if (!text) return off(kind === 'phone' ? 'Type a mobile number.' : kind === 'wifi' ? 'Type the Wi-Fi name.' : 'Type something to make a QR code.');
     const cr = contrast(fg, bg);
     try {
       const qr = makeQr(text, $('qr-ecc').value as Ecc);
       const c = qrCanvas(qr, +$('qr-sz').value, 4, fg, bg);
       svg = qrSvg(qr, 4, fg, bg);
-      const run = ++t;
-      c.toBlob((b) => { if (run !== t || !b) return; png = b; img.src = URL.createObjectURL(b); });
+      const run = ++t; cv = c;
+      c.toBlob((b) => { if (run !== t || !b) return; URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(b); });
       img.hidden = false;
       const lightOnDark = contrast(fg, '#ffffff') < contrast(bg, '#ffffff'); // code lighter than its background
       msg.hidden = !(cr < 4 || lightOnDark);
@@ -94,7 +94,12 @@
     document.querySelectorAll<HTMLElement>('[data-p]').forEach((p) => (p.hidden = p.dataset.p !== kind)); draw();
   }));
   ['qr-t', 'qr-ssid', 'qr-wpw', 'qr-wsec', 'qr-ph', 'qr-pk', 'qr-pm', 'qr-sz', 'qr-ecc', 'qr-fg', 'qr-bg'].forEach((i) => $(i).addEventListener('input', draw));
-  $('qr-png').addEventListener('click', async () => { if (png) { recordUse('qr-code-generator'); await saveFile('qr-code.png', png); } });
-  $('qr-svg').addEventListener('click', async () => { if (svg) { recordUse('qr-code-generator'); await saveFile('qr-code.svg', new Blob([svg], { type: 'image/svg+xml' })); } });
+  // Always rebuild from what is typed right now, so a fast click never saves an older code.
+  $('qr-png').addEventListener('click', async () => {
+    draw(); if (!cv) return;
+    const b = await new Promise<Blob | null>((r) => cv!.toBlob(r, 'image/png'));
+    if (b) { recordUse('qr-code-generator'); await saveFile('qr-code.png', b); }
+  });
+  $('qr-svg').addEventListener('click', async () => { draw(); if (svg) { recordUse('qr-code-generator'); await saveFile('qr-code.svg', new Blob([svg], { type: 'image/svg+xml' })); } });
   draw();
 </script>
