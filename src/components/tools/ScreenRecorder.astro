@@ -106,7 +106,7 @@
     const blob = new Blob(chunks, { type: type.split(';')[0] || 'video/webm' }), ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
     const url = URL.createObjectURL(blob), stage = $('sr-stage'); stage.innerHTML = '';
     const v = document.createElement('video'); v.src = url; v.controls = true; v.playsInline = true; stage.append(v);
-    const name = `screen-recording-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-')}.${ext}`;
+    const name = `screen-recording-${((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}-${String(d.getMinutes()).padStart(2, '0')}`)(new Date())}.${ext}`;
     const li = document.createElement('li'), sp = document.createElement('span'), b = document.createElement('button');
     sp.textContent = `${fmt(dur)} · ${prettySize(blob.size)} · ${ext.toUpperCase()}`; b.className = 'btn small'; b.type = 'button'; b.textContent = 'Download';
     b.addEventListener('click', () => saveFile(name, blob));

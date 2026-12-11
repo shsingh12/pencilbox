@@ -59,6 +59,7 @@
   </div>
 </section>
 <script>
+  import { todayISO } from '../../scripts/dates';
   import { pdfWithFonts, wrap } from '../../scripts/money';
   import { saveFile } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
@@ -89,7 +90,7 @@
   const blankTable = () => [sub().cols, ...Array.from({ length: 4 }, (_, i) => sub().cols.map((_, c) => (c === 0 && sub().cols[0].startsWith('S.') ? String(i + 1) : '')))];
 
   document.querySelectorAll<HTMLInputElement>('[data-k]').forEach((i) => { i.value = D.f[i.dataset.k!] || ''; i.addEventListener('input', () => { D.f[i.dataset.k!] = i.value; save(); later(); }); });
-  if (!D.f.date) D.f.date = new Date().toISOString().slice(0, 10), (document.querySelector('[data-k="date"]') as HTMLInputElement).value = D.f.date;
+  if (!D.f.date) D.f.date = todayISO(), (document.querySelector('[data-k="date"]') as HTMLInputElement).value = D.f.date;
 
   function drawForm() {
     document.querySelectorAll('[data-sub]').forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.sub === D.sub)));
@@ -283,7 +284,7 @@
   $('lr-new').addEventListener('click', () => {
     const keep = ['name', 'cls', 'roll', 'school'];
     if (!confirm('Start a new experiment? Your name and class stay, the rest clears.')) return;
-    D.f = Object.fromEntries(keep.map((k) => [k, D.f[k] || ''])); D.f.date = new Date().toISOString().slice(0, 10); D.f.no = String((D.index.reduce((m, e) => Math.max(m, +e.no || 0), 0) || 0) + 1);
+    D.f = Object.fromEntries(keep.map((k) => [k, D.f[k] || ''])); D.f.date = todayISO(); D.f.no = String((D.index.reduce((m, e) => Math.max(m, +e.no || 0), 0) || 0) + 1);
     D.t = blankTable(); delete D.img; save();
     document.querySelectorAll<HTMLInputElement>('[data-k]').forEach((i) => (i.value = D.f[i.dataset.k!] || ''));
     ($('lr-img') as HTMLInputElement).value = ''; drawForm(); preview();

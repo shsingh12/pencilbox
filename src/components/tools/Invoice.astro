@@ -93,6 +93,7 @@ const title = gst ? 'TAX INVOICE' : d.title;
   </div>
 </section>
 <script>
+  import { todayISO } from '../../scripts/dates';
   import { rupees, amountInWords, pdfWithFonts, wrap, STATES, GSTIN } from '../../scripts/money';
   import { makeQr, qrCanvas } from '../../scripts/qr';
   import { saveFile } from '../../scripts/download';
@@ -106,7 +107,7 @@ const title = gst ? 'TAX INVOICE' : d.title;
   type Item = { d: string; hsn: string; q: number; r: number; g: number };
   let items: Item[] = [{ d: '', hsn: '', q: 1, r: 0, g: 18 }], logo: { bytes: ArrayBuffer; png: boolean } | null = null;
   const SELF = ['fromName', 'fromAddr', 'fromGstin', 'fromState', 'fromPhone', 'fromEmail', 'bank', 'upi', 'notes', 'flat'];
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => todayISO();
 
   function load() {
     try {

@@ -78,6 +78,7 @@
   </div>
 </section>
 <script>
+  import { todayISO } from '../../scripts/dates';
   import { pdfWithFonts, wrap, amountInWords } from '../../scripts/money';
   import { saveFile } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
@@ -88,7 +89,7 @@
   const COMPANY = ['co', 'coAddr', 'sign', 'signTitle'];
   let type: 'offer' | 'exp' | 'rel' = 'offer', edited = false, used = false;
   let logo: { b: ArrayBuffer; png: boolean } | null = null, sig: { b: ArrayBuffer; png: boolean } | null = null;
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => todayISO();
   try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); COMPANY.forEach((k) => s[k] && (f(k).value = s[k])); } catch { /* none */ }
   f('date').value = today();
   const remember = () => { if (!$('hl-keep').checked) { try { localStorage.removeItem(KEY); } catch {} return; } const s: Record<string, string> = {}; COMPANY.forEach((k) => (s[k] = v(k))); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };

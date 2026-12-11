@@ -39,6 +39,7 @@
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" type="button" id="jn-xlsx">Download Excel</button><button class="btn ghost" type="button" id="jn-print">Print</button></div>
 </section>
 <script>
+  import { todayISO } from '../../scripts/dates';
   import { writeXLSX } from '../../scripts/table';
   import { saveFile } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
@@ -142,8 +143,8 @@
   }
   $('jn-rows').addEventListener('input', (e) => { const el = e.target as HTMLInputElement, r = el.closest<HTMLElement>('.jn-row'); if (!r) return; (rows[+r.dataset.i!] as any)[el.dataset.k!] = el.value; draw(); recordUse('journal-entry-and-trial-balance-helper'); });
   $('jn-rows').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest('[data-del]'); if (!b) return; rows.splice(+b.closest<HTMLElement>('.jn-row')!.dataset.i!, 1); list(); draw(); });
-  $('jn-add').addEventListener('click', () => { rows.push({ d: rows[rows.length - 1]?.d || new Date().toISOString().slice(0, 10), dr: '', cr: '', amt: '', n: '' }); list(); draw(); (document.querySelector('.jn-row:last-child [data-k=dr]') as HTMLInputElement)?.focus(); });
-  $('jn-clear').addEventListener('click', () => { if (rows.some((r) => r.amt) && !confirm('Clear all transactions?')) return; rows = [{ d: new Date().toISOString().slice(0, 10), dr: '', cr: '', amt: '', n: '' }]; list(); draw(); });
+  $('jn-add').addEventListener('click', () => { rows.push({ d: rows[rows.length - 1]?.d || todayISO(), dr: '', cr: '', amt: '', n: '' }); list(); draw(); (document.querySelector('.jn-row:last-child [data-k=dr]') as HTMLInputElement)?.focus(); });
+  $('jn-clear').addEventListener('click', () => { if (rows.some((r) => r.amt) && !confirm('Clear all transactions?')) return; rows = [{ d: todayISO(), dr: '', cr: '', amt: '', n: '' }]; list(); draw(); });
   $('jn-sample').addEventListener('click', () => { if (rows.some((r) => r.amt) && !confirm('Replace your transactions with the example?')) return; rows = SAMPLE.map((r) => ({ ...r })); list(); draw(); });
   $('jn-biz').addEventListener('input', draw);
   document.querySelectorAll<HTMLButtonElement>('[data-jv]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.jv!; document.querySelectorAll('[data-jv]').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); draw(); }));

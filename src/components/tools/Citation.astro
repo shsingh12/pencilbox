@@ -71,6 +71,7 @@
   </div>
 </section>
 <script>
+  import { todayISO } from '../../scripts/dates';
   import { format, inText, toPlain, sortKey, type Src, type Kind, type Style } from '../../scripts/cite';
   import { saveFile } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
@@ -84,7 +85,7 @@
   const LABEL: Record<Kind, [string, string]> = {
     book: ['Book title', ''], journal: ['Article title', 'Journal name'], website: ['Page title', 'Website name'], news: ['Article title', 'Newspaper'], video: ['Video title', 'Platform (e.g. YouTube)'],
   };
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => todayISO();
   function read(): Src {
     const o = { kind } as Src;
     FIELDS.forEach((f) => ((o as any)[f] = ($(`ct-${f}`) as HTMLInputElement).value.trim()));

@@ -59,6 +59,7 @@
   </div>
 </section>
 <script>
+  import { todayISO } from '../../scripts/dates';
   import { rupees, amountInWords, pdfWithFonts, wrap } from '../../scripts/money';
   import { saveFile } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
@@ -68,7 +69,7 @@
   const v = (k: string) => (f(k)?.value || '').trim();
   const CATS = ['Travel (flight, train, bus)', 'Cab / auto / local', 'Fuel', 'Hotel / stay', 'Food', 'Phone / internet', 'Office supplies', 'Client entertainment', 'Other'];
   type Row = { date: string; cat: string; d: string; amt: number; by: string; rc: File | null };
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => todayISO();
   let rows: Row[] = [{ date: today(), cat: CATS[0], d: '', amt: 0, by: 'Self', rc: null }], used = false;
   const SELF = ['name', 'emp', 'company', 'dept', 'manager'];
   try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); SELF.forEach((k) => s[k] && (f(k).value = s[k])); } catch { /* none */ }
