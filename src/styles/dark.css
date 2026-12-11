@@ -32,3 +32,7 @@
 @media print{[data-theme=dark]{--peri:#fff;--ink:#111;--ink-muted:#444}}
 [data-theme=dark] .tactions .chip{background:rgba(255,255,255,.1)!important;color:var(--ink)}
 [data-theme=dark] .tactions .pin[aria-pressed=true]{background:#3A3870!important}
+
+html[data-theme=dark] .appdlg .ak{background:rgba(255,255,255,.12);color:inherit}
+html[data-theme=dark] .appdlg .anote{background:#3a3418;color:#FFE9A8}
+html[data-theme=dark] .appdlg .atabs .chip[aria-selected=true]{background:#fff;color:#14132B}
