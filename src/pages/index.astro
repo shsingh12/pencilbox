@@ -42,6 +42,18 @@ const CATS_LIVE_FIRST = [...CATS].sort((a, b) => +!toolsInCat(a).some((t) => LIV
       .fact:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
       .fact span{flex:1;min-width:0}
       .fact .go{font-style:normal;font-weight:900;font-size:20px;line-height:1;color:var(--peri-700);flex:none}
+      .facts .fact.app-nudge{position:relative;overflow:visible;background:#fff!important;border-radius:14px!important;z-index:1;box-shadow:0 0 0 2.5px #FF3D6E,0 8px 20px rgba(255,61,110,.22)!important;animation:appGlow 2.2s ease-out infinite}
+      [data-theme=dark] .facts .fact.app-nudge{background:#2A2950!important}
+      [data-theme=dark] .app-tip{color:#14132B}
+      .facts .fact.app-nudge+.fact{border-left-color:transparent}
+      .facts .fact.app-nudge:hover{background:#fff!important}
+      .app-tip{position:absolute;right:10px;bottom:calc(100% + 10px);flex:none!important;white-space:nowrap;padding:6px 11px;border-radius:10px;background:var(--ink);color:#fff;font:800 12.5px/1.2 var(--body);box-shadow:0 6px 14px rgba(20,18,60,.25);animation:tipBob 2.2s ease-in-out infinite;pointer-events:none}
+      .app-tip::after{content:"";position:absolute;right:22px;top:100%;border:7px solid transparent;border-top-color:var(--ink)}
+      @keyframes appGlow{0%{outline:0 solid rgba(255,61,110,.45);outline-offset:0}70%{outline:10px solid rgba(255,61,110,0);outline-offset:0}100%{outline:0 solid rgba(255,61,110,0)}}
+      @keyframes tipBob{0%,100%{translate:0 0}50%{translate:0 -3px}}
+      @media (prefers-reduced-motion:reduce){.fact.app-nudge,.app-tip{animation:none}}
+      .facts .fact.app-nudge.done{animation:none;background:none!important;box-shadow:none!important}
+      .fact.done .app-tip,.fact.app-nudge.seen .app-tip{display:none}
       .fact.done{cursor:default}.fact.done .go{display:none}.fact.done:hover{transform:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
       .fact b{display:block;font:800 15px/1.2 var(--body);letter-spacing:-.1px}
       .fact small{display:block;font:700 12.5px/1.3 var(--body);color:var(--ink-muted);margin-top:2px}
@@ -106,7 +118,7 @@ const CATS_LIVE_FIRST = [...CATS].sort((a, b) => +!toolsInCat(a).some((t) => LIV
             <input id="hq" class="field" type="search" data-search-input aria-controls="hres" placeholder="Search, e.g. compress pdf" autocomplete="off" />
             <div id="hres" class="sres plate solid"></div>
           </div>
-          <div class="facts"><a class="fact" href="#groups"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></i><span><b>{LIVE.size} free tools</b><small>Sorted by your stream</small></span><em class="go" aria-hidden="true">⌄</em></a><button class="fact" type="button" data-install><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8.5v6M9 11.5h6"/></svg></i><span><b>Use it like an app</b><small>Add to your home screen</small></span><em class="go" aria-hidden="true">›</em></button><a class="fact" href="privacy.html"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></i><span><b>Files stay private</b><small>See how it works</small></span><em class="go" aria-hidden="true">›</em></a></div>
+          <div class="facts"><a class="fact" href="#groups"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></i><span><b>{LIVE.size} free tools</b><small>Sorted by your stream</small></span><em class="go" aria-hidden="true">⌄</em></a><button class="fact app-nudge" type="button" data-install><span class="app-tip" aria-hidden="true">Keep it at your fingertip 👆</span><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8.5v6M9 11.5h6"/></svg></i><span><b>Use it like an app</b><small>Add to your home screen</small></span><em class="go" aria-hidden="true">›</em></button><a class="fact" href="privacy.html"><i aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></i><span><b>Files stay private</b><small>See how it works</small></span><em class="go" aria-hidden="true">›</em></a></div>
         </div>
         <HeroArt />
       </div>
@@ -230,7 +242,10 @@ const CATS_LIVE_FIRST = [...CATS].sort((a, b) => +!toolsInCat(a).some((t) => LIV
     // Links to #compartments (footer "By compartment") open the All types tab.
     const fromHash = () => { if (location.hash === '#compartments') { pick('types'); document.getElementById('groups')!.scrollIntoView(); } };
     fromHash(); addEventListener('hashchange', fromHash);
-    document.querySelector('[data-install]')?.addEventListener('click', () => installApp());
+    // The tip shows until someone opens the guide once; the ring stays until the app is installed.
+    const nudge = document.querySelector<HTMLElement>('[data-install]');
+    try { if (localStorage.getItem('pb.appGuideSeen')) nudge?.classList.add('seen'); } catch { /* private mode */ }
+    nudge?.addEventListener('click', () => { nudge.classList.add('seen'); try { localStorage.setItem('pb.appGuideSeen', '1'); } catch { /* ignore */ } installApp(); });
     tabs.forEach((t, i) => {
       t.addEventListener('click', () => { pick(t.dataset.group!); setGroup(t.dataset.group!); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
       t.addEventListener('keydown', (e) => {
