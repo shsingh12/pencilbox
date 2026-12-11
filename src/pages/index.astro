@@ -42,17 +42,21 @@ const CATS_LIVE_FIRST = [...CATS].sort((a, b) => +!toolsInCat(a).some((t) => LIV
       .fact:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
       .fact span{flex:1;min-width:0}
       .fact .go{font-style:normal;font-weight:900;font-size:20px;line-height:1;color:var(--peri-700);flex:none}
-      .facts .fact.app-nudge{position:relative;overflow:visible;background:#fff!important;border-radius:14px!important;z-index:1;box-shadow:0 0 0 2.5px #FF3D6E,0 8px 20px rgba(255,61,110,.22)!important;animation:appGlow 2.2s ease-out infinite}
-      [data-theme=dark] .facts .fact.app-nudge{background:#2A2950!important}
-      [data-theme=dark] .app-tip{color:#14132B}
-      .facts .fact.app-nudge+.fact{border-left-color:transparent}
+      /* "Use it like an app" nudge: a slowly turning yellow gradient ring + a price-tag-yellow tip */
+      @property --ring{syntax:'<angle>';inherits:false;initial-value:0deg}
+      .facts .fact.app-nudge{position:relative;overflow:visible;background:rgba(255,255,255,.85)!important;border-radius:14px!important;z-index:1}
+      [data-theme=dark] .facts .fact.app-nudge{background:rgba(255,255,255,.1)!important}
       .facts .fact.app-nudge:hover{background:#fff!important}
-      .app-tip{position:absolute;right:10px;bottom:calc(100% + 10px);flex:none!important;white-space:nowrap;padding:6px 11px;border-radius:10px;background:var(--ink);color:#fff;font:800 12.5px/1.2 var(--body);box-shadow:0 6px 14px rgba(20,18,60,.25);animation:tipBob 2.2s ease-in-out infinite;pointer-events:none}
-      .app-tip::after{content:"";position:absolute;right:22px;top:100%;border:7px solid transparent;border-top-color:var(--ink)}
-      @keyframes appGlow{0%{outline:0 solid rgba(255,61,110,.45);outline-offset:0}70%{outline:10px solid rgba(255,61,110,0);outline-offset:0}100%{outline:0 solid rgba(255,61,110,0)}}
+      [data-theme=dark] .facts .fact.app-nudge:hover{background:rgba(255,255,255,.16)!important}
+      .facts .fact.app-nudge+.fact{border-left-color:transparent}
+      .fact.app-nudge::before{content:"";position:absolute;inset:-2px;border-radius:16px;padding:2.5px;pointer-events:none;background:conic-gradient(from var(--ring),#FFD84D,#FFB347,#FFF3B0,#B9BEFF,#FFD84D);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:ringSpin 3.5s linear infinite}
+      .app-tip{position:absolute;right:10px;bottom:calc(100% + 10px);flex:none!important;white-space:nowrap;padding:6px 11px;border-radius:10px;background:var(--sun,#FFD84D);color:#14132B;font:800 12.5px/1.2 var(--body);box-shadow:0 6px 14px rgba(20,18,60,.22);animation:tipBob 2.2s ease-in-out infinite;pointer-events:none}
+      .app-tip::after{content:"";position:absolute;right:22px;top:100%;border:7px solid transparent;border-top-color:var(--sun,#FFD84D)}
+      @keyframes ringSpin{to{--ring:360deg}}
       @keyframes tipBob{0%,100%{translate:0 0}50%{translate:0 -3px}}
-      @media (prefers-reduced-motion:reduce){.fact.app-nudge,.app-tip{animation:none}}
-      .facts .fact.app-nudge.done{animation:none;background:none!important;box-shadow:none!important}
+      @media (prefers-reduced-motion:reduce){.fact.app-nudge::before,.app-tip{animation:none}}
+      .fact.app-nudge.done::before{display:none}
+      .facts .fact.app-nudge.done{background:none!important}
       .fact.done .app-tip,.fact.app-nudge.seen .app-tip{display:none}
       .fact.done{cursor:default}.fact.done .go{display:none}.fact.done:hover{transform:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
       .fact b{display:block;font:800 15px/1.2 var(--body);letter-spacing:-.1px}
