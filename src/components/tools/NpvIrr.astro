@@ -51,7 +51,7 @@
     let cum = cf[0];
     for (let t = 1; t < cf.length; t++) {
       const c = disc != null ? cf[t] / Math.pow(1 + disc, t) : cf[t];
-      if (cum + c >= 0 && c > 0) { const yrs = t - 1 + -cum / c; return `${yrs.toFixed(2)} years`; }
+      if (cum + c >= -1e-6 * Math.max(1, Math.abs(cf[0])) && c > 0) { const yrs = t - 1 + -cum / c; return `${yrs.toFixed(2)} years`; }
       cum += c;
     }
     return 'Not within these years';
@@ -60,15 +60,18 @@
     const out = $('ni-out'), I = +$('ni-i').value || 0, R = +$('ni-r').value;
     if (!(I > 0) || $('ni-r').value === '' || R < 0) { out.innerHTML = '<p style="font-weight:800">Enter the investment and discount rate.</p>'; return; }
     const r = R / 100, cf = [-I, ...flows];
-    const npv = npvAt(cf, r), pvIn = npv + I, pi = pvIn / I;
+    // Rounding noise must not turn a break-even project into "reject": treat tiny values as exactly zero.
+    const tol = 1e-9 * Math.max(1, I);
+    let npv = npvAt(cf, r); if (Math.abs(npv) < tol) npv = 0;
+    const pvIn = npv + I, pi = npv === 0 ? 1 : pvIn / I;
     const nz = cf.filter((c) => c !== 0), signs = nz.slice(1).filter((c, i) => Math.sign(c) !== Math.sign(nz[i])).length;
     const ir = irr(cf);
     let tbl = '', cum = -I;
     flows.forEach((c, i) => { const pv = c / Math.pow(1 + r, i + 1); cum += pv; tbl += `<tr><td>${i + 1}</td><td>${inr(c)}</td><td>${(1 / Math.pow(1 + r, i + 1)).toFixed(4)}</td><td>${inr(pv)}</td><td>${inr(cum)}</td></tr>`; });
-    out.innerHTML = `<div class="tx-card ${npv >= 0 ? 'win' : ''}"><h3>Net present value (NPV)</h3><div class="amt">${inr(npv)}</div><small>${npv >= 0 ? 'Positive: earns more than ' + R + '% a year. Worth considering.' : 'Negative: earns less than ' + R + '% a year.'}</small></div>
+    out.innerHTML = `<div class="tx-card ${npv > 0 ? 'win' : ''}"><h3>Net present value (NPV)</h3><div class="amt">${inr(npv)}</div><small>${npv > 0 ? 'Positive: earns more than ' + R + '% a year. Worth considering.' : npv === 0 ? 'Zero: earns exactly ' + R + '% a year. Break-even at your rate.' : 'Negative: earns less than ' + R + '% a year.'}</small></div>
       <div class="tx-cards">
-        <div class="tx-card"><h3>IRR</h3><div class="amt" style="font-size:24px">${ir == null ? '—' : (ir * 100).toFixed(2) + '%'}</div><small>${ir == null ? 'No rate makes NPV zero' : ir * 100 >= R ? 'Above your ' + R + '% hurdle' : 'Below your ' + R + '% hurdle'}</small></div>
-        <div class="tx-card"><h3>Profitability index</h3><div class="amt" style="font-size:24px">${pi.toFixed(2)}</div><small>${pi >= 1 ? 'Above 1: accept' : 'Below 1: reject'}</small></div>
+        <div class="tx-card"><h3>IRR</h3><div class="amt" style="font-size:24px">${ir == null ? '—' : (ir * 100).toFixed(2) + '%'}</div><small>${ir == null ? 'No rate makes NPV zero' : Math.abs(ir * 100 - R) < 1e-6 ? 'Equal to your ' + R + '% hurdle' : ir * 100 > R ? 'Above your ' + R + '% hurdle' : 'Below your ' + R + '% hurdle'}</small></div>
+        <div class="tx-card"><h3>Profitability index</h3><div class="amt" style="font-size:24px">${pi.toFixed(2)}</div><small>${pi === 1 ? 'Exactly 1: break-even' : pi > 1 ? 'Above 1: accept' : 'Below 1: reject'}</small></div>
         <div class="tx-card"><h3>Payback</h3><div class="amt" style="font-size:22px">${payback(cf)}</div></div>
         <div class="tx-card"><h3>Discounted payback</h3><div class="amt" style="font-size:22px">${payback(cf, r)}</div></div>
       </div>

@@ -24,7 +24,9 @@
   function draw() {
     const out = $('sp-out'), A = +$('sp-a').value, R = +$('sp-r').value, Y = Math.min(50, Math.round(+$('sp-y').value)), st = (+$('sp-st').value || 0) / 100;
     if (!(A > 0) || !(Y >= 1) || $('sp-r').value === '') { out.innerHTML = '<p style="font-weight:800">Enter an amount, return and years.</p>'; return; }
-    const r = R / 100 / 12;
+    // Lump sum: the rate is an annual (CAGR) return, as funds quote it, so 10% turns ₹1,000 into ₹1,100 in a year.
+    // SIP: monthly rate = yearly ÷ 12, the convention most Indian SIP calculators use.
+    const r = mode === 'lump' ? Math.pow(1 + R / 100, 1 / 12) - 1 : R / 100 / 12;
     let val = mode === 'lump' ? A : 0, put = mode === 'lump' ? A : 0, sip = A, rows = '';
     for (let y = 1; y <= Y; y++) {
       for (let m = 0; m < 12; m++) {
@@ -35,7 +37,7 @@
       if (mode === 'sip') sip *= 1 + st;
     }
     const gain = val - put, gp = Math.round((gain / val) * 100);
-    out.innerHTML = `<div class="tx-card win"><h3>Value after ${Y} years</h3><div class="amt">${inr(val)}</div><small>at ${R}% a year${mode === 'sip' && st ? `, SIP rising ${st * 100}% a year` : ''}</small></div>
+    out.innerHTML = `<div class="tx-card win"><h3>Value after ${Y} years</h3><div class="amt">${inr(val)}</div><small>at ${R}% a year${mode === 'lump' ? ', compounded yearly (CAGR)' : ' (' + +(R / 12).toFixed(3) + '% a month)'}${mode === 'sip' && st ? `, SIP rising ${st * 100}% a year` : ''}</small></div>
       <div class="tx-cards">
         <div class="tx-card"><h3>You invest</h3><div class="amt" style="font-size:24px">${inr(put)}</div></div>
         <div class="tx-card"><h3>Estimated gains</h3><div class="amt" style="font-size:24px">${inr(gain)}</div></div>

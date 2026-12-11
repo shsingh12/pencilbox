@@ -118,7 +118,12 @@
     const { wmm, hmm } = size(), { sx, sy, sw, sh } = getCrop!();
     return render(source(), sx, sy, sw, sh, wmm * MM, hmm * MM);
   }
-  const jpg = (c: HTMLCanvasElement) => new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.92));
+  // Stamp 300 DPI into the JPEG's JFIF header, so print dialogs use the real size (e.g. 4×6 in) instead of guessing.
+  const jpg = (c: HTMLCanvasElement) => new Promise<Blob>((r) => c.toBlob(async (b) => {
+    const u = new Uint8Array(await b!.arrayBuffer());
+    if (u[2] === 0xff && u[3] === 0xe0 && String.fromCharCode(u[6], u[7], u[8], u[9]) === 'JFIF') { u[13] = 1; u[14] = 300 >> 8; u[15] = 300 & 255; u[16] = 300 >> 8; u[17] = 300 & 255; }
+    r(new Blob([u], { type: 'image/jpeg' }));
+  }, 'image/jpeg', 0.92));
   function show(c: HTMLCanvasElement, blob: Blob, text: string) {
     const res = $('pp-res'); res.hidden = false; res.className = 'im-res';
     res.innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="Preview"><div class="facts"><span>${text}</span><span>${kb(blob.size)}</span></div><p style="font-weight:700">Print at 100% scale (“actual size”), not “fit to page”.</p>`;

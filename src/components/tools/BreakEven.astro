@@ -55,7 +55,8 @@
     const F = +$('be-f').value || 0, P = +$('be-p').value, V = +$('be-v').value || 0, S = +$('be-s').value || 0, Tg = +$('be-t').value || 0;
     if (!(P > 0) || $('be-f').value === '') { out.innerHTML = '<p style="font-weight:800">Enter fixed costs, price and cost per unit.</p>'; return; }
     const cm = P - V;
-    if (cm <= 0) { out.innerHTML = `<div class="tx-card"><h3>You lose money on every sale</h3><p style="font-weight:700">Each unit costs ${inr(V)} but sells for ${inr(P)}. Raise the price or cut the cost per unit, or you’ll never break even.</p></div>`; return; }
+    if (Math.abs(cm) < 1e-9) { out.innerHTML = `<div class="tx-card"><h3>Sales can’t cover your fixed costs</h3><p style="font-weight:700">The price (${inr(P)}) equals the cost per unit (${inr(V)}), so each sale adds ₹0 towards fixed costs. You won’t lose money per sale, but you’ll never break even. Raise the price or cut the cost per unit.</p></div>`; return; }
+    if (cm < 0) { out.innerHTML = `<div class="tx-card"><h3>You lose money on every sale</h3><p style="font-weight:700">Each unit costs ${inr(V)} but sells for ${inr(P)}. Raise the price or cut the cost per unit, or you’ll never break even.</p></div>`; return; }
     const be = F / cm, units = Math.ceil(be), cmr = (cm / P) * 100;
     let extra = '';
     if (S > 0) {

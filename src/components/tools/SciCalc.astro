@@ -75,7 +75,7 @@
     const s = inp.value.trim();
     res.classList.remove('err');
     if (!s) { res.textContent = ''; return; }
-    try { const v = evaluate(s); res.textContent = '= ' + fmt(v); } catch { res.textContent = ''; }
+    try { const v = evaluate(s); res.textContent = Number.isFinite(v) || Number.isNaN(v) ? '= ' + fmt(v) : '= undefined'; } catch { res.textContent = ''; }
   }
   function insert(t: string) {
     if (done && /^[0-9.(πe√∛a-z]/i.test(t)) inp.value = '';
@@ -91,6 +91,7 @@
     try {
       const v = evaluate(s);
       if (Number.isNaN(v)) throw new Error('Not a number. Check the input, e.g. √ of a negative or tan 90°.');
+      if (!Number.isFinite(v)) throw new Error('Undefined. You can’t divide by zero, or the answer is too large to show.');
       res.classList.remove('err'); res.textContent = '= ' + fmt(v);
       ans = v; done = true;
       const li = document.createElement('li'), b = document.createElement('button');

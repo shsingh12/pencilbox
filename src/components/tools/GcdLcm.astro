@@ -30,7 +30,9 @@
     const out = $('gl-out');
     const parts = $('gl-in').value.split(/[\s,;]+/).filter(Boolean);
     if (parts.some((x) => !/^\d{1,15}$/.test(x))) { out.innerHTML = '<div class="tx-card"><p class="mt-err">Use positive whole numbers only, like 12, 18, 30.</p></div>'; return; }
-    const ns = parts.map(BigInt).filter((x) => x > 0n);
+    const zeros = parts.filter((x) => /^0+$/.test(x)).length;
+    if (zeros) { out.innerHTML = `<div class="tx-card"><p class="mt-err">Remove the 0${zeros > 1 ? 's' : ''}. This tool works with numbers above 0 (with a 0 in the list, the LCM is 0 by definition).</p></div>`; return; }
+    const ns = parts.map(BigInt);
     if (ns.length < 2) { out.innerHTML = '<div class="tx-card"><p style="font-weight:800">Enter at least two numbers above 0.</p></div>'; return; }
     if (ns.length > 10) { out.innerHTML = '<div class="tx-card"><p class="mt-err">Up to 10 numbers at a time.</p></div>'; return; }
     const h = ns.reduce(gcd), l = ns.reduce((a, b) => (a / gcd(a, b)) * b);
