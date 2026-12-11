@@ -35,13 +35,17 @@ export const STATES: [string, string][] = [
 export const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 export const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
-/** pdf-lib with a font that has the ₹ sign (DejaVu Sans, free licence), loaded only when a PDF is made. */
+import { withDevanagari } from './pdfdeva';
+
+/** pdf-lib with a font that has the ₹ sign (and Hindi, via pdfdeva) (DejaVu Sans, free licence), loaded only when a PDF is made. */
 export async function pdfWithFonts() {
   const [{ PDFDocument, rgb }, { default: fontkit }] = await Promise.all([import('pdf-lib'), import('@pdf-lib/fontkit')]);
   const get = (f: string) => fetch(new URL(`../fonts/${f}`, location.href).href).then((r) => { if (!r.ok) throw new Error('font'); return r.arrayBuffer(); });
   const pdf = await PDFDocument.create(); pdf.registerFontkit(fontkit);
   const [reg, bold] = await Promise.all([get('DejaVuSans.ttf'), get('DejaVuSans-Bold.ttf')]);
-  return { pdf, rgb, font: await pdf.embedFont(reg, { subset: true }), bold: await pdf.embedFont(bold, { subset: true }) };
+  const font = await pdf.embedFont(reg, { subset: true }), boldFont = await pdf.embedFont(bold, { subset: true });
+  await withDevanagari(pdf, font, boldFont);
+  return { pdf, rgb, font, bold: boldFont };
 }
 
 /** Break text into lines that fit `width` at `size`. */

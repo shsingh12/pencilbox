@@ -55,6 +55,7 @@
   </div>
 </section>
 <script>
+  import { withDevanagari } from '../../scripts/pdfdeva';
   import { pdfLib, warm } from '../../scripts/lazy';
   import type { PDFFont } from 'pdf-lib';
   import { saveFile } from '../../scripts/download';
@@ -117,7 +118,7 @@
   new ResizeObserver(preview).observe($('rb-paper'));
 
   // ---------- PDF ----------
-  const WINANSI = /[^\x20-\x7E\xA0-\xFF–—‘’“”•€]/g;
+  const WINANSI = /[^\x20-\x7E\xA0-\xFF–—‘’“”•€\u0900-\u097F\u200C\u200D]/g;
   async function makePdf() {
     const { PDFDocument, StandardFonts, rgb } = await pdfLib();
     let dropped = false;
@@ -125,6 +126,7 @@
     const doc = await PDFDocument.create();
     doc.setTitle(`${st.name || 'Resume'} — Resume`); doc.setCreator('Pencil Box');
     const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+    await withDevanagari(doc, reg, bold);
     const W = 595, H = 842, M = 46;
     let page = doc.addPage([W, H]), y = H - M;
     const ensure = (h: number) => { if (y - h < M) { page = doc.addPage([W, H]); y = H - M; } };

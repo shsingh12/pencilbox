@@ -25,6 +25,7 @@
     "pdfjs-dist": "^4.10.38",
     "posthog-js": "^1.458.5",
     "qrcode-generator": "^2.0.4",
+    "regenerator-runtime": "^0.14.1",
     "tesseract.js": "^5.1.1"
   },
   "private": true,
