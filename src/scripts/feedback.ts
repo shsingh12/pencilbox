@@ -23,6 +23,7 @@ export async function sendFeedback(type: FbType, message = '', tool = ''): Promi
 const VOTES = 'pb.votes';
 export const hasVoted = (slug: string) => { try { return (JSON.parse(localStorage.getItem(VOTES) || '[]') as string[]).includes(slug); } catch { return false; } };
 export function vote(slug: string) {
+  if (hasVoted(slug)) return Promise.resolve(true); // one vote per tool per browser
   try { const a = JSON.parse(localStorage.getItem(VOTES) || '[]'); if (!a.includes(slug)) { a.push(slug); localStorage.setItem(VOTES, JSON.stringify(a)); } } catch {}
   return sendFeedback('vote', '', slug);
 }

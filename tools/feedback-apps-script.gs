@@ -39,7 +39,7 @@ function doPost(e) {
     if (!message && type !== 'vote' && type !== 'rating') return ok();
     // Drop exact repeats within 10 minutes (double taps, simple spam).
     const cache = CacheService.getScriptCache();
-    const key = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, type + d.tool + message + d.id));
+    const key = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, type + d.tool + message + d.page + d.device));
     if (cache.get(key)) return ok();
     cache.put(key, '1', 600);
     const lock = LockService.getScriptLock(); lock.waitLock(5000);
