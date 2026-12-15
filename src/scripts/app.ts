@@ -18,32 +18,8 @@ export function initApp() {
   addEventListener('appinstalled', () => { track('app_installed', {}); deferred = null; markInstalled(); });
   if (new URLSearchParams(location.search).get('source') === 'app') track('app_opened', {});
   if (isApp()) markInstalled();
-  else appBar();
 }
 
-const BAR_KEY = 'pb.appBarHidden', BAR_DAYS = 30;
-
-/** A slim bar at the bottom of phones and tablets: "Keep it one tap away · Add". Never shown inside the installed app,
- *  hidden for 30 days after ✕, and gone for good once the app is installed. */
-function appBar() {
-  if (window.top !== window || document.getElementById('appbar')) return;
-  const touch = matchMedia('(pointer: coarse)').matches;
-  if (!touch) return;
-  try { const t = +(localStorage.getItem(BAR_KEY) || 0); if (t && Date.now() - t < BAR_DAYS * 864e5) return; } catch { /* private mode: show */ }
-  const bar = document.createElement('div');
-  bar.id = 'appbar'; bar.className = 'appbar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Get the app');
-  bar.innerHTML = `<span class="ab-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8.5v6M9 11.5h6"/></svg></span>
-    <b>Keep it one tap away</b><button type="button" class="ab-add">Add</button><button type="button" class="ab-x" aria-label="Hide for now">✕</button>`;
-  document.body.appendChild(bar);
-  document.body.classList.add('has-appbar');
-  track('app_bar_shown', {});
-  bar.querySelector('.ab-add')!.addEventListener('click', () => { track('app_bar_click', {}); installApp(); });
-  bar.querySelector('.ab-x')!.addEventListener('click', () => {
-    track('app_bar_dismiss', {});
-    try { localStorage.setItem(BAR_KEY, String(Date.now())); } catch { /* ignore */ }
-    removeBar();
-  });
-}
 function removeBar() { document.getElementById('appbar')?.remove(); document.body.classList.remove('has-appbar'); }
 
 function markInstalled() {
