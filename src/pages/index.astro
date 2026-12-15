@@ -11,7 +11,7 @@ const SHOW = 16;
 // Compartments with nothing live yet go to the end.
 const CATS_LIVE_FIRST = [...CATS].sort((a, b) => +!toolsInCat(a).some((t) => LIVE.has(t.slug)) - +!toolsInCat(b).some((t) => LIVE.has(t.slug)));
 ---
-<Base path="" jsonld={[{ "@context": "https://schema.org", "@type": "WebSite", name: "Pencil Box", url: "https://pencilbox.online/", description: "Free online tools for Indian students and working people." }]} title="Pencil Box — free tools for study and work" description="Free online tools for Indian students and working people: merge and compress PDFs, resize exam photos, CGPA and attendance calculators, resume builder, GST invoices and more. No sign-up.">
+<Base path="" jsonld={[{ "@context": "https://schema.org", "@type": "WebSite", name: "Pencil Box", url: "https://pencilbox.online/", description: "Free online tools for Indian students and working people." }]} title="Pencil Box — Your toolkit from Class 9 to CTC" description="115 free tools for students and early careers: PDFs, exam photos, project front pages, CGPA, attendance, resume and more. No login. Files stay on your phone.">
   <main>
     <style is:global>
       .hero{padding:28px 0 8px}
