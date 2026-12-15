@@ -43,8 +43,11 @@ function open(tool: string) {
   if (!dlg) {
     dlg = document.createElement('dialog');
     dlg.className = 'appdlg fbdlg';
+    const h = new Date().getHours();
+    const hello = h < 5 ? 'Hey there' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
     dlg.innerHTML = `<form method="dialog" class="fbf">
-      <h2>Send feedback</h2>
+      <h2>${hello} 👋</h2>
+      <p class="fb-hi">Thanks for stopping by. Big or small, we’d love to hear it.</p>
       <div class="chips" role="radiogroup" aria-label="Feedback type">
         <button type="button" class="chip" data-t="bug" aria-pressed="true">Something broke</button>
         <button type="button" class="chip" data-t="idea" aria-pressed="false">An idea</button>

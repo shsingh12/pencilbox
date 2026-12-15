@@ -289,6 +289,8 @@ button.tile{border:0;background:none;font:inherit;color:inherit;cursor:default;w
 .appdlg #app-now{margin-bottom:4px}
 .appdlg .btn.ghost{margin-top:4px}
 .fbdlg{max-width:420px}
+.fbdlg h2{margin-bottom:4px}
+.fbdlg .fb-hi{margin:0 0 14px;font-weight:600;color:var(--ink-muted);font-size:15px;line-height:1.4}
 .fbdlg .chips{margin:0 0 12px;flex-wrap:wrap}
 .fbdlg textarea{width:100%;min-height:110px;resize:vertical;font:600 16px/1.4 var(--body);padding:12px 14px;box-sizing:border-box}
 .fbdlg .fb-note{margin:8px 0 14px;font-size:13px}
