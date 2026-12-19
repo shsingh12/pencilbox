@@ -95,7 +95,7 @@ export const CONTENT: Record<string, Content> = {
     ],
   },
   'resume-builder': {
-    tagline: 'Build a clean resume that recruiters and ATS software can read, and download it as a PDF.',
+    tagline: 'Pick from 4 formats, fill once and download a clean PDF that recruiters and job portals can read.',
     privacy: 'Runs on your device. Your details are saved only in this browser.',
     steps: ['Fill in your details', 'Watch the live preview', 'Download your resume as a PDF'],
     faq: [

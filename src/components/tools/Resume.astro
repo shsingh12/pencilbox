@@ -26,6 +26,32 @@
     .rb .paper .ph{color:#9a9aaa}
     .rb .pv-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
     .rb .msg{font-weight:800}.rb .msg.err{color:var(--danger)}
+    .rb .fmt{display:grid;gap:10px;padding:14px;border-radius:var(--r-md);background:rgba(255,255,255,.7)}
+    .rb .fmt b{font:800 15px var(--display)}
+    .rb .fmt .chips{display:flex;gap:8px;flex-wrap:wrap}
+    .rb .fmt .chip{font-size:13.5px;padding:7px 12px}
+    .rb .fmt .chip[aria-pressed=true]{background:var(--ink);color:#fff;box-shadow:none}
+    .rb .sw{display:flex;gap:10px;align-items:center}
+    .rb .sw button{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px rgba(30,27,75,.25);cursor:pointer;padding:0}
+    .rb .sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+    /* format looks (preview) */
+    .rb .paper-in{--ac:#111}
+    .rb .paper .ac{color:var(--ac)}
+    .rb .f-fresher{text-align:left}
+    .rb .f-fresher .hd{text-align:center}
+    .rb .f-fresher h2{color:var(--ac);border-bottom:1.5px solid var(--ac);text-transform:uppercase;letter-spacing:.06em;font-size:10.5px}
+    .rb .f-fresher .chipsk{display:flex;flex-wrap:wrap;gap:4px}.rb .f-fresher .chipsk span{border:1px solid var(--ac);color:var(--ac);border-radius:9px;padding:1px 7px;font-size:9.5px}
+    .rb .f-experienced h1{color:var(--ac)}
+    .rb .f-experienced h2{border:0;border-left:3px solid var(--ac);padding:0 0 0 7px;margin-top:13px}
+    .rb .f-experienced .edu1{display:flex;justify-content:space-between;gap:8px}
+    .rb .f-modern{padding:0!important;display:grid;grid-template-columns:180px 1fr;min-height:842px}
+    .rb .f-modern .side{background:var(--tint);padding:40px 18px;font-size:10px}
+    .rb .f-modern .main{padding:40px 30px 40px 24px}
+    .rb .f-modern .side h2{border:0;color:var(--ac);text-transform:uppercase;letter-spacing:.08em;font-size:9.5px;margin:16px 0 5px}
+    .rb .f-modern .side h2:first-child{margin-top:0}
+    .rb .f-modern .side p{margin:0 0 3px;word-break:break-word}
+    .rb .f-modern .main h1{color:var(--ac);font-size:24px}
+    .rb .f-modern .main h2{color:var(--ac);border-bottom:1px solid var(--ac)}
   </style>
   <div class="rb">
     <form id="rb-f" autocomplete="on" onsubmit="return false">
@@ -48,9 +74,25 @@
       </fieldset>
     </form>
     <div class="pv-wrap">
+      <div class="fmt">
+        <b>Format</b>
+        <div class="chips" role="group" aria-label="Resume format" id="rb-fmt">
+          <button class="chip" type="button" data-fmt="classic">Classic</button>
+          <button class="chip" type="button" data-fmt="fresher">Fresher</button>
+          <button class="chip" type="button" data-fmt="experienced">Experienced</button>
+          <button class="chip" type="button" data-fmt="modern">Modern 2-column</button>
+        </div>
+        <div class="sw" role="group" aria-label="Accent colour" id="rb-ac">
+          <button type="button" data-ac="#111111" style="background:#111111" aria-label="Black"></button>
+          <button type="button" data-ac="#1F3A68" style="background:#1F3A68" aria-label="Navy"></button>
+          <button type="button" data-ac="#0F6E56" style="background:#0F6E56" aria-label="Teal"></button>
+          <button type="button" data-ac="#8A1C3B" style="background:#8A1C3B" aria-label="Maroon"></button>
+          <button type="button" data-ac="#4B45C9" style="background:#4B45C9" aria-label="Indigo"></button>
+        </div>
+      </div>
       <div class="paper" id="rb-paper"><div class="paper-in" id="rb-pv"></div></div>
       <div class="pv-bar"><button class="btn" type="button" id="rb-dl">Download PDF</button><button class="btn ghost small" type="button" id="rb-clear">Start over</button><span class="msg" id="rb-msg" role="status"></span></div>
-      <p class="hint">Saved on this device as you type. Plain one-column layout that applicant tracking systems can read.</p>
+      <p class="hint" id="rb-fmt-hint">Saved on this device as you type.</p>
     </div>
   </div>
 </section>
@@ -64,7 +106,7 @@
   type Exp = { role: string; org: string; when: string; pts: string };
   type Proj = { name: string; pts: string };
   const KEY = 'pb.resume';
-  const blank = { name: '', title: '', phone: '', email: '', city: '', link: '', summary: '', skills: '', extra: '', edu: [{ deg: '', inst: '', yr: '', score: '' }] as Edu[], exp: [{ role: '', org: '', when: '', pts: '' }] as Exp[], proj: [] as Proj[] };
+  const blank = { fmt: 'classic', accent: '#111111', name: '', title: '', phone: '', email: '', city: '', link: '', summary: '', skills: '', extra: '', edu: [{ deg: '', inst: '', yr: '', score: '' }] as Edu[], exp: [{ role: '', org: '', when: '', pts: '' }] as Exp[], proj: [] as Proj[] };
   let st: typeof blank = structuredClone(blank);
   try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
@@ -87,21 +129,58 @@
           : `<label>${l}<input class="field" data-f="${f}" value="${esc(it[f] || '')}" placeholder="${esc(ph)}"></label>`).join('')}</div>`).join('');
     });
   }
+  const HINTS: Record<string, string> = {
+    classic: 'Classic: plain one column. The safest choice for job portals that scan resumes.',
+    fresher: 'Fresher: education and projects come first. Made for students and first jobs.',
+    experienced: 'Experienced: work comes first, education is kept short.',
+    modern: 'Modern: skills and contact in a side column. Looks great to a person; for job portals, Classic is safer.',
+  };
+  const ORDER: Record<string, string[]> = {
+    classic: ['summary', 'edu', 'exp', 'proj', 'skills', 'extra'],
+    fresher: ['summary', 'edu', 'proj', 'exp', 'skills', 'extra'],
+    experienced: ['summary', 'exp', 'skills', 'proj', 'edu', 'extra'],
+    modern: ['summary', 'exp', 'proj'],
+  };
+  const TITLES: Record<string, string> = { summary: 'Summary', edu: 'Education', exp: 'Experience', proj: 'Projects', skills: 'Skills', extra: 'Achievements and certificates' };
+  const tint = (hex: string, k = 0.88) => { const n = parseInt(hex.slice(1), 16); const m = (c: number) => Math.round(c + (255 - c) * k); return [m(n >> 16), m((n >> 8) & 255), m(n & 255)]; };
+  const skillList = () => st.skills.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
   function preview() {
+    const f = st.fmt in ORDER ? st.fmt : 'classic';
     const P = (v: string, ph: string) => (v ? esc(v) : `<span class="ph">${esc(ph)}</span>`);
-    const contact = [st.phone, st.email, st.city, st.link].filter(Boolean).map(esc).join(' · ') || '<span class="ph">Phone · Email · City · LinkedIn</span>';
     const sec = (t: string, body: string) => (body ? `<h2>${t}</h2>${body}` : '');
     const ul = (s: string) => { const l = lines(s); return l.length ? `<ul>${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''; };
-    $('rb-pv').innerHTML = `<h1>${P(st.name, 'Your Name')}</h1><div class="hl">${P(st.title, 'Role you want')}</div><div class="ct">${contact}</div>
-      ${sec('Summary', st.summary ? `<p style="margin:0">${esc(st.summary)}</p>` : '')}
-      ${sec('Education', st.edu.filter((e) => e.deg || e.inst).map((e) => `<div class="row"><span>${esc(e.deg)}</span><span>${esc(e.yr)}</span></div><div class="sub">${esc([e.inst, e.score].filter(Boolean).join(' · '))}</div>`).join(''))}
-      ${sec('Experience', st.exp.filter((e) => e.role || e.org).map((e) => `<div class="row"><span>${esc([e.role, e.org].filter(Boolean).join(', '))}</span><span>${esc(e.when)}</span></div>${ul(e.pts)}`).join(''))}
-      ${sec('Projects', st.proj.filter((p) => p.name).map((p) => `<div class="row"><span>${esc(p.name)}</span></div>${ul(p.pts)}`).join(''))}
-      ${sec('Skills', st.skills ? `<p style="margin:0">${esc(st.skills)}</p>` : '')}
-      ${sec('Achievements and certificates', ul(st.extra))}`;
+    const eduHtml = () => f === 'experienced'
+      ? st.edu.filter((e) => e.deg || e.inst).map((e) => `<div class="edu1"><span><b>${esc(e.deg)}</b>${e.inst ? ', ' + esc(e.inst) : ''}${e.score ? ' · ' + esc(e.score) : ''}</span><span>${esc(e.yr)}</span></div>`).join('')
+      : st.edu.filter((e) => e.deg || e.inst).map((e) => `<div class="row"><span>${esc(e.deg)}</span><span>${esc(e.yr)}</span></div><div class="sub">${esc([e.inst, e.score].filter(Boolean).join(' · '))}</div>`).join('');
+    const body: Record<string, () => string> = {
+      summary: () => (st.summary ? `<p style="margin:0">${esc(st.summary)}</p>` : ''),
+      edu: eduHtml,
+      exp: () => st.exp.filter((e) => e.role || e.org).map((e) => `<div class="row"><span>${esc([e.role, e.org].filter(Boolean).join(', '))}</span><span>${esc(e.when)}</span></div>${ul(e.pts)}`).join(''),
+      proj: () => st.proj.filter((p) => p.name).map((p) => `<div class="row"><span>${esc(p.name)}</span></div>${ul(p.pts)}`).join(''),
+      skills: () => (f === 'fresher' ? (skillList().length ? `<div class="chipsk">${skillList().map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : '') : st.skills ? `<p style="margin:0">${esc(st.skills)}</p>` : ''),
+      extra: () => ul(st.extra),
+    };
+    const name = `<h1>${P(st.name, 'Your Name')}</h1><div class="hl">${P(st.title, 'Role you want')}</div>`;
+    const pv = $('rb-pv') as HTMLElement;
+    pv.className = 'paper-in f-' + f;
+    pv.style.setProperty('--ac', st.accent);
+    pv.style.setProperty('--tint', `rgb(${tint(st.accent).join(',')})`);
+    if (f === 'modern') {
+      const contact = [st.phone, st.email, st.city, st.link].filter(Boolean).map((x) => `<p>${esc(x)}</p>`).join('') || '<p class="ph">Phone, email, city</p>';
+      const side = `<h2>Contact</h2>${contact}${skillList().length ? `<h2>Skills</h2>${skillList().map((x) => `<p>${esc(x)}</p>`).join('')}` : ''}${sec('Education', st.edu.filter((e) => e.deg || e.inst).map((e) => `<p><b>${esc(e.deg)}</b></p><p>${esc(e.inst)}</p><p style="color:#555">${esc([e.yr, e.score].filter(Boolean).join(' · '))}</p>`).join(''))}${sec('Achievements', lines(st.extra).map((x) => `<p>• ${esc(x)}</p>`).join(''))}`;
+      pv.innerHTML = `<div class="side">${side}</div><div class="main">${name}${ORDER.modern.map((k) => sec(TITLES[k], body[k]())).join('')}</div>`;
+    } else {
+      const contact = [st.phone, st.email, st.city, st.link].filter(Boolean).map(esc).join(' · ') || '<span class="ph">Phone · Email · City · LinkedIn</span>';
+      pv.innerHTML = `<div class="hd">${name}<div class="ct">${contact}</div></div>${ORDER[f].map((k) => sec(TITLES[k], body[k]())).join('')}`;
+    }
     const w = $('rb-paper').clientWidth;
-    ($('rb-pv') as HTMLElement).style.transform = `scale(${w / 595})`;
+    pv.style.transform = `scale(${w / 595})`;
+    document.querySelectorAll<HTMLElement>('#rb-fmt [data-fmt]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fmt === f)));
+    document.querySelectorAll<HTMLElement>('#rb-ac [data-ac]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ac === st.accent)));
+    $('rb-fmt-hint').textContent = HINTS[f] + ' Saved on this device as you type.';
   }
+  $('rb-fmt').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-fmt]'); if (!b) return; st.fmt = b.dataset.fmt!; save(); preview(); });
+  $('rb-ac').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ac]'); if (!b) return; st.accent = b.dataset.ac!; save(); preview(); });
   function fillForm() { for (const k of ['name', 'title', 'phone', 'email', 'city', 'link', 'summary', 'skills', 'extra'] as const) (form.elements.namedItem(k) as HTMLInputElement).value = st[k]; }
   form.addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement;
@@ -121,45 +200,87 @@
   const WINANSI = /[^\x20-\x7E\xA0-\xFF–—‘’“”•€\u0900-\u097F\u200C\u200D]/g;
   async function makePdf() {
     const { PDFDocument, StandardFonts, rgb } = await pdfLib();
+    const f = st.fmt in ORDER ? st.fmt : 'classic';
     let dropped = false;
     const clean = (s: string) => { const r = s.replace(/₹/g, 'Rs. ').replace(/\t/g, ' '); const c = r.replace(WINANSI, ''); if (c !== r) dropped = true; return c; };
     const doc = await PDFDocument.create();
     doc.setTitle(`${st.name || 'Resume'} — Resume`); doc.setCreator('Pencil Box');
     const reg = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
     await withDevanagari(doc, reg, bold);
-    const W = 595, H = 842, M = 46;
-    let page = doc.addPage([W, H]), y = H - M;
-    const ensure = (h: number) => { if (y - h < M) { page = doc.addPage([W, H]); y = H - M; } };
-    const wrap = (t: string, f: PDFFont, s: number, maxW: number) => {
+    const hex = (h: string) => { const n = parseInt(h.slice(1), 16); return rgb((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
+    const AC = hex(st.accent), TINT = (() => { const t = tint(st.accent); return rgb(t[0] / 255, t[1] / 255, t[2] / 255); })();
+    const INK = rgb(0.07, 0.07, 0.07), GREY = rgb(0.27, 0.27, 0.27);
+    const W = 595, H = 842, TOP = 46, BOT = 46, SIDE = f === 'modern' ? 180 : 0;
+    const pages: ReturnType<typeof doc.addPage>[] = [];
+    const pageAt = (i: number) => {
+      while (pages.length <= i) { const pg = doc.addPage([W, H]); if (SIDE) pg.drawRectangle({ x: 0, y: 0, width: SIDE, height: H, color: TINT }); pages.push(pg); }
+      return pages[i];
+    };
+    type Col = { x: number; w: number; y: number; p: number };
+    const ensure = (c: Col, h: number) => { if (c.y - h < BOT) { c.p++; c.y = H - TOP; } };
+    const wrap = (t: string, fo: PDFFont, s: number, maxW: number) => {
       const out: string[] = []; let cur = '';
-      for (const w of t.split(/\s+/)) { const n = cur ? cur + ' ' + w : w; if (f.widthOfTextAtSize(n, s) > maxW && cur) { out.push(cur); cur = w; } else cur = n; }
+      for (const w of t.split(/\s+/)) { const n = cur ? cur + ' ' + w : w; if (fo.widthOfTextAtSize(n, s) > maxW && cur) { out.push(cur); cur = w; } else cur = n; }
       if (cur) out.push(cur); return out;
     };
-    const text = (t: string, f: PDFFont, s: number, x = M, maxW = W - 2 * M, color = rgb(0.07, 0.07, 0.07), lh = 1.38) => {
-      for (const l of wrap(clean(t), f, s, maxW)) { ensure(s * lh); page.drawText(l, { x, y: y - s, size: s, font: f, color }); y -= s * lh; }
+    const text = (c: Col, t: string, fo: PDFFont, s: number, color = INK, lh = 1.38, dx = 0, center = false) => {
+      for (const l of wrap(clean(t), fo, s, c.w - dx)) {
+        ensure(c, s * lh);
+        const x = center ? c.x + (c.w - fo.widthOfTextAtSize(l, s)) / 2 : c.x + dx;
+        pageAt(c.p).drawText(l, { x, y: c.y - s, size: s, font: fo, color }); c.y -= s * lh;
+      }
     };
-    const rowLR = (l: string, r: string) => {
-      ensure(14); const rr = clean(r), rw = rr ? reg.widthOfTextAtSize(rr, 10.5) : 0;
-      if (rr) page.drawText(rr, { x: W - M - rw, y: y - 10.5, size: 10.5, font: reg, color: rgb(.2, .2, .2) });
-      const ls = wrap(clean(l), bold, 10.5, W - 2 * M - rw - 12); if (!ls.length) ls.push('');
-      ls.forEach((t, i) => { if (i) ensure(14); page.drawText(t, { x: M, y: y - 10.5, size: 10.5, font: bold }); y -= 14.5; });
+    const rowLR = (c: Col, l: string, r: string) => {
+      ensure(c, 14); const rr = clean(r), rw = rr ? reg.widthOfTextAtSize(rr, 10.5) : 0;
+      if (rr) pageAt(c.p).drawText(rr, { x: c.x + c.w - rw, y: c.y - 10.5, size: 10.5, font: reg, color: rgb(.2, .2, .2) });
+      const ls = wrap(clean(l), bold, 10.5, c.w - rw - 12); if (!ls.length) ls.push('');
+      ls.forEach((t, i) => { if (i) ensure(c, 14); pageAt(c.p).drawText(t, { x: c.x, y: c.y - 10.5, size: 10.5, font: bold, color: INK }); c.y -= 14.5; });
     };
-    const heading = (t: string) => { y -= 8; ensure(24); page.drawText(t, { x: M, y: y - 11.5, size: 11.5, font: bold }); y -= 15; page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: rgb(.13, .13, .13) }); y -= 6; };
-    const bullets = (s: string) => { for (const b of lines(s)) { ensure(14); page.drawText('•', { x: M + 2, y: y - 10, size: 10, font: reg }); text(b, reg, 10, M + 14, W - 2 * M - 14); } y -= 3; };
-
-    text(st.name || 'Your Name', bold, 22, M, W - 2 * M, rgb(0, 0, 0), 1.2);
-    if (st.title) text(st.title, reg, 12, M, W - 2 * M, rgb(.2, .2, .2));
-    const contact = [st.phone, st.email, st.city, st.link].filter(Boolean).join('  ·  ');
-    if (contact) text(contact, reg, 9.5, M, W - 2 * M, rgb(.27, .27, .27));
-    if (st.summary) { heading('Summary'); text(st.summary, reg, 10.5); }
-    const edu = st.edu.filter((e) => e.deg || e.inst);
-    if (edu.length) { heading('Education'); edu.forEach((e) => { rowLR(e.deg, e.yr); const sub = [e.inst, e.score].filter(Boolean).join(' · '); if (sub) text(sub, reg, 10, M, W - 2 * M, rgb(.27, .27, .27)); y -= 3; }); }
-    const exp = st.exp.filter((e) => e.role || e.org);
-    if (exp.length) { heading('Experience'); exp.forEach((e) => { rowLR([e.role, e.org].filter(Boolean).join(', '), e.when); bullets(e.pts); }); }
-    const proj = st.proj.filter((p) => p.name);
-    if (proj.length) { heading('Projects'); proj.forEach((p) => { rowLR(p.name, ''); bullets(p.pts); }); }
-    if (st.skills) { heading('Skills'); text(st.skills, reg, 10.5); }
-    if (lines(st.extra).length) { heading('Achievements and certificates'); bullets(st.extra); }
+    const heading = (c: Col, t: string, side = false) => {
+      c.y -= 8; ensure(c, 26); const pg = pageAt(c.p);
+      if (side) { pg.drawText(t.toUpperCase(), { x: c.x, y: c.y - 9, size: 9, font: bold, color: AC }); c.y -= 15; return; }
+      if (f === 'fresher') { pg.drawText(t.toUpperCase(), { x: c.x, y: c.y - 10.5, size: 10.5, font: bold, color: AC }); c.y -= 14; pg.drawLine({ start: { x: c.x, y: c.y }, end: { x: c.x + c.w, y: c.y }, thickness: 1.2, color: AC }); c.y -= 6; return; }
+      if (f === 'experienced') { pg.drawRectangle({ x: c.x, y: c.y - 12.5, width: 3, height: 13, color: AC }); pg.drawText(t, { x: c.x + 9, y: c.y - 11.5, size: 11.5, font: bold, color: INK }); c.y -= 19; return; }
+      const col = f === 'modern' ? AC : INK;
+      pg.drawText(t, { x: c.x, y: c.y - 11.5, size: 11.5, font: bold, color: col }); c.y -= 15;
+      pg.drawLine({ start: { x: c.x, y: c.y }, end: { x: c.x + c.w, y: c.y }, thickness: 0.8, color: f === 'modern' ? AC : rgb(.13, .13, .13) }); c.y -= 6;
+    };
+    const bullets = (c: Col, s: string, size = 10) => { for (const b of lines(s)) { ensure(c, 14); pageAt(c.p).drawText('•', { x: c.x + 2, y: c.y - size, size, font: reg, color: INK }); text(c, b, reg, size, INK, 1.38, 12); } c.y -= 3; };
+    const edu = st.edu.filter((e) => e.deg || e.inst), exp = st.exp.filter((e) => e.role || e.org), proj = st.proj.filter((p) => p.name);
+    const sections: Record<string, (c: Col) => void> = {
+      summary: (c) => { if (!st.summary) return; heading(c, 'Summary'); text(c, st.summary, reg, 10.5); },
+      edu: (c) => {
+        if (!edu.length) return; heading(c, 'Education');
+        edu.forEach((e) => {
+          if (f === 'experienced') { rowLR(c, [e.deg, e.inst].filter(Boolean).join(', ') + (e.score ? ' · ' + e.score : ''), e.yr); return; }
+          rowLR(c, e.deg, e.yr); const sub = [e.inst, e.score].filter(Boolean).join(' · '); if (sub) text(c, sub, reg, 10, GREY); c.y -= 3;
+        });
+      },
+      exp: (c) => { if (!exp.length) return; heading(c, 'Experience'); exp.forEach((e) => { rowLR(c, [e.role, e.org].filter(Boolean).join(', '), e.when); bullets(c, e.pts); }); },
+      proj: (c) => { if (!proj.length) return; heading(c, 'Projects'); proj.forEach((p) => { rowLR(c, p.name, ''); bullets(c, p.pts); }); },
+      skills: (c) => { if (!st.skills) return; heading(c, 'Skills'); text(c, f === 'fresher' ? skillList().join('  ·  ') : st.skills, reg, 10.5, f === 'fresher' ? AC : INK); },
+      extra: (c) => { if (!lines(st.extra).length) return; heading(c, 'Achievements and certificates'); bullets(c, st.extra); },
+    };
+    const contactBits = [st.phone, st.email, st.city, st.link].filter(Boolean);
+    if (f === 'modern') {
+      const sc: Col = { x: 20, w: SIDE - 38, y: H - TOP, p: 0 }, mc: Col = { x: SIDE + 24, w: W - SIDE - 24 - 34, y: H - TOP, p: 0 };
+      pageAt(0);
+      sc.y += 8; heading(sc, 'Contact', true); contactBits.forEach((t) => text(sc, t, reg, 9.5, INK, 1.35));
+      if (skillList().length) { heading(sc, 'Skills', true); skillList().forEach((t) => text(sc, t, reg, 9.5, INK, 1.35)); }
+      if (edu.length) { heading(sc, 'Education', true); edu.forEach((e) => { if (e.deg) text(sc, e.deg, bold, 9.5); if (e.inst) text(sc, e.inst, reg, 9.5); const m = [e.yr, e.score].filter(Boolean).join(' · '); if (m) text(sc, m, reg, 9, GREY); sc.y -= 4; }); }
+      if (lines(st.extra).length) { heading(sc, 'Achievements', true); lines(st.extra).forEach((t) => text(sc, '• ' + t, reg, 9.5, INK, 1.35)); }
+      text(mc, st.name || 'Your Name', bold, 24, AC, 1.2);
+      if (st.title) text(mc, st.title, reg, 12, rgb(.2, .2, .2));
+      ORDER.modern.forEach((k) => sections[k](mc));
+    } else {
+      const c: Col = { x: 46, w: W - 92, y: H - TOP, p: 0 };
+      pageAt(0);
+      const center = f === 'fresher';
+      text(c, st.name || 'Your Name', bold, 22, f === 'experienced' ? AC : rgb(0, 0, 0), 1.2, 0, center);
+      if (st.title) text(c, st.title, reg, 12, rgb(.2, .2, .2), 1.38, 0, center);
+      if (contactBits.length) text(c, contactBits.join('  ·  '), reg, 9.5, GREY, 1.38, 0, center);
+      ORDER[f].forEach((k) => sections[k](c));
+    }
     return { blob: new Blob([await doc.save()], { type: 'application/pdf' }), dropped };
   }
   $('rb-dl').addEventListener('click', async () => {
