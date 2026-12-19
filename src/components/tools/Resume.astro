@@ -23,6 +23,8 @@
     .rb .paper .row{display:flex;justify-content:space-between;gap:10px;font-weight:700}
     .rb .paper .sub{color:#444;font-size:10.5px}
     .rb .paper ul{margin:3px 0 6px;padding-left:14px}
+    .rb .demo-tag{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#8C93FF;color:#fff;font:700 12px/1 system-ui,sans-serif;padding:8px 12px;border-radius:99px;box-shadow:0 4px 12px rgba(43,40,140,.25)}
+    .rb .demo-tag[hidden]{display:none}
     .rb .paper .ph{color:#9a9aaa}
     .rb .pv-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
     .rb .msg{font-weight:800}.rb .msg.err{color:var(--danger)}
@@ -90,7 +92,7 @@
           <button type="button" data-ac="#4B45C9" style="background:#4B45C9" aria-label="Indigo"></button>
         </div>
       </div>
-      <div class="paper" id="rb-paper"><div class="paper-in" id="rb-pv"></div></div>
+      <div class="paper" id="rb-paper"><div class="paper-in" id="rb-pv"></div><div class="demo-tag" id="rb-demo" hidden>Sample · start typing to make it yours</div></div>
       <div class="pv-bar"><button class="btn" type="button" id="rb-dl">Download PDF</button><button class="btn ghost small" type="button" id="rb-clear">Start over</button><span class="msg" id="rb-msg" role="status"></span></div>
       <p class="hint" id="rb-fmt-hint">Saved on this device as you type.</p>
     </div>
@@ -143,34 +145,45 @@
   };
   const TITLES: Record<string, string> = { summary: 'Summary', edu: 'Education', exp: 'Experience', proj: 'Projects', skills: 'Skills', extra: 'Achievements and certificates' };
   const tint = (hex: string, k = 0.88) => { const n = parseInt(hex.slice(1), 16); const m = (c: number) => Math.round(c + (255 - c) * k); return [m(n >> 16), m((n >> 8) & 255), m(n & 255)]; };
-  const skillList = () => st.skills.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+  const DEMO: typeof blank = { ...blank, name: 'Aarav Sharma', title: 'Data Analyst', phone: '+91 98765 43210', email: 'aarav@email.com', city: 'Pune', link: 'linkedin.com/in/aarav',
+    summary: 'Final-year B.Tech student who turns messy data into clear dashboards. Looking for a data analyst role where I can work on real business problems.',
+    skills: 'Excel, SQL, Python, Power BI, Tableau, Communication', extra: 'Google Data Analytics Certificate, 2025\nWinner, college hackathon 2024',
+    edu: [{ deg: 'B.Tech, Computer Science', inst: 'VIT Pune', yr: '2021 – 2025', score: 'CGPA 8.4' }, { deg: 'Class 12, CBSE', inst: 'DPS Pune', yr: '2021', score: '92%' }],
+    exp: [{ role: 'Data Analyst Intern', org: 'Acme Retail', when: 'Jun – Aug 2024', pts: 'Built a sales dashboard used by 12 store managers\nCut weekly report time by 40% with SQL automation' }, { role: 'Analytics Volunteer', org: 'NGO Shiksha', when: '2023', pts: 'Cleaned survey data for 2,000 students' }],
+    proj: [{ name: 'Campus food-order app', pts: 'Built the ordering flow in React; 300+ students used it' }] };
+  const isEmpty = () => !['name', 'title', 'phone', 'email', 'city', 'link', 'summary', 'skills', 'extra'].some((k) => (st as any)[k].trim())
+    && !st.edu.some((e) => Object.values(e).some((v) => v.trim())) && !st.exp.some((e) => Object.values(e).some((v) => v.trim())) && !st.proj.some((e) => Object.values(e).some((v) => v.trim()));
+  const skillList = (d: typeof blank = st) => d.skills.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
   function preview() {
+    const demo = isEmpty();
+    const d = demo ? DEMO : st;
+    $('rb-demo').hidden = !demo;
     const f = st.fmt in ORDER ? st.fmt : 'classic';
     const P = (v: string, ph: string) => (v ? esc(v) : `<span class="ph">${esc(ph)}</span>`);
     const sec = (t: string, body: string) => (body ? `<h2>${t}</h2>${body}` : '');
     const ul = (s: string) => { const l = lines(s); return l.length ? `<ul>${l.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''; };
     const eduHtml = () => f === 'experienced'
-      ? st.edu.filter((e) => e.deg || e.inst).map((e) => `<div class="edu1"><span><b>${esc(e.deg)}</b>${e.inst ? ', ' + esc(e.inst) : ''}${e.score ? ' · ' + esc(e.score) : ''}</span><span>${esc(e.yr)}</span></div>`).join('')
-      : st.edu.filter((e) => e.deg || e.inst).map((e) => `<div class="row"><span>${esc(e.deg)}</span><span>${esc(e.yr)}</span></div><div class="sub">${esc([e.inst, e.score].filter(Boolean).join(' · '))}</div>`).join('');
+      ? d.edu.filter((e) => e.deg || e.inst).map((e) => `<div class="edu1"><span><b>${esc(e.deg)}</b>${e.inst ? ', ' + esc(e.inst) : ''}${e.score ? ' · ' + esc(e.score) : ''}</span><span>${esc(e.yr)}</span></div>`).join('')
+      : d.edu.filter((e) => e.deg || e.inst).map((e) => `<div class="row"><span>${esc(e.deg)}</span><span>${esc(e.yr)}</span></div><div class="sub">${esc([e.inst, e.score].filter(Boolean).join(' · '))}</div>`).join('');
     const body: Record<string, () => string> = {
-      summary: () => (st.summary ? `<p style="margin:0">${esc(st.summary)}</p>` : ''),
+      summary: () => (d.summary ? `<p style="margin:0">${esc(d.summary)}</p>` : ''),
       edu: eduHtml,
-      exp: () => st.exp.filter((e) => e.role || e.org).map((e) => `<div class="row"><span>${esc([e.role, e.org].filter(Boolean).join(', '))}</span><span>${esc(e.when)}</span></div>${ul(e.pts)}`).join(''),
-      proj: () => st.proj.filter((p) => p.name).map((p) => `<div class="row"><span>${esc(p.name)}</span></div>${ul(p.pts)}`).join(''),
-      skills: () => (f === 'fresher' ? (skillList().length ? `<div class="chipsk">${skillList().map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : '') : st.skills ? `<p style="margin:0">${esc(st.skills)}</p>` : ''),
-      extra: () => ul(st.extra),
+      exp: () => d.exp.filter((e) => e.role || e.org).map((e) => `<div class="row"><span>${esc([e.role, e.org].filter(Boolean).join(', '))}</span><span>${esc(e.when)}</span></div>${ul(e.pts)}`).join(''),
+      proj: () => d.proj.filter((p) => p.name).map((p) => `<div class="row"><span>${esc(p.name)}</span></div>${ul(p.pts)}`).join(''),
+      skills: () => (f === 'fresher' ? (skillList(d).length ? `<div class="chipsk">${skillList(d).map((x) => `<span>${esc(x)}</span>`).join('')}</div>` : '') : d.skills ? `<p style="margin:0">${esc(d.skills)}</p>` : ''),
+      extra: () => ul(d.extra),
     };
-    const name = `<h1>${P(st.name, 'Your Name')}</h1><div class="hl">${P(st.title, 'Role you want')}</div>`;
+    const name = `<h1>${P(d.name, 'Your Name')}</h1><div class="hl">${P(d.title, 'Role you want')}</div>`;
     const pv = $('rb-pv') as HTMLElement;
     pv.className = 'paper-in f-' + f;
     pv.style.setProperty('--ac', st.accent);
     pv.style.setProperty('--tint', `rgb(${tint(st.accent).join(',')})`);
     if (f === 'modern') {
-      const contact = [st.phone, st.email, st.city, st.link].filter(Boolean).map((x) => `<p>${esc(x)}</p>`).join('') || '<p class="ph">Phone, email, city</p>';
-      const side = `<h2>Contact</h2>${contact}${skillList().length ? `<h2>Skills</h2>${skillList().map((x) => `<p>${esc(x)}</p>`).join('')}` : ''}${sec('Education', st.edu.filter((e) => e.deg || e.inst).map((e) => `<p><b>${esc(e.deg)}</b></p><p>${esc(e.inst)}</p><p style="color:#555">${esc([e.yr, e.score].filter(Boolean).join(' · '))}</p>`).join(''))}${sec('Achievements', lines(st.extra).map((x) => `<p>• ${esc(x)}</p>`).join(''))}`;
+      const contact = [d.phone, d.email, d.city, d.link].filter(Boolean).map((x) => `<p>${esc(x)}</p>`).join('') || '<p class="ph">Phone, email, city</p>';
+      const side = `<h2>Contact</h2>${contact}${skillList(d).length ? `<h2>Skills</h2>${skillList(d).map((x) => `<p>${esc(x)}</p>`).join('')}` : ''}${sec('Education', d.edu.filter((e) => e.deg || e.inst).map((e) => `<p><b>${esc(e.deg)}</b></p><p>${esc(e.inst)}</p><p style="color:#555">${esc([e.yr, e.score].filter(Boolean).join(' · '))}</p>`).join(''))}${sec('Achievements', lines(d.extra).map((x) => `<p>• ${esc(x)}</p>`).join(''))}`;
       pv.innerHTML = `<div class="side">${side}</div><div class="main">${name}${ORDER.modern.map((k) => sec(TITLES[k], body[k]())).join('')}</div>`;
     } else {
-      const contact = [st.phone, st.email, st.city, st.link].filter(Boolean).map(esc).join(' · ') || '<span class="ph">Phone · Email · City · LinkedIn</span>';
+      const contact = [d.phone, d.email, d.city, d.link].filter(Boolean).map(esc).join(' · ') || '<span class="ph">Phone · Email · City · LinkedIn</span>';
       pv.innerHTML = `<div class="hd">${name}<div class="ct">${contact}</div></div>${ORDER[f].map((k) => sec(TITLES[k], body[k]())).join('')}`;
     }
     const w = $('rb-paper').clientWidth;
