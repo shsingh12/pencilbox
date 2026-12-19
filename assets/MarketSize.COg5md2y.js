@@ -1,0 +1,22 @@
+import{r as k}from"./store.ByKteGK8.js";import"./analytics.BWc4yZji.js";const a=t=>document.getElementById(t);let w="top",F=!0;const r=t=>Math.max(0,+a(t).value||0),d=t=>t>=1e12?`₹${(t/1e12).toLocaleString("en-IN",{maximumFractionDigits:2})} lakh crore`:t>=1e7?`₹${Math.round(t/1e7).toLocaleString("en-IN")} crore`:t>=1e5?`₹${(t/1e5).toLocaleString("en-IN",{maximumFractionDigits:1})} lakh`:"₹"+Math.round(t).toLocaleString("en-IN"),$=t=>t>=1e7?(t/1e7).toLocaleString("en-IN",{maximumFractionDigits:2})+" crore":t>=1e5?(t/1e5).toLocaleString("en-IN",{maximumFractionDigits:1})+" lakh":Math.round(t).toLocaleString("en-IN"),x=t=>{const s=+a("ms-usd").value;if(!(s>0))return"";const e=t/s;return` ≈ $${e>=1e9?(e/1e9).toFixed(2)+"B":e>=1e6?(e/1e6).toFixed(1)+"M":Math.round(e).toLocaleString("en-US")}`};function b(){const t=a("ms-out"),s=a("ms-what").value.trim()||"this market";let e=0,n=0,i=0,c=0,l=0,u=0,S=[];if(w==="top"){const o=r("ms-pop"),A=r("ms-need")/100,y=r("ms-spend"),p=Math.min(1,r("ms-sam")/100),M=Math.min(1,r("ms-som")/100);c=o*A,l=c*p,u=l*M,e=c*y,n=e*p,i=n*M,S=[`TAM: ${$(o)} × ${r("ms-need")}% with the need × ₹${y.toLocaleString("en-IN")} a year`,`SAM: ${r("ms-sam")}% of TAM we can serve`,`SOM: ${r("ms-som")}% of SAM we can win`]}else{const o=r("ms-price")*r("ms-freq");c=r("ms-tamc"),l=Math.min(c,r("ms-samc")),u=Math.min(l,r("ms-somc")),e=c*o,n=l*o,i=u*o,S=[`Each customer spends ₹${r("ms-price").toLocaleString("en-IN")} × ${r("ms-freq")} times a year = ₹${o.toLocaleString("en-IN")}`,`TAM: ${$(c)} possible customers`,`SAM: ${$(l)} customers we can reach`,`SOM: ${$(u)} customers we expect to win`]}if(!(e>0)){t.innerHTML='<p style="font-weight:800">Fill in the numbers to see your market size.</p>';return}const m=150,f=Math.max(18,m*Math.sqrt(n/e)),h=Math.max(8,m*Math.sqrt(i/e)),E=`<svg viewBox="0 0 400 320" role="img" aria-label="TAM ${d(e)}, SAM ${d(n)}, SOM ${d(i)}">
+      <circle cx="200" cy="160" r="${m}" fill="#DDE0FF"/><circle cx="200" cy="${160+m-f}" r="${f}" fill="#A9AEFF"/><circle cx="200" cy="${160+m-h}" r="${h}" fill="#4A50D6"/>
+      <text x="200" y="${160-m+26}" text-anchor="middle" font-weight="800" font-size="15" fill="#1E1F4B">TAM</text>
+      ${f-h>30?`<text x="200" y="${160+m-2*f+22}" text-anchor="middle" font-weight="800" font-size="13" fill="#1E1F4B">SAM</text>`:""}
+      ${h>18?`<text x="200" y="${160+m-h+5}" text-anchor="middle" font-weight="800" font-size="12" fill="#fff">SOM</text>`:""}</svg>`,g=(o,A,y,p,M,T)=>`<div class="ms-row" style="--c:${o}"><em>${A}</em><b>${d(p)}<small style="font:700 13px var(--body);color:var(--ink-muted)">${x(p)}</small></b><span>${y} · ${$(M)} customers${T}</span></div>`,v=`Market size: ${s}
+
+• TAM ${d(e)} a year${x(e)}
+• SAM ${d(n)}${x(n)}
+• SOM ${d(i)}${x(i)}
+
+How we got here:
+${S.map(o=>"– "+o).join(`
+`)}`;t.innerHTML=`<div class="ms-viz">${E}</div>
+      <div class="ms-rows">
+        ${g("#DDE0FF","TAM","Total market: everyone who could buy",e,c,"")}
+        ${g("#A9AEFF","SAM","The part you can actually serve",n,l,` · ${(n/e*100).toFixed(1)}% of TAM`)}
+        ${g("#4A50D6","SOM","What you can realistically win",i,u,` · ${(i/e*100).toFixed(2)}% of TAM`)}
+      </div>
+      <h3 style="font-size:15px">For your pitch deck</h3>
+      <div class="ms-pitch" id="ms-pitch"></div>
+      <button class="btn small" type="button" id="ms-copy" style="justify-self:start">Copy</button>
+      <p class="tx-note">Investors trust bottom-up numbers more. Write down where each number comes from (Census, industry report, your own survey).</p>`,a("ms-pitch").textContent=v,a("ms-copy").addEventListener("click",async()=>{const o=a("ms-copy");try{await navigator.clipboard.writeText(v),o.textContent="Copied ✓"}catch{o.textContent="Select text to copy"}setTimeout(()=>o.textContent="Copy",1500)}),F||(k("market-size-calculator"),F=!0)}const L={top:"Top-down: start from the whole market and narrow it down. Quick, good for a first estimate.",bottom:"Bottom-up: start from your price and real customers you can reach. More believable to investors."};document.querySelectorAll("[data-mm]").forEach(t=>t.addEventListener("click",()=>{w=t.dataset.mm,document.querySelectorAll("[data-mm]").forEach(s=>s.setAttribute("aria-selected",String(s===t))),document.querySelectorAll("[data-m]").forEach(s=>s.hidden=s.dataset.m!==w),a("ms-help").textContent=L[w],b()}));document.querySelectorAll(".tx-in input").forEach(t=>t.addEventListener("input",b));a("ms-help").textContent=L.top;b();F=!1;

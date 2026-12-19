@@ -1,0 +1,1 @@
+const s=()=>typeof globalThis.VideoEncoder=="function"&&typeof globalThis.VideoDecoder=="function",n=c=>{const o=Math.max(0,c),t=Math.floor(o/60),e=o-t*60;return`${t}:${e.toFixed(1).padStart(4,"0")}`};export{n as c,s};
