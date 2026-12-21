@@ -479,7 +479,7 @@ export const CONTENT: Record<string, Content> = {
     ],
   },
   'assignment-cover-page-maker': {
-    tagline: 'Make a neat front page for your assignment, practical file or project in a minute.',
+    tagline: 'Front page in 7 formats, plus certificate, acknowledgement and index pages. In English or Hindi.',
     privacy: 'Runs on your device. Nothing you type is sent anywhere.',
     steps: ['Fill in college, subject and your details', 'Pick a style and colour', 'Download the PDF and print'],
     faq: [
