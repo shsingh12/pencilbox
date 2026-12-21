@@ -1,13 +1,14 @@
 ---
 import { PRESETS } from '../../data/exam-presets';
+const { exam: pick = '' } = Astro.props as { exam?: string };
 const exams = [...new Set(PRESETS.map((p) => p.exam))];
 ---
 <style>@media(max-width:560px){.ep-pick{grid-template-columns:1fr!important}}</style>
-<section class="work plate" aria-label="Exam photo and signature resizer">
+<section class="work plate" aria-label="Exam photo and signature resizer" data-exam={pick}>
   <div class="im-grid">
     <div class="im-row">
       <div class="im-2 ep-pick">
-        <label>Exam<select class="field" id="ep-exam">{exams.map((e) => <option>{e}</option>)}<option>Custom</option></select></label>
+        <label>Exam<select class="field" id="ep-exam">{exams.map((e) => <option selected={e === pick}>{e}</option>)}<option>Custom</option></select></label>
         <label>What to upload<select class="field" id="ep-doc"></select></label>
       </div>
       <div class="im-4">
@@ -119,5 +120,7 @@ const exams = [...new Set(PRESETS.map((p) => p.exam))];
       if (!(await saveFile(name, fit.blob))) say('Download was cancelled. Tap the download button.', true);
     }
   });
+  const want = document.querySelector<HTMLElement>('[data-exam]')?.dataset.exam;
+  if (want && P.some((p) => p.exam === want)) exam.value = want;
   fillDocs();
 </script>

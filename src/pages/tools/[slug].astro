@@ -109,12 +109,17 @@ import VideoTool from '../../components/tools/VideoTool.astro';
 import { siteTools, iconFor, LIVE, GROUPS, inGroup, byPriority, type Tool } from '../../data/site';
 import { contentFor } from '../../data/content';
 
+import { EXAM_PAGES, type ExamPage } from '../../data/exam-pages';
 export function getStaticPaths() {
-  return siteTools.map((t) => ({ params: { slug: t.slug }, props: { tool: t } }));
+  const base = siteTools.find((t) => t.slug === 'exam-form-photo-and-signature-resizer')!;
+  return [...siteTools.map((t) => ({ params: { slug: t.slug }, props: { tool: t } })),
+    ...EXAM_PAGES.map((e) => ({ params: { slug: e.slug }, props: { tool: base, page: e } }))];
 }
-const { tool } = Astro.props as { tool: Tool };
+const { tool, page } = Astro.props as { tool: Tool; page?: ExamPage };
+const slug = page ? page.slug : tool.slug, short = page ? page.short : tool.short;
+const examLinks = tool.slug === 'exam-form-photo-and-signature-resizer' ? EXAM_PAGES.filter((e) => e.slug !== slug) : [];
 const live = LIVE.has(tool.slug);
-const c = contentFor(tool);
+const c = page ? page.content : contentFor(tool);
 const group = GROUPS.find((g) => g.name === tool.group)!;
 const WORK: Record<string, any> = {
   'merge-pdf': MergePdf, 'attendance-calculator-75-rule': Attendance, 'word-counter': WordCounter,
@@ -140,10 +145,10 @@ const related = siteTools
   .filter((t) => t.slug !== tool.slug && LIVE.has(t.slug) && (t.cat === tool.cat || inGroup(t, tool.group)))
   .sort((a, b) => (+LIVE.has(b.slug) - +LIVE.has(a.slug)) || (+(b.cat === tool.cat) - +(a.cat === tool.cat)) || byPriority(a, b))
   .slice(0, 4);
-const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : `${tool.short} | Pencil Box`;
+const title = live ? `${short} — free online, no sign-up | Pencil Box` : `${short} | Pencil Box`;
 ---
-<Base title={title} description={c.tagline} root="../" path={`tools/${tool.slug}.html`} noindex={!live} jsonld={live ? [
-  { '@context': 'https://schema.org', '@type': 'WebApplication', name: tool.short, url: `https://pencilbox.online/tools/${tool.slug}.html`, description: c.tagline,
+<Base title={title} description={c.tagline} root="../" path={`tools/${slug}.html`} noindex={!live} jsonld={live ? [
+  { '@context': 'https://schema.org', '@type': 'WebApplication', name: short, url: `https://pencilbox.online/tools/${slug}.html`, description: c.tagline,
     applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any (works in the browser)', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' } },
   ...(c.faq.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: c.faq.map((f: any) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
 ] : []}>
@@ -192,6 +197,8 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
       summary{font-weight:800;cursor:pointer;min-height:32px;display:flex;align-items:center}
       details p{margin-top:6px;color:var(--ink-muted);font-weight:700}
       .feedback{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin-top:28px;font-weight:800}
+      .exlinks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:16px;font-weight:800}
+      .exlinks .chip{min-height:38px;text-decoration:none}
       .rel{margin-top:40px}
       .rel .plate{padding:20px}
       @media(min-width:431px){.rel .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -200,19 +207,19 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
     <nav class="crumbs" aria-label="Breadcrumb">
       <a href="../index.html">Home</a><span aria-hidden="true">›</span>
       <a href={`../all-tools.html#${group.id}`}>{group.name}</a><span aria-hidden="true" class="crumb-last">›</span>
-      <span aria-current="page">{tool.short}</span>
+      <span aria-current="page">{short}</span>
     </nav>
 
     <div class="thead">
       <img src={`../${iconFor(tool)}`} alt="" width="76" height="76" />
-      <div><h1 style="font-size:clamp(30px,5vw,44px)">{tool.short}</h1><p>{c.tagline}</p></div>
+      <div><h1 style="font-size:clamp(30px,5vw,44px)">{short}</h1><p>{c.tagline}</p></div>
       <div class="tactions">
         <button class="chip pin" type="button" id="pin" aria-pressed="false" data-slug={tool.slug} title="Pin to home">☆ Pin to home</button>
         <button class="chip" type="button" id="share" title="Share this tool" data-files={live && (tool.type === 'File in, file out' || tool.type === 'Maker') ? '1' : undefined} data-results={live && tool.type === 'Calculator' && tool.slug !== 'scientific-calculator' ? tool.short : undefined}>Share</button>
       </div>
     </div>
 
-    {live ? <Work slug={tool.slug} /> : (
+    {live ? <Work slug={tool.slug} exam={page?.exam} /> : (
       <section class="plate soon">
         <img src={`../${iconFor(tool)}`} alt="" width="96" height="96" />
         <h2>This tool is being built</h2>
@@ -221,6 +228,14 @@ const title = live ? `${tool.short} — free online, no sign-up | Pencil Box` : 
       </section>
     )}
     {live && c.privacy && <p class="privacy"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>{c.privacy}</p>}
+
+    {examLinks.length > 0 && (
+      <nav class="exlinks" aria-label="Pages for each exam">
+        <span>{page ? 'Other exams:' : 'Made for your exam:'}</span>
+        {page && <a class="chip" href="exam-form-photo-and-signature-resizer.html">All exams</a>}
+        {examLinks.map((e) => <a class="chip" href={`${e.slug}.html`}>{e.exam}</a>)}
+      </nav>
+    )}
 
     <div class="info">
       <section class="plate" aria-labelledby="how-h">
