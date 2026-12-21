@@ -479,7 +479,7 @@ export const CONTENT: Record<string, Content> = {
     ],
   },
   'assignment-cover-page-maker': {
-    tagline: 'Front page in 7 formats, plus certificate, acknowledgement and index pages. In English or Hindi.',
+    tagline: 'Front page in 11 designs and 12 colours, plus certificate, acknowledgement and index pages. In English or Hindi.',
     privacy: 'Runs on your device. Nothing you type is sent anywhere.',
     steps: ['Fill in college, subject and your details', 'Pick a style and colour', 'Download the PDF and print'],
     faq: [
