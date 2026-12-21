@@ -189,7 +189,7 @@ button.tile{border:0;background:none;font:inherit;color:inherit;cursor:default;w
 .work button[data-up],.work button[data-down]{min-width:44px;min-height:44px}
 /* Phones: send a finished file straight to WhatsApp, Instagram and other apps. */
 .sharebar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;width:100%}
-.sharebar .btn{min-height:44px;background:#E7F8EC;color:#14532D}
+.sharebar .btn{min-height:44px;background:#E7F8EC;color:#14532D;text-decoration:none}
 @media print{.sharebar{display:none!important}}
 
 /* "Use it like an app" how-to sheet */

@@ -11,27 +11,35 @@ const TYPES: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   csv: 'text/csv', txt: 'text/plain', mp4: 'video/mp4', webm: 'video/webm', vcf: 'text/vcard' };
 
-/** On phones that can share files, put a "send to apps" button by the button that made the file. */
+/** After a download: a button to send this tool's link to a WhatsApp group, and on phones that can share files,
+ *  a button to send the file itself. Shown by the button that made the file. */
 function offerShare(filename: string, data: Blob) {
   const ext = filename.split('.').pop()!.toLowerCase();
-  let file: File;
-  try { file = new File([data], filename, { type: data.type || TYPES[ext] || 'application/octet-stream' }); } catch { return; }
-  if (!navigator.canShare?.({ files: [file] })) return; // most computers: nothing to show
-  const anchor = lastBtn?.closest('.work') ? lastBtn : null;
+  let file: File | null = null;
+  try { file = new File([data], filename, { type: data.type || TYPES[ext] || 'application/octet-stream' }); } catch { /* old browser */ }
+  const canFile = !!file && !!navigator.canShare?.({ files: [file] });
   const work = document.querySelector('.work');
+  if (!work) return;
+  const anchor = lastBtn?.closest('.work') ? lastBtn : null;
   document.querySelectorAll('.sharebar').forEach((b) => b.remove());
   const bar = document.createElement('div');
   bar.className = 'sharebar';
-  bar.innerHTML = '<button class="btn ghost small" type="button">📤 Send to WhatsApp, Instagram…</button>';
-  bar.querySelector('button')!.addEventListener('click', async () => {
-    try { await navigator.share({ files: [file], title: filename }); track('file_shared', { file_type: ext }); }
+  const name = (document.querySelector('h1')?.textContent || 'Pencil Box').trim();
+  const page = location.href.split(/[?#]/)[0];
+  const link = `${page}?utm_source=whatsapp&utm_medium=share&utm_campaign=after_download`;
+  const text = `${name}: free, no login, files stay on your phone 👉 ${link}`;
+  bar.innerHTML = `<a class="btn ghost small wa" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">💬 Send to class group</a>`
+    + (canFile ? '<button class="btn ghost small" type="button">📤 Send the file</button>' : '');
+  bar.querySelector('.wa')!.addEventListener('click', () => track('tool_link_shared', { channel: 'whatsapp' }));
+  bar.querySelector('button')?.addEventListener('click', async () => {
+    try { await navigator.share({ files: [file!], title: filename }); track('file_shared', { file_type: ext }); }
     catch { /* closed the share sheet */ }
   });
   const done = [...document.querySelectorAll<HTMLElement>('.work .done')].find((d) => d.offsetParent);
   // Best spot: the "Done" box with the result; else beside the button that made the file.
   if (done) done.append(bar);
   else if (anchor && anchor.offsetParent) anchor.insertAdjacentElement('afterend', bar);
-  else work?.append(bar);
+  else work.append(bar);
 }
 
 export async function saveFile(filename: string, data: Blob): Promise<boolean> {
