@@ -11,13 +11,13 @@
     "attendance-calculator-75-rule"
   ],
   "new": [
+    "aadhaar-masking",
     "csv-studio",
     "business-card-maker",
     "journal-entry-and-trial-balance-helper",
     "expense-splitter",
     "percentile-calculator",
     "cover-letter-builder",
-    "working-days-calculator",
-    "quadratic-equation-solver"
+    "working-days-calculator"
   ]
 }

@@ -318,6 +318,18 @@ export const CONTENT: Record<string, Content> = {
       { q: 'Can it convert iPhone HEIC photos?', a: 'Not yet. Share them as JPG, or set Camera › Formats to “Most Compatible”.' },
     ],
   },
+  'aadhaar-masking': {
+    tagline: 'Hide the first 8 digits of your Aadhaar number before you share a copy for KYC, hostels or job forms.',
+    privacy: 'Runs on your device. Your Aadhaar is never uploaded.',
+    steps: ['Add an Aadhaar photo or e-Aadhaar PDF', 'Check the black box over the first 8 digits', 'Download the masked JPG or PDF'],
+    faq: [
+      { q: 'Is a masked Aadhaar valid?', a: 'UIDAI itself offers a masked Aadhaar that shows only the last 4 digits, and asks people to share that where the full number isn’t needed. Some offices still ask for the full number (for example for a bank account or SIM). If they insist, use the original.' },
+      { q: 'Does it work with the e-Aadhaar PDF?', a: 'Yes. Type the PDF password (first 4 letters of your name in CAPITALS + birth year, like RAHU1998). The masked PDF you download has no password, so keep it safe.' },
+      { q: 'It missed the number. What now?', a: 'Tap ✏️ Add a box and drag over the first 8 digits. Blurry, tilted or very dark photos are harder to read. The number is often printed 2–3 times on e-Aadhaar, so check every copy.' },
+      { q: 'Can someone remove the black box later?', a: 'No. The file is rebuilt from the picture with the box painted in, so the hidden digits aren’t inside the file at all. This is safer than drawing a box in a PDF editor.' },
+      { q: 'What about the QR code?', a: 'The QR code on newer Aadhaar shows only the last 4 digits of the number, but it holds your name, address and photo. If you don’t want to share those, cover it with ✏️ Add a box.' },
+    ],
+  },
   'image-cropper': {
     tagline: 'Crop a photo to any shape, from square posts to wide banners.',
     privacy: 'Runs on your device. Your files are never uploaded.',

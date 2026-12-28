@@ -1,0 +1,224 @@
+<section class="work plate" aria-label="Aadhaar masking">
+  <style is:global>
+    .am-pages{display:grid;gap:14px}
+    .am-pages figure{margin:0;display:grid;gap:4px}
+    .am-pages canvas{width:100%;height:auto;border-radius:12px;box-shadow:0 2px 10px rgba(30,27,75,.18);background:#fff;cursor:pointer}
+    .am-pages.draw canvas{touch-action:none;cursor:crosshair;outline:3px dashed var(--sun);outline-offset:2px}
+    .am-pages figcaption{font-size:13px;font-weight:800;color:var(--ink-muted)}
+    .am-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .am-bar .chip[aria-pressed=true]{background:var(--sun)}
+  </style>
+  <div class="im-grid">
+    <div class="im-row">
+      <label class="im-drop" id="am-drop" for="am-in"><img src="../icons/cat-files-qr-and-privacy.svg" alt="" width="56" height="56" /><b>Add your Aadhaar</b><span class="muted">Photo (JPG, PNG, WebP) or e-Aadhaar PDF</span></label>
+      <input id="am-in" class="sr" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" />
+      <div id="am-pw" hidden>
+        <label style="display:grid;gap:4px;font-weight:800">PDF password
+          <input class="field" id="am-pass" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. RAHU1998" />
+        </label>
+        <p class="im-tip">e-Aadhaar’s password is the first 4 letters of your name in CAPITALS plus your birth year. Rahul Kumar, born 1998 → <b>RAHU1998</b>.</p>
+        <button class="btn" type="button" id="am-open">Open PDF</button>
+      </div>
+      <div class="cp-prog" id="am-prog" hidden><i id="am-pi"></i></div>
+      <p class="im-msg" id="am-msg" role="status"></p>
+      <p class="im-tip">We look for the 12-digit Aadhaar number and cover the first 8 digits, so only the last 4 show, like UIDAI’s masked Aadhaar. The first run downloads the reader (about 6 MB), once.</p>
+    </div>
+    <div class="im-row">
+      <div id="am-stage" hidden style="display:grid;gap:12px">
+        <div class="am-bar">
+          <button class="chip" type="button" id="am-draw" aria-pressed="false">✏️ Add a box</button>
+          <button class="chip" type="button" id="am-undo" disabled>↶ Undo</button>
+          <span class="muted" style="font-size:13px;font-weight:700">Tap a box to remove it.</span>
+        </div>
+        <div class="am-pages" id="am-pages"></div>
+        <button class="btn go" type="button" id="am-go">Download masked copy</button>
+        <p class="muted" id="am-out" style="font-weight:700"></p>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+  import { ocrLib, pdfJs, pdfLib, warm } from '../../scripts/lazy';
+  import { loadImage } from '../../scripts/imaging';
+  import { saveFile, prettySize } from '../../scripts/download';
+  import { recordUse } from '../../scripts/store';
+  import { track } from '../../scripts/analytics';
+  import { findAadhaar, scaleBoxes, paint, type Box } from '../../scripts/aadhaar';
+
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const msg = $('am-msg');
+  const say = (t: string, err = false) => { msg.textContent = t; msg.className = 'im-msg' + (err ? ' err' : ''); };
+  const prog = (p: number) => { $('am-prog').hidden = p < 0; $('am-pi').style.width = `${Math.round(Math.max(0, p) * 100)}%`; };
+
+  /** One picture to mask: a photo, or one rendered PDF page (with its size in PDF points). */
+  interface Page { src: HTMLCanvasElement; boxes: Box[]; view: HTMLCanvasElement; pt?: [number, number] }
+  let pages: Page[] = [], file: File | null = null, isPdf = false, pdfData: Uint8Array | null = null, busy = false;
+  const history: { page: Page; box: Box; removed: boolean }[] = [];
+  const base = () => (file?.name || 'aadhaar').replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'aadhaar';
+
+  function draw(p: Page, live?: Box) {
+    const g = p.view.getContext('2d')!;
+    g.drawImage(p.src, 0, 0);
+    paint(g, live ? [...p.boxes, live] : p.boxes);
+  }
+  function show() {
+    const wrap = $('am-pages'); wrap.innerHTML = '';
+    pages.forEach((p, i) => {
+      const fig = document.createElement('figure');
+      p.view.width = p.src.width; p.view.height = p.src.height;
+      p.view.setAttribute('aria-label', `Page ${i + 1} preview. Black boxes hide the digits.`);
+      fig.appendChild(p.view);
+      if (pages.length > 1) { const c = document.createElement('figcaption'); c.textContent = `Page ${i + 1}`; fig.appendChild(c); }
+      wrap.appendChild(fig); draw(p); hook(p);
+    });
+    $('am-stage').hidden = false;
+  }
+  const drawing = () => $('am-draw').getAttribute('aria-pressed') === 'true';
+  const setDrawing = (on: boolean) => { $('am-draw').setAttribute('aria-pressed', String(on)); $('am-pages').classList.toggle('draw', on); };
+  $('am-draw').addEventListener('click', () => setDrawing(!drawing()));
+  $('am-undo').addEventListener('click', () => {
+    const h = history.pop(); if (!h) return;
+    if (h.removed) h.page.boxes.push(h.box); else h.page.boxes = h.page.boxes.filter((b) => b !== h.box);
+    draw(h.page); $<HTMLButtonElement>('am-undo').disabled = !history.length;
+  });
+
+  /** Drag to add a box (in draw mode); a plain tap on a box removes it. */
+  function hook(p: Page) {
+    const c = p.view;
+    const at = (e: PointerEvent) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * (c.width / r.width), (e.clientY - r.top) * (c.height / r.height)]; };
+    let start: number[] | null = null, live: Box | undefined;
+    c.addEventListener('pointerdown', (e) => {
+      if (!drawing()) return;
+      e.preventDefault(); c.setPointerCapture(e.pointerId); start = at(e); live = undefined;
+    });
+    c.addEventListener('pointermove', (e) => {
+      if (!start) return;
+      const [x, y] = at(e);
+      live = { x: Math.min(x, start[0]), y: Math.min(y, start[1]), w: Math.abs(x - start[0]), h: Math.abs(y - start[1]) };
+      draw(p, live);
+    });
+    const end = () => {
+      const min = Math.max(6, c.width / 120);
+      if (start && live && live.w > min && live.h > min) { p.boxes.push(live); history.push({ page: p, box: live, removed: false }); $<HTMLButtonElement>('am-undo').disabled = false; }
+      start = null; live = undefined; draw(p);
+    };
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+    c.addEventListener('click', (e) => {
+      if (drawing()) return;
+      const [x, y] = at(e as PointerEvent);
+      const hit = [...p.boxes].reverse().find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+      if (!hit) return;
+      p.boxes = p.boxes.filter((b) => b !== hit); history.push({ page: p, box: hit, removed: true });
+      $<HTMLButtonElement>('am-undo').disabled = false; draw(p);
+      say('Box removed. Tap ↶ Undo to bring it back.');
+    });
+  }
+
+  const canvasOf = (img: CanvasImageSource, w: number, h: number) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h); return c;
+  };
+
+  /** Read each page (on a copy at most 2000 px wide, which is faster and reads just as well) and cover what we find. */
+  async function detect() {
+    let found = 0;
+    const ocr = await ocrLib();
+    for (const [i, p] of pages.entries()) {
+      const k = Math.max(1, p.src.width / 2000), small = k > 1 ? canvasOf(p.src, Math.round(p.src.width / k), Math.round(p.src.height / k)) : p.src;
+      const words = await ocr.recogniseWords(small, (pr, what) => { say(`${what}${pages.length > 1 ? ` (page ${i + 1} of ${pages.length})` : ''}`); prog((i + pr) / pages.length); });
+      const boxes = scaleBoxes(findAadhaar(words), k);
+      p.boxes.push(...boxes); found += boxes.length; draw(p);
+    }
+    return found;
+  }
+
+  async function openPdf(password?: string) {
+    const pdfjs = await pdfJs();
+    let doc: any;
+    try { doc = await pdfjs.getDocument({ data: pdfData!.slice(), password }).promise; }
+    catch (e) {
+      if ((e as { name?: string })?.name === 'PasswordException') {
+        $('am-pw').hidden = false; $<HTMLInputElement>('am-pass').focus();
+        return say(password ? 'That password didn’t work. Check the 4 letters are in CAPITALS.' : 'This e-Aadhaar PDF is locked. Type its password below.', !!password), null;
+      }
+      throw e;
+    }
+    $('am-pw').hidden = true;
+    const out: Page[] = [];
+    for (let n = 1; n <= Math.min(doc.numPages, 10); n++) {
+      const page = await doc.getPage(n), v1 = page.getViewport({ scale: 1 });
+      const v = page.getViewport({ scale: Math.min(2.5, Math.sqrt(20e6 / (v1.width * v1.height))) }); // ~180 DPI, under 20 MP
+      const c = document.createElement('canvas'); c.width = Math.ceil(v.width); c.height = Math.ceil(v.height);
+      const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: v }).promise; page.cleanup();
+      out.push({ src: c, boxes: [], view: document.createElement('canvas'), pt: [v1.width, v1.height] });
+    }
+    if (doc.numPages > 10) say('Only the first 10 pages are used.');
+    return out;
+  }
+
+  async function run(password?: string) {
+    if (busy || !file) return;
+    busy = true; $('am-out').textContent = '';
+    try {
+      prog(0);
+      if (isPdf) { const ps = await openPdf(password); if (!ps) return; pages = ps; }
+      else {
+        const img = await loadImage(file);
+        // Phone photos can be huge; 3000 px on the long side is plenty to read and to print.
+        const k = Math.min(1, 3000 / Math.max(img.naturalWidth, img.naturalHeight));
+        pages = [{ src: canvasOf(img, Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k)), boxes: [], view: document.createElement('canvas') }];
+      }
+      history.length = 0; $<HTMLButtonElement>('am-undo').disabled = true;
+      show(); setDrawing(false);
+      const found = await detect();
+      track('aadhaar_auto', { result: found ? 'found' : 'none', pages: pages.length });
+      if (found) say(`Covered ${found === 1 ? 'the Aadhaar number' : `${found} Aadhaar numbers`}. Check every page, then download. Use ✏️ Add a box to hide anything else, like the QR code.`);
+      else { setDrawing(true); say('Couldn’t find the number by itself. Drag a box over the first 8 digits on each copy of the number.'); }
+    } catch (e) {
+      say(/load|fetch|network/i.test(String((e as Error)?.message)) ? 'Couldn’t load the reader. Check your internet and try again, or drag boxes yourself.' : 'Can’t read this file. Try a clearer photo or the original PDF.', true);
+      if (pages.length) { show(); setDrawing(true); }
+    } finally { prog(-1); busy = false; }
+  }
+
+  async function pick(f?: File) {
+    if (!f) return;
+    const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+    if (!pdf && !/^image\/(jpeg|png|webp)$/.test(f.type)) return say('Choose a JPG, PNG, WebP or PDF file.', true);
+    file = f; isPdf = pdf; pages = []; $('am-stage').hidden = true; $('am-pw').hidden = true; say('');
+    pdfData = pdf ? new Uint8Array(await f.arrayBuffer()) : null;
+    run();
+  }
+  $('am-open').addEventListener('click', () => { const v = $<HTMLInputElement>('am-pass').value.trim(); if (v) run(v); });
+  $('am-pass').addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') $('am-open').click(); });
+  const inp = $<HTMLInputElement>('am-in'); inp.addEventListener('change', () => { pick(inp.files?.[0]); inp.value = ''; });
+  const drop = $('am-drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); pick((e as DragEvent).dataTransfer?.files?.[0]); });
+
+  // The saved file is rebuilt from pixels only: no text layer, so nothing hidden under a box can be copied out.
+  const jpeg = (p: Page) => { const c = canvasOf(p.src, p.src.width, p.src.height); paint(c.getContext('2d')!, p.boxes); return new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/jpeg', 0.9)); };
+  $('am-go').addEventListener('click', async () => {
+    if (!pages.length || busy) return;
+    if (!pages.some((p) => p.boxes.length)) return say('Nothing is covered yet. Use ✏️ Add a box first.', true);
+    const go = $<HTMLButtonElement>('am-go'); go.disabled = true;
+    try {
+      let out: Blob, name: string;
+      if (isPdf) {
+        const pdf = await (await pdfLib()).PDFDocument.create();
+        for (const p of pages) {
+          const img = await pdf.embedJpg(await (await jpeg(p)).arrayBuffer());
+          const [w, h] = p.pt!; pdf.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
+        }
+        out = new Blob([await pdf.save()], { type: 'application/pdf' }); name = `${base()}-masked.pdf`;
+      } else { out = await jpeg(pages[0]); name = `${base()}-masked.jpg`; }
+      recordUse('aadhaar-masking');
+      $('am-out').textContent = `${name} · ${prettySize(out.size)}${isPdf ? ' · no password, so keep it safe' : ''}`;
+      if (!(await saveFile(name, out))) say('Download was cancelled.', true);
+      else say('Done. Open the file and check that only the last 4 digits show.');
+    } catch { say('Couldn’t make the file. Try again.', true); }
+    finally { go.disabled = false; }
+  });
+  warm(pdfJs, ocrLib);
+</script>

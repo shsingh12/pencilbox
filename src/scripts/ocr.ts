@@ -37,7 +37,7 @@ function lang(code: 'eng' | 'hin') {
 }
 
 let worker: Worker | null = null, loadedFor = '';
-export async function recognise(img: HTMLCanvasElement | Blob, langs: ('eng' | 'hin')[], onProgress?: (p: number, what: string) => void): Promise<string> {
+async function ready(langs: ('eng' | 'hin')[], onProgress?: (p: number, what: string) => void): Promise<Worker> {
   const key = langs.join('+');
   onProgress?.(0, 'Getting the reader ready…');
   await Promise.all(langs.map(lang));
@@ -49,6 +49,17 @@ export async function recognise(img: HTMLCanvasElement | Blob, langs: ('eng' | '
     });
     loadedFor = key;
   }
-  const { data } = await worker.recognize(img);
+  return worker;
+}
+export async function recognise(img: HTMLCanvasElement | Blob, langs: ('eng' | 'hin')[], onProgress?: (p: number, what: string) => void): Promise<string> {
+  const { data } = await (await ready(langs, onProgress)).recognize(img);
   return data.text.replace(/\n{3,}/g, '\n\n').trim();
+}
+export interface Word { text: string; x0: number; y0: number; x1: number; y1: number; line: number }
+/** Every word Tesseract read, with its box in image pixels and a line number (words on one line share it). */
+export async function recogniseWords(img: HTMLCanvasElement | Blob, onProgress?: (p: number, what: string) => void): Promise<Word[]> {
+  const { data } = await (await ready(['eng'], onProgress)).recognize(img);
+  const out: Word[] = [];
+  (data.lines || []).forEach((l, line) => l.words.forEach((w) => out.push({ text: w.text, ...w.bbox, line })));
+  return out;
 }

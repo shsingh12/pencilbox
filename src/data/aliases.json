@@ -24,10 +24,13 @@
     "emi": ["kist", "ईएमआई", "किस्त"],
     "interest": ["byaj", "ब्याज"],
     "typing": ["type", "टाइपिंग"],
-    "hindi": ["हिंदी", "हिन्दी"]
+    "hindi": ["हिंदी", "हिन्दी"],
+    "aadhaar": ["aadhar", "adhar", "adhaar", "aadhr", "aadar", "uidai", "आधार"],
+    "mask": ["masked", "masking", "chupao", "chhupao", "chupana", "chhupana", "chhipao", "chipao", "छुपाओ", "छिपाओ", "छुपाएं"]
   },
 
   "tools": {
+    "aadhaar-masking": ["masked aadhaar", "aadhaar mask", "hide aadhaar number", "aadhaar number chupao", "aadhaar ke number chhupao", "aadhaar card blur", "aadhaar redact", "first 8 digits hide", "xxxx xxxx aadhaar", "aadhaar kyc copy safe", "आधार नंबर छुपाओ"],
     "merge-pdf": ["combine pdf", "join pdf files", "pdf ko jod do", "pdf milao", "multiple pdf into one", "ek pdf banao", "pdf joiner", "combine documents", "पीडीएफ जोड़ें"],
     "split-pdf": ["pdf alag karo", "extract pages from pdf", "pdf se page nikalo", "pdf todo", "separate pdf pages", "pdf page alag"],
     "compress-pdf": ["pdf size kam karo", "reduce pdf size", "pdf chhota karo", "shrink pdf", "pdf compressor", "pdf kb kam", "पीडीएफ छोटा करें"],

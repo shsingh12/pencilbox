@@ -140,6 +140,20 @@
   "icon": "qr"
  },
  {
+  "name": "Aadhaar Masking (hide first 8 digits)",
+  "short": "Aadhaar Masking",
+  "slug": "aadhaar-masking",
+  "group": "Everyone",
+  "also": [
+   "Others"
+  ],
+  "cat": "Files, QR & Privacy",
+  "status": "New",
+  "pr": "P0",
+  "type": "File in, file out",
+  "icon": null
+ },
+ {
   "name": "ZIP Creator",
   "short": "ZIP Creator",
   "slug": "zip-creator",
