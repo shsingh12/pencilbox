@@ -83,13 +83,19 @@ export function initAnalytics() {
   });
   const tool = toolSlug();
   if (!tool) return;
-  // A tool showing an error message (only the fact that it happened, not the message)
+  // A tool showing an error message (only the fact that it happened, not the message).
+  // Tools show errors in different ways: an .im-msg / .msg / .cp-msg line that gets the 'err' class,
+  // or a new <p class="err"> / <p class="mt-err"> put into the result box. Any such element with some text counts.
+  const isErr = (n: Node | null): boolean => {
+    const el = n as HTMLElement | null;
+    return !!el && el.nodeType === 1 && (!!el.classList?.contains('err') || !!el.classList?.contains('mt-err')) && !!el.textContent?.trim();
+  };
+  const report = () => { if (!sent.has('err:' + tool)) { sent.add('err:' + tool); track('tool_error', { tool_name: tool }); } };
   new MutationObserver((ms) => {
     for (const m of ms) {
-      const el = m.target as HTMLElement;
-      if (el.classList?.contains('im-msg') && el.classList.contains('err') && el.textContent?.trim()) {
-        if (!sent.has('err:' + tool)) { sent.add('err:' + tool); track('tool_error', { tool_name: tool }); }
+      if (m.type === 'attributes' ? isErr(m.target) : isErr(m.target) || [...m.addedNodes].some((n) => isErr(n) || (n.nodeType === 1 && [...(n as Element).querySelectorAll('.err, .mt-err')].some(isErr)))) {
+        report(); return;
       }
     }
-  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  }).observe(document.querySelector('main') || document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
 }
