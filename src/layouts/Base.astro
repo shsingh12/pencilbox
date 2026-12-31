@@ -123,17 +123,17 @@ const canonical = SITE + path;
   <footer>
     <div class="wrap">
       <div class="cols">
-        <div><a class="brand" href={`${root}index.html`}><img src={`${root}logo-mark.svg`} alt="" width="40" height="40" />pencil box</a><p class="muted" style="color:var(--ink);margin-top:8px">The pencil box you never outgrow.</p></div>
+        <div><a class="brand" href={`${root}index.html`}><img src={`${root}logo-mark.svg`} alt="" width="40" height="40" />pencil box</a><p class="muted" style="color:var(--ink);margin-top:8px">The pencil box you never outgrow.</p><a class="coffee-pill" href="https://buymeacoffee.com/pencilbox" target="_blank" rel="noopener" data-support="footer">☕ Buy me a coffee</a></div>
         <div><h3>Popular</h3><a href={`${root}tools/merge-pdf.html`}>Merge PDF</a><a href={`${root}tools/compress-pdf.html`}>Compress PDF</a><a href={`${root}tools/cgpa-sgpa-calculator.html`}>CGPA calculator</a><a href={`${root}tools/attendance-calculator-75-rule.html`}>Attendance calculator</a></div>
         <div><h3>Browse</h3><a href={`${root}all-tools.html`}>All tools A–Z</a><a href={`${root}index.html#groups`}>By stream</a><a href={`${root}index.html#compartments`}>By compartment</a></div>
-        <div><h3>Pencil Box</h3><a href={`${root}index.html#about`}>About</a><a href={`${root}privacy.html`}>Privacy</a><a href={`${root}coming-soon.html`}>Coming soon</a><a href={`${root}index.html#request`}>Request a tool</a><a href="#feedback" data-feedback>Send feedback</a><a href={`${root}index.html#contact`}>Contact us</a></div>
+        <div><h3>Pencil Box</h3><a href={`${root}index.html#about`}>About</a><a href={`${root}privacy.html`}>Privacy</a><a href={`${root}coming-soon.html`}>Coming soon</a><a href={`${root}index.html#request`}>Request a tool</a><a href="#feedback" data-feedback>Send feedback</a><a href={`${root}index.html#contact`}>Contact us</a><a href="https://buymeacoffee.com/pencilbox" target="_blank" rel="noopener" data-support="footer-link">☕ Buy me a coffee</a></div>
       </div>
       <p class="legal">© 2026 Pencil Box. Tools run in your browser, so your files stay on your device. We use Google Analytics and PostHog to count visits and which tools are used; they never see your files or what you type in a tool. <a href={`${root}privacy.html`} style="display:inline;padding:0">Privacy</a></p>
     </div>
   </footer>
   <script>
     import { initSearch } from '../scripts/search';
-    import { initAnalytics } from '../scripts/analytics';
+    import { initAnalytics, track } from '../scripts/analytics';
     import { initSoon } from '../scripts/soon';
     import { initHeader } from '../scripts/hdr';
     import { initTheme } from '../scripts/theme';
@@ -144,6 +144,7 @@ const canonical = SITE + path;
     initTheme();
     initApp();
     initAnalytics();
+    document.addEventListener('click', (e) => { const a = (e.target as HTMLElement).closest<HTMLElement>('[data-support]'); if (a) track('support_click', { where: a.dataset.support! }); });
     initSoon();
     initFeedback();
   </script>

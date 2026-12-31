@@ -325,3 +325,7 @@ button.tile{border:0;background:none;font:inherit;color:inherit;cursor:default;w
 .ats-chips .miss{background:#FDECEC;color:#991B1B}.ats-chips .hit{background:#E7F8EC;color:#14532D}
 [data-theme="dark"] .ats-chips .miss{background:#4A1F24;color:#FECACA}[data-theme="dark"] .ats-chips .hit{background:#183A26;color:#BBF7D0}
 @media print{.ats{display:none}}
+/* Buy me a coffee */
+.coffee-pill{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-top:12px;padding:0 16px;border-radius:var(--pill);background:var(--sun);color:#1E1B4B!important;font:800 14px var(--body);text-decoration:none;box-shadow:inset 0 -3px 0 rgba(191,140,0,.35)}
+.coffee-card{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.coffee-card p{max-width:600px}
