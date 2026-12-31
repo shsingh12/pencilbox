@@ -329,3 +329,4 @@ button.tile{border:0;background:none;font:inherit;color:inherit;cursor:default;w
 .coffee-pill{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-top:12px;padding:0 16px;border-radius:var(--pill);background:var(--sun);color:#1E1B4B!important;font:800 14px var(--body);text-decoration:none;box-shadow:inset 0 -3px 0 rgba(191,140,0,.35)}
 .coffee-card{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .coffee-card p{max-width:600px}
+.hero-coffee{align-self:flex-start;justify-self:start;width:max-content;margin:0 0 12px;min-height:34px;font-size:13px;padding:0 14px}
