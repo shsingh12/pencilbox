@@ -72,6 +72,7 @@
     "purchase-order-generator": ["po", "purchase order format", "order form"],
     "quote-estimate-generator": ["quotation", "estimate banao", "price quote", "quotation format"],
     "expense-report": ["reimbursement", "expense claim", "travel claim", "kharcha report"],
+    "resume-ats-checker": ["ats score", "ats checker", "resume score", "cv score", "resume check", "ats friendly check", "resume keywords", "job description match"],
     "resume-builder": ["cv banao", "resume banao", "fresher resume", "cv maker", "job resume", "biodata format"],
     "cover-letter-builder": ["application letter", "job letter", "covering letter"],
     "offer-letter-experience-letter-template": ["experience letter", "offer letter", "relieving letter", "hr letter", "appointment letter", "experience certificate"],

@@ -1,0 +1,52 @@
+<section class="work plate" aria-label="Resume ATS checker">
+  <style is:global>
+    .atc{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:18px}
+    @media(max-width:820px){.atc{grid-template-columns:1fr}}
+    .atc label{display:grid;gap:6px;font-weight:800}
+    .atc textarea{min-height:260px;font:600 14px/1.5 var(--body)}
+    .atc .jd textarea{min-height:150px}
+    .atc .tip{font-size:13px;font-weight:600}
+    .atc .ats{margin-top:0}
+    .atc .empty{padding:18px;border:2px dashed var(--peri-100);border-radius:20px;text-align:center}
+  </style>
+  <div class="atc">
+    <div style="display:grid;gap:14px;align-content:start">
+      <label>Your resume text
+        <textarea class="field" id="atc-cv" placeholder="Open your resume PDF or Word file, select all (Ctrl+A), copy and paste it here."></textarea>
+        <span class="tip muted">If nothing gets selected in your PDF, it’s an image, and ATS software can’t read it either. Rebuild it in our <a href="resume-builder.html">Resume Builder</a>.</span>
+      </label>
+      <label class="jd">Job description (optional)
+        <textarea class="field" id="atc-jd" placeholder="Paste the job post to see which key words your resume is missing."></textarea>
+      </label>
+    </div>
+    <div style="display:grid;gap:14px;align-content:start">
+      <div class="empty muted" id="atc-empty">Paste your resume on the left. The score shows up here.</div>
+      <div class="ats" id="atc-out" hidden>
+        <div id="atc-rep" aria-live="polite"></div>
+        <div id="atc-jd-out" aria-live="polite" style="margin-top:6px"></div>
+      </div>
+      <p class="hint">Checked on your device. Your resume is never uploaded or saved.</p>
+    </div>
+  </div>
+</section>
+<script>
+  import { readiness, jdMatch, fromText, renderReport, renderMatch } from '../../scripts/ats';
+  import { track } from '../../scripts/analytics';
+  import { recordUse } from '../../scripts/store';
+  const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+  const cv = $<HTMLTextAreaElement>('atc-cv'), jd = $<HTMLTextAreaElement>('atc-jd');
+  let timer = 0, sent = false, jdSent = false;
+  function run() {
+    const text = cv.value.trim();
+    $('atc-empty').hidden = !!text; $('atc-out').hidden = !text;
+    if (!text) return;
+    const rep = readiness(fromText(text));
+    renderReport($('atc-rep'), rep, text.split(/\s+/).length < 60 ? 'This looks like only part of a resume. Paste all of it for a fair score.' : 'Layout can’t be checked from pasted text, so it isn’t counted.');
+    const m = jd.value.trim() ? jdMatch(jd.value, text) : null;
+    renderMatch($('atc-jd-out'), m);
+    if (!sent && text.split(/\s+/).length >= 60) { sent = true; recordUse('resume-ats-checker'); track('ats_check', { where: 'checker', score: rep.score }); }
+    if (m && !m.tooShort && !jdSent) { jdSent = true; track('ats_jd_match', { where: 'checker', pct: m.pct }); }
+  }
+  const later = () => { clearTimeout(timer); timer = window.setTimeout(run, 250); };
+  cv.addEventListener('input', later); jd.addEventListener('input', later);
+</script>

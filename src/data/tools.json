@@ -104,6 +104,18 @@
   "icon": "resume"
  },
  {
+  "name": "Resume ATS Checker",
+  "short": "Resume ATS Checker",
+  "slug": "resume-ats-checker",
+  "group": "Everyone",
+  "also": [],
+  "cat": "Career & Office",
+  "status": "New",
+  "pr": "P0",
+  "type": "Text",
+  "icon": "atscheck"
+ },
+ {
   "name": "Image QR Code Scanner",
   "short": "Image QR Code Scanner",
   "slug": "image-qr-code-scanner",

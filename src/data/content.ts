@@ -94,6 +94,18 @@ export const CONTENT: Record<string, Content> = {
       { q: 'Is there a size limit?', a: 'No fixed limit, but very large PDFs (100+ pages) can be slow on older phones because everything runs on your device.' },
     ],
   },
+  'resume-ats-checker': {
+    tagline: 'Paste your resume to get an ATS readiness score with clear fixes, and see which key words a job post wants that your resume is missing.',
+    privacy: 'Runs on your device. Your resume is never uploaded or saved.',
+    steps: ['Copy the text from your resume and paste it', 'See your score and what to fix', 'Paste a job description to find missing key words'],
+    faq: [
+      { q: 'Is this an official ATS score?', a: 'No, and no site can give one: every company’s ATS software (Workday, Naukri, Lever and others) reads resumes its own way. This score checks the things most of them, and most recruiters, agree on: contact details, standard headings, short points that start with an action word, numbers, dates, length and a simple layout.' },
+      { q: 'How is the score worked out?', a: 'There are 13 checks, each with a weight: contact details 12, standard sections 12, action words 10, numbers 10, summary 8, number of points 8, point length 8, dates 8, overall length 8, one-column layout 8, skills 6, personal details 6, and not using “I” 4. A pass earns full points, a warning half, a fail none. Checks that can’t be judged, like layout from pasted text, are left out.' },
+      { q: 'How does the job description match work?', a: 'We pick up to 20 key words from the job post: known skills and tools first, then words and phrases the post repeats. Then we check which of them appear in your resume. Add only the ones you really have.' },
+      { q: 'Why is nothing selected when I try to copy my PDF?', a: 'Your PDF is an image (often from Canva or a scan). ATS software can’t read images either, so rebuild it in our Resume Builder, which makes text-based PDFs.' },
+      { q: 'Can I check while I build?', a: 'Yes. The Resume Builder shows the same score under the preview and updates it as you type.' },
+    ],
+  },
   'resume-builder': {
     tagline: 'Pick from 4 formats, fill once and download a clean PDF that recruiters and job portals can read.',
     privacy: 'Runs on your device. Your details are saved only in this browser.',
@@ -101,7 +113,8 @@ export const CONTENT: Record<string, Content> = {
     faq: [
       { q: 'What does ATS-friendly mean?', a: 'Many companies scan resumes with software first. A plain one-column layout with standard headings and real text (not images) is read correctly by that software.' },
       { q: 'Is my resume saved?', a: 'Yes, in this browser on this device. Clearing your browser data or using another device starts fresh.' },
-      { q: 'Can I write in Hindi?', a: 'Not yet in the PDF. The PDF uses a standard font that covers English, so non-English letters are left out. We’ll tell you if that happens.' },
+      { q: 'Can I write in Hindi?', a: 'Yes. Hindi and other Devanagari text comes out correctly in the PDF.' },
+      { q: 'Does it show an ATS score?', a: 'Yes. Under the preview you get an ATS readiness score with what to fix, and you can paste a job description to see which key words are missing.' },
       { q: 'Should I add a photo?', a: 'Most private-sector jobs in India don’t need one. Add one only if the job post asks for it.' },
     ],
   },

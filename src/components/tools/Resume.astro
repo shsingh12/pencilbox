@@ -95,6 +95,14 @@
       <div class="paper" id="rb-paper"><div class="paper-in" id="rb-pv"></div><div class="demo-tag" id="rb-demo" hidden>Sample · start typing to make it yours</div></div>
       <div class="pv-bar"><button class="btn" type="button" id="rb-dl">Download PDF</button><button class="btn ghost small" type="button" id="rb-clear">Start over</button><span class="msg" id="rb-msg" role="status"></span></div>
       <p class="hint" id="rb-fmt-hint">Saved on this device as you type.</p>
+      <div class="ats" id="rb-ats">
+        <div id="rb-ats-rep" aria-live="polite"></div>
+        <details class="ats-jd"><summary>Match with a job description</summary>
+          <textarea class="field" id="rb-jd" placeholder="Paste the job description here to see which key words your resume is missing."></textarea>
+          <div id="rb-jd-out" aria-live="polite"></div>
+        </details>
+        <p class="hint" style="margin-top:10px"><a href="resume-ats-checker.html#faq-h">How the score is worked out</a></p>
+      </div>
     </div>
   </div>
 </section>
@@ -104,6 +112,8 @@
   import type { PDFFont } from 'pdf-lib';
   import { saveFile } from '../../scripts/download';
   import { recordUse } from '../../scripts/store';
+  import { readiness, jdMatch, renderReport, renderMatch } from '../../scripts/ats';
+  import { track } from '../../scripts/analytics';
   type Edu = { deg: string; inst: string; yr: string; score: string };
   type Exp = { role: string; org: string; when: string; pts: string };
   type Proj = { name: string; pts: string };
@@ -191,7 +201,34 @@
     document.querySelectorAll<HTMLElement>('#rb-fmt [data-fmt]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fmt === f)));
     document.querySelectorAll<HTMLElement>('#rb-ac [data-ac]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ac === st.accent)));
     $('rb-fmt-hint').textContent = HINTS[f] + ' Saved on this device as you type.';
+    atsUpdate(d, demo);
   }
+
+  // ---------- ATS readiness ----------
+  let atsText = '', atsSent = false;
+  function atsUpdate(d: typeof blank, demo: boolean) {
+    const exps = d.exp.filter((e) => e.role || e.org || e.pts.trim());
+    const bullets = [...d.exp.flatMap((e) => lines(e.pts)), ...d.proj.flatMap((p) => lines(p.pts))];
+    atsText = [d.name, d.title, d.phone, d.email, d.city, d.link, d.summary, d.skills, d.extra,
+      ...d.edu.map((e) => Object.values(e).join(' ')), ...d.exp.map((e) => Object.values(e).join(' ')), ...d.proj.map((p) => Object.values(p).join(' '))].join('\n');
+    const rep = readiness({
+      name: d.name, email: d.email, phone: d.phone, summary: d.summary, skills: skillList(d), bullets,
+      expCount: exps.length, expDated: exps.filter((e) => /\b(19|20)\d{2}\b/.test(e.when)).length,
+      has: { exp: exps.length > 0, proj: d.proj.some((p) => p.name || p.pts.trim()), edu: d.edu.some((e) => e.deg || e.inst), skills: skillList(d).length > 0 },
+      twoColumn: st.fmt === 'modern', text: atsText,
+    });
+    renderReport($('rb-ats-rep'), rep, demo ? 'This is the score of the sample resume. Start typing to see yours.' : 'Updates as you type.');
+    if (!demo && !atsSent) { atsSent = true; setTimeout(() => track('ats_check', { where: 'builder', score: rep.score }), 4000); }
+    jdUpdate();
+  }
+  let jdSent = false;
+  function jdUpdate() {
+    const jd = ($('rb-jd') as HTMLTextAreaElement).value;
+    const m = jd.trim() ? jdMatch(jd, atsText) : null;
+    renderMatch($('rb-jd-out'), m);
+    if (m && !m.tooShort && !jdSent) { jdSent = true; track('ats_jd_match', { where: 'builder', pct: m.pct }); }
+  }
+  $('rb-jd').addEventListener('input', jdUpdate);
   $('rb-fmt').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-fmt]'); if (!b) return; st.fmt = b.dataset.fmt!; save(); preview(); });
   $('rb-ac').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-ac]'); if (!b) return; st.accent = b.dataset.ac!; save(); preview(); });
   function fillForm() { for (const k of ['name', 'title', 'phone', 'email', 'city', 'link', 'summary', 'skills', 'extra'] as const) (form.elements.namedItem(k) as HTMLInputElement).value = st[k]; }

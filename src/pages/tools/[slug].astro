@@ -79,6 +79,7 @@ import Roman from '../../components/tools/Roman.astro';
 import Molarity from '../../components/tools/Molarity.astro';
 import Resistor from '../../components/tools/Resistor.astro';
 import AadhaarMask from '../../components/tools/AadhaarMask.astro';
+import AtsChecker from '../../components/tools/AtsChecker.astro';
 import TruthTable from '../../components/tools/TruthTable.astro';
 import DateDiff from '../../components/tools/DateDiff.astro';
 import WorkingDays from '../../components/tools/WorkingDays.astro';
@@ -139,7 +140,7 @@ const WORK: Record<string, any> = {
   'scientific-calculator': SciCalc, 'graph-plotter': GraphPlotter, 'periodic-table': PeriodicTable, 'molar-mass-calculator': MolarMass, 'depreciation-calculator': Depreciation, 'npv-irr-calculator': NpvIrr,
   'citation-bibliography-generator': Citation, 'essay-outline-builder': EssayOutline, 'case-study-frameworks': CaseFrameworks, 'lab-report-practical-file-template': LabReport, 'market-size-calculator': MarketSize, 'hindi-and-regional-typing': IndicTyping,
   'ai-content-checker': AiChecker, 'plagiarism-checker': Plagiarism, 'screen-recorder': ScreenRecorder, 'speech-to-text': SpeechToText, 'photo-editor': PhotoEditor, 'pdf-editor': PdfEditor, 'trim-video': VideoTool, 'compress-video': VideoTool,
-  'aadhaar-masking': AadhaarMask,
+  'aadhaar-masking': AadhaarMask, 'resume-ats-checker': AtsChecker,
 };
 const Work = WORK[tool.slug];
 // Related: live tools first, then same compartment, then same group.
