@@ -6,33 +6,37 @@ import { IMP_CATS } from './data';
 const L = (lang: Lang, en: string, hi: string, hg: string) => (lang === 'en' ? en : lang === 'hi' ? hi : hg);
 const btn = (text: string, onclick: () => void, cls = 'pg-btn') => h('button', { type: 'button', class: cls, text, onclick });
 
-export interface ImpGame { code: string; names: string[]; cat: string; k: number; lang: Lang; round: number; seed: string }
+export interface ImpGame { code: string; names: string[]; cat: string; k: number; lang: Lang } // names[0] is the host
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from({ length: 6 }, () => CODE_CHARS[randInt(CODE_CHARS.length)]).join('');
 const clean = (s: string) => s.replace(/[|\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20);
 
-/** imp = game code, category, imposters, language. p = names. r = round number and that round's secret. */
-export function decode(imp: string, p: string, r: string): ImpGame | null {
+/** imp = game code, category, imposters, language. p = names, host first. The same link works for every round. */
+export function decode(imp: string, p: string): ImpGame | null {
   const m = /^([A-Z0-9]{6})-([a-z]+)-([12])-(en|hi|hg)$/.exec(imp || '');
-  const rm = /^(\d{1,3})\.([A-Z0-9]{6})$/.exec(r || '');
-  if (!m || !rm) return null;
+  if (!m) return null;
   const names = (p || '').split('|').map(clean).filter(Boolean);
   const k = +m[3];
   if (names.length < 3 || names.length > 12 || new Set(names.map((n) => n.toLowerCase())).size !== names.length) return null;
   if ((m[2] !== 'mix' && !IMP_CATS[m[2]]) || k >= names.length - 1) return null;
-  return { code: m[1], names, cat: m[2], k, lang: m[4] as Lang, round: +rm[1], seed: rm[2] };
+  return { code: m[1], names, cat: m[2], k, lang: m[4] as Lang };
 }
 function shareUrl(g: ImpGame) {
   const u = new URL(location.href); u.search = ''; u.hash = '';
-  u.searchParams.set('imp', `${g.code}-${g.cat}-${g.k}-${g.lang}`); u.searchParams.set('p', g.names.join('|')); u.searchParams.set('r', `${g.round}.${g.seed}`);
+  u.searchParams.set('imp', `${g.code}-${g.cat}-${g.k}-${g.lang}`); u.searchParams.set('p', g.names.join('|'));
   return u.toString();
 }
-const nextRound = (g: ImpGame): ImpGame => ({ ...g, round: g.round + 1, seed: newCode() });
 
-/** Same answer on every phone that has the same round link. */
-export function roles(g: ImpGame) {
+/* Round codes. From round 2 the host's phone makes a 4-digit code and reads it out; players type it in.
+   The last digit is a check digit, so a typo is caught instead of silently giving a different word. */
+const check = (g: ImpGame, round: number, three: string) => String(Math.floor(rng(`${g.code}|${round}|${three}`)() * 10));
+const makeRoundCode = (g: ImpGame, round: number) => { const t = String(randInt(1000)).padStart(3, '0'); return t + check(g, round, t); };
+const validRoundCode = (g: ImpGame, round: number, c: string) => /^\d{4}$/.test(c) && check(g, round, c.slice(0, 3)) === c[3];
+
+/** Same answer on every phone for the same game, round and round code. */
+export function roles(g: ImpGame, round = 1, rc = '') {
   const n = g.names.length;
-  const r = rng(`${g.code}|${g.seed}|${g.round}|${g.cat}|${g.names.join('|')}|${g.k}`);
+  const r = rng(`${g.code}|${round}|${rc}|${g.cat}|${g.names.join('|')}|${g.k}`);
   const keys = Object.keys(IMP_CATS);
   const catKey = g.cat === 'mix' ? keys[Math.floor(r() * keys.length)] : g.cat;
   const cat = IMP_CATS[catKey];
@@ -46,9 +50,9 @@ export function roles(g: ImpGame) {
   return { cat, word, imposters, starter, choices };
 }
 
-// What this phone remembers about a game: its player, and whether it is the host's phone.
-type Saved = { me: number; host?: boolean; round: number; vote?: number; locked?: boolean };
-const load = (code: string): Saved => { try { return { me: -1, round: 0, ...JSON.parse(localStorage.getItem(`pb-imp-${code}`) || '{}') }; } catch { return { me: -1, round: 0 }; } };
+// What this phone remembers about a game: its player, whether it is the host's phone, and the current round.
+type Saved = { me: number; host?: boolean; round: number; rc: string; vote?: number; locked?: boolean };
+const load = (code: string): Saved => { try { return { me: -1, round: 1, rc: '', ...JSON.parse(localStorage.getItem(`pb-imp-${code}`) || '{}') }; } catch { return { me: -1, round: 1, rc: '' }; } };
 const store = (code: string, s: Saved) => { try { localStorage.setItem(`pb-imp-${code}`, JSON.stringify(s)); } catch {} };
 
 /* ---------- Host: set up a game ---------- */
@@ -65,12 +69,12 @@ export function imposter(root: HTMLElement, lang: Lang, fromLink?: ImpGame) {
     kWrap.replaceChildren(h('span', { text: L(lang, 'Imposters', 'इम्पोस्टर', 'Imposters') }), seg<number>(two ? [{ v: 1, label: '1' }, { v: 2, label: '2' }] : [{ v: 1, label: '1' }], k, (v) => (k = v)));
   };
   const addBtn = btn(L(lang, '+ Add player', '+ खिलाड़ी जोड़ो', '+ Player jodo'), () => addRow(true), 'pg-btn ghost');
-  const relabel = () => { rows.forEach((r, i) => (r.placeholder = `${L(lang, 'Player', 'खिलाड़ी', 'Player')} ${i + 1}`)); addBtn.hidden = rows.length >= 12; };
+  const relabel = () => { rows.forEach((r, i) => (r.placeholder = i === 0 ? 'Your name (you’re the host)' : `Player ${i + 1}`)); addBtn.hidden = rows.length >= 12; };
   const addRow = (focus = false) => {
     if (rows.length >= 12) return;
     const inp = h('input', { class: 'field', maxlength: 20, 'aria-label': `Player ${rows.length + 1} name` }) as HTMLInputElement;
-    const rm = h('button', { type: 'button', class: 'pg-x', 'aria-label': L(lang, 'Remove', 'हटाओ', 'Hatao'), text: '✕', onclick: () => { if (rows.length <= 3) return; rows.splice(rows.indexOf(inp), 1); row.remove(); relabel(); drawK(); } });
-    const row = h('div', { class: 'pg-name-row' }, inp, rm);
+    const rm = h('button', { type: 'button', class: 'pg-x', 'aria-label': L(lang, 'Remove', 'हटाओ', 'Hatao'), text: '✕', onclick: () => { if (rows.length <= 3 || inp === rows[0]) return; rows.splice(rows.indexOf(inp), 1); row.remove(); relabel(); drawK(); } });
+    const row = h('div', { class: 'pg-name-row' }, inp, rows.length ? rm : h('span', { class: 'pg-crown', title: 'Host', text: '👑' }));
     rows.push(inp); list.append(row); relabel(); drawK(); if (focus) inp.focus();
   };
   for (let i = 0; i < 4; i++) addRow();
@@ -83,12 +87,13 @@ export function imposter(root: HTMLElement, lang: Lang, fromLink?: ImpGame) {
       seg<'link' | 'one'>([{ v: 'link', label: L(lang, 'Everyone on their own phone', 'सब अपने-अपने फ़ोन पर', 'Sab apne phone pe') }, { v: 'one', label: L(lang, 'Pass one phone around', 'एक ही फ़ोन घुमाकर', 'Ek phone ghuma ke') }], how, (v) => (how = v), 'How')),
     err,
     h('button', { type: 'button', class: 'pg-go', text: L(lang, 'Create game', 'खेल बनाओ', 'Game banao'), onclick: () => {
-      const names = rows.map((r, i) => clean(r.value) || `${L(lang, 'Player', 'खिलाड़ी', 'Player')} ${i + 1}`);
+      if (!clean(rows[0].value)) { err.textContent = 'Add your name first. You’re the host.'; rows[0].focus(); return; }
+      const names = rows.map((r, i) => clean(r.value) || `Player ${i + 1}`);
       if (new Set(names.map((x) => x.toLowerCase())).size !== names.length) { err.textContent = L(lang, 'Two players have the same name. Add a surname or initial.', 'दो खिलाड़ियों का नाम एक जैसा है। सरनेम या पहला अक्षर जोड़ दो।', 'Do players ka naam same hai. Surname ya initial jod do.'); return; }
       err.textContent = '';
-      const g: ImpGame = { code: newCode(), names, cat, k, lang, round: 1, seed: newCode() };
+      const g: ImpGame = { code: newCode(), names, cat, k, lang };
       started('imposter', { players: names.length, how, cat });
-      if (how === 'link') { store(g.code, { me: -1, host: true, round: 0 }); hostShare(root, g, lang); } else onePhone(root, g, lang);
+      if (how === 'link') { store(g.code, { me: 0, host: true, round: 1, rc: '' }); hostShare(root, g, lang); } else onePhone(root, g, lang, 1);
     } }),
     rules(lang)));
 }
@@ -99,25 +104,24 @@ function rules(lang: Lang) {
       h('li', { text: L(lang, 'Everyone gets the same secret word, except the imposter, who only gets a hint.', 'सबको एक ही गुप्त शब्द मिलता है, सिवाय इम्पोस्टर के, जिसे सिर्फ़ एक इशारा मिलता है।', 'Sabko ek hi secret word milta hai, siwaay imposter ke, jise sirf ek hint milta hai.') }),
       h('li', { text: L(lang, 'Go round the circle. Each person says one word linked to the secret word. Don’t make it too obvious!', 'गोल घेरे में बारी-बारी, हर कोई शब्द से जुड़ा एक शब्द बोले। बहुत आसान इशारा मत देना!', 'Circle mein baari-baari, har koi word se juda ek word bole. Bahut obvious mat karna!') }),
       h('li', { text: L(lang, 'Discuss, then everyone locks their vote on their own phone. The imposter guesses the word instead.', 'चर्चा करो, फिर सब अपने फ़ोन पर वोट लॉक करें। इम्पोस्टर वोट की जगह शब्द का अंदाज़ा लगाएगा।', 'Discuss karo, phir sab apne phone pe vote lock karein. Imposter vote ki jagah word guess karega.') }),
-      h('li', { text: L(lang, 'The host reveals the imposter and the word, then sends the next round’s link.', 'एक साथ रिवील करो। ज़ोर से गिनो कितनों ने इम्पोस्टर पकड़ा, और इम्पोस्टर ने शब्द सही बताया या नहीं।', 'Ek saath reveal karo. Zor se gino kitno ne imposter pakda, aur imposter ne word sahi bataya ya nahi.') })));
+      h('li', { text: L(lang, 'The host reveals the imposter and the word. For the next round, the host reads out a round code.', 'एक साथ रिवील करो। ज़ोर से गिनो कितनों ने इम्पोस्टर पकड़ा, और इम्पोस्टर ने शब्द सही बताया या नहीं।', 'Ek saath reveal karo. Zor se gino kitno ne imposter pakda, aur imposter ne word sahi bataya ya nahi.') })));
 }
 
 function hostShare(root: HTMLElement, g: ImpGame, lang: Lang) {
   scrollTo({ top: 0 });
   const url = shareUrl(g);
   history.replaceState(null, '', url + '#imposter');
-  const first = g.round === 1;
-  const msg = first ? `Join my Imposter game! Open the link and tap your name: ${url}` : `Imposter, round ${g.round}. Open this link for your new card: ${url}`;
+  const msg = `Join my Imposter game! Open the link and tap your name: ${url}`;
   const copied = h('span', { class: 'pg-tip', 'aria-live': 'polite' });
   root.replaceChildren(h('div', { class: 'pg-host' },
-    h('p', { class: 'pg-big', text: first ? 'Game ready! Share the link' : `Round ${g.round} ready! Share the new link` }),
-    first ? h('p', { text: g.names.join(' · ') }) : h('p', { class: 'pg-tip', text: 'Everyone opens this new link. Their name is remembered, so they go straight to their card.' }),
+    h('p', { class: 'pg-big', text: 'Game ready! Send the link to the others' }),
+    h('p', { text: g.names.slice(1).join(' · ') }),
     h('div', { class: 'pg-actions' },
       h('a', { class: 'pg-go wa', href: `https://wa.me/?text=${encodeURIComponent(msg)}`, target: '_blank', rel: 'noopener', text: 'Send on WhatsApp' }),
       btn('Copy link', async () => { try { await navigator.clipboard.writeText(url); copied.textContent = 'Copied ✓'; } catch { copied.textContent = url; } })),
     copied,
-    first ? h('p', { class: 'pg-tip', text: 'You’re the host: only your phone can reveal the imposter and start the next round. Nobody’s word is sent anywhere.' }) : '',
-    btn('Open my card →', () => player(root, g, lang), 'pg-go')));
+    h('p', { class: 'pg-tip', text: `${g.names[0]}, you’re the host. Only your phone can reveal the imposter and start the next round. The same link works for every round.` }),
+    btn('Start the game →', () => player(root, g, lang), 'pg-go')));
 }
 
 const imposterLine = (g: ImpGame, lang: Lang, imposters: number[]) =>
@@ -126,19 +130,20 @@ const imposterLine = (g: ImpGame, lang: Lang, imposters: number[]) =>
 /* ---------- Each player's phone ---------- */
 function player(root: HTMLElement, g: ImpGame, lang: Lang) {
   let s = load(g.code);
-  if (s.round !== g.round) { s = { me: s.me, host: s.host, round: g.round }; store(g.code, s); } // a new round clears the old vote
   const save = () => store(g.code, s);
+  const goRound = (round: number, rc: string) => { s.round = round; s.rc = rc; s.vote = undefined; s.locked = false; save(); card(); scrollTo({ top: 0 }); };
 
   const choose = () => {
-    const grid = h('div', { class: 'pg-pick' }, ...g.names.map((n, i) => btn(n, () => { s.me = i; save(); card(); }, 'pg-opt')));
+    // The host already has a seat, so players pick from everyone else.
+    const grid = h('div', { class: 'pg-pick' }, ...g.names.map((n, i) => (i === 0 ? null : btn(n, () => { s.me = i; save(); card(); }, 'pg-opt'))));
     root.replaceChildren(h('div', { class: 'pg-host' },
       h('p', { class: 'pg-big', text: 'Tap your name' }),
-      h('p', { class: 'pg-tip', text: 'Only your own name. Picking someone else’s spoils the game!' }),
+      h('p', { class: 'pg-tip', text: `${g.names[0]} is hosting. Only tap your own name. Picking someone else’s spoils the game!` }),
       grid, rules(lang)));
   };
 
   const card = () => {
-    const { cat, word, imposters, starter, choices } = roles(g);
+    const { cat, word, imposters, starter, choices } = roles(g, s.round, s.rc);
     const me = s.me, isImp = imposters.includes(me);
     const face = h('div', { class: 'pg-secret' + (isImp ? ' imp' : '') },
       isImp ? h('p', { class: 'pg-big', text: '🤫 You are the IMPOSTER' }) : h('p', { class: 'muted', text: 'Your word' }),
@@ -172,45 +177,65 @@ function player(root: HTMLElement, g: ImpGame, lang: Lang) {
     };
     drawVote();
 
-    // Host-only controls.
-    let hostBox: HTMLElement | string = '';
+    let extra: HTMLElement;
     if (s.host) {
+      // Host-only: reveal, and start the next round with a code to read out.
       const out = h('div', { class: 'pg-reveal', hidden: true });
-      hostBox = h('div', { class: 'pg-hostbox' },
+      const codeOut = h('div', { class: 'pg-code', hidden: true });
+      extra = h('div', { class: 'pg-hostbox' },
         h('p', { class: 'pg-status', text: '👑 Host controls' }),
         h('div', { class: 'pg-actions' },
           btn('Reveal the imposter', () => {
-            if (!confirm('Reveal the imposter to the room? Do this only after everyone has locked their vote.')) return;
+            if (!confirm('Reveal the imposter? Do this only after everyone has locked their vote.')) return;
             out.hidden = false;
             out.replaceChildren(
               h('p', { class: 'pg-big', text: `${imposters.length > 1 ? 'Imposters' : 'Imposter'}: ${imposters.map((x) => g.names[x]).join(', ')}` }),
               h('p', { text: `The word was: ${pick(word, lang)}` }),
               h('p', { class: 'pg-tip', text: 'Read it out. Who caught them? Did the imposter guess the word?' }));
-            finished('imposter', { round: g.round });
+            finished('imposter', { round: s.round });
           }),
-          btn('Start next round →', () => { const ng = nextRound(g); hostShare(root, ng, lang); }, 'pg-go')),
-        out);
+          btn('Start next round →', () => {
+            if (!confirm(`Start round ${s.round + 1}?`)) return;
+            const rc = makeRoundCode(g, s.round + 1);
+            goRound(s.round + 1, rc);
+          }, 'pg-go')),
+        out, codeOut);
+      if (s.round > 1) { codeOut.hidden = false; codeOut.replaceChildren(h('p', { text: `Round ${s.round} code — read it out:` }), h('p', { class: 'pg-code-num', text: s.rc })); }
+    } else {
+      // Players move on only with the code the host reads out.
+      const rnd = h('input', { class: 'field pg-rnd', inputmode: 'numeric', maxlength: 2, value: String(s.round + 1), 'aria-label': 'Round number' }) as HTMLInputElement;
+      const inp = h('input', { class: 'field', inputmode: 'numeric', maxlength: 4, placeholder: '4-digit code', 'aria-label': 'Round code' }) as HTMLInputElement;
+      const msg = h('p', { class: 'pg-err', 'aria-live': 'polite' });
+      const form = h('div', { class: 'pg-nextform', hidden: true },
+        h('div', { class: 'pg-code-row' }, h('label', { text: 'Round' }), rnd, inp),
+        btn('Go', () => {
+          const r = parseInt(rnd.value, 10), c = inp.value.trim();
+          if (!(r > s.round && r < 100)) { msg.textContent = `Round should be ${s.round + 1} or later.`; return; }
+          if (!validRoundCode(g, r, c)) { msg.textContent = 'That code doesn’t match. Check the round number and code with the host.'; return; }
+          goRound(r, c);
+        }, 'pg-go'), msg);
+      extra = h('div', { class: 'pg-next' },
+        btn('Next round →', () => { form.hidden = false; inp.focus(); }, 'pg-btn ghost'),
+        h('p', { class: 'pg-tip', text: 'Ask the host for the round code.' }), form);
     }
 
     root.replaceChildren(h('div', { class: 'pg-host' },
-      h('p', { class: 'pg-status', text: `Round ${g.round} · ${g.names[me]}${s.host ? ' · Host' : ''}` }),
+      h('p', { class: 'pg-status', text: `Round ${s.round} · ${g.names[me]}${s.host ? ' · Host' : ''}` }),
       box,
       h('p', { text: `${g.names[starter]} starts. Go clockwise.` }),
       vote,
-      hostBox,
-      !s.host ? h('p', { class: 'pg-tip', text: 'The host will send the next round’s link in the group.' }) : '',
-      btn('Not me? Change name', () => {
+      extra,
+      s.host ? h('p', { class: 'pg-tip', text: 'Lost the link? ', }, h('button', { type: 'button', class: 'pg-link', text: 'Share it again', onclick: () => hostShare(root, g, lang) })) : btn('Not me? Change name', () => {
         if (!confirm('Change your name? Only do this if you tapped the wrong one.')) return;
         s.me = -1; s.vote = undefined; s.locked = false; save(); choose();
       }, 'pg-link')));
   };
-  s.me >= 0 && s.me < g.names.length ? card() : choose();
+  s.me >= 0 && s.me < g.names.length && (s.me !== 0 || s.host) ? card() : choose();
 }
 
 /* ---------- One phone passed around ---------- */
-function onePhone(root: HTMLElement, g: ImpGame, lang: Lang) {
-  const round = g.round;
-  const { cat, word, imposters, starter } = roles(g);
+function onePhone(root: HTMLElement, g: ImpGame, lang: Lang, round: number) {
+  const { cat, word, imposters, starter } = roles(g, round, round > 1 ? newCode() : '');
   let i = 0;
   const step = () => {
     if (i >= g.names.length) return vote();
@@ -236,7 +261,7 @@ function onePhone(root: HTMLElement, g: ImpGame, lang: Lang) {
         h('p', { text: imposterLine(g, lang, imposters) }),
         h('p', { text: `${L(lang, 'The word was', 'शब्द था', 'Word tha')}: ${pick(word, lang)}` })),
         caught ? h('p', { class: 'pg-tip', text: L(lang, 'Last chance: if the imposter says the word out loud now, they still win.', 'आख़िरी मौका: अगर इम्पोस्टर अभी शब्द बता दे, तो वो फिर भी जीतता है।', 'Last chance: agar imposter abhi word bata de, toh woh phir bhi jeetta hai.') }) : '',
-        btn(L(lang, 'Next round →', 'अगला राउंड →', 'Agla round →'), () => onePhone(root, nextRound(g), lang), 'pg-go')));
+        btn(L(lang, 'Next round →', 'अगला राउंड →', 'Agla round →'), () => onePhone(root, g, lang, round + 1), 'pg-go')));
     }, 'pg-go') as HTMLButtonElement;
     go.disabled = true;
     const chips = h('div', { class: 'pg-pick' }, ...g.names.map((n, k) => { const b = btn(n, () => { pickI = k; chips.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); go.disabled = false; }, 'pg-opt'); return b; }));

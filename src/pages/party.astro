@@ -127,6 +127,13 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
       .pg-pick .pg-opt{min-height:46px;padding:0 16px}
       .pg-opt[aria-pressed=true]{background:var(--ink);color:#fff}
       .pg-hostbox{display:grid;gap:10px;justify-items:center;width:100%;padding:14px;border-radius:18px;background:var(--peri-100)}
+      .pg-crown{flex:none;width:40px;text-align:center;font-size:20px}
+      .pg-code{display:grid;gap:4px;justify-items:center}
+      .pg-code-num{font:900 40px/1 var(--display);letter-spacing:.15em}
+      .pg-next,.pg-nextform{display:grid;gap:8px;justify-items:center;width:100%}
+      .pg-code-row{display:flex;gap:8px;align-items:center;justify-content:center;font-weight:800}
+      .pg-nextform .field{width:150px;text-align:center;font-size:22px;letter-spacing:.2em}
+      .pg-nextform .pg-rnd{width:64px;letter-spacing:0}
       .pg-vote{display:grid;gap:12px;justify-items:center;width:100%;padding-top:14px;border-top:2px dashed var(--peri-100)}
       .pg-err{color:#C0134A;font-weight:800;min-height:1em}
       .pg-link{border:0;background:none;font:800 14px var(--body);color:var(--ink-muted);text-decoration:underline;cursor:pointer}
@@ -193,7 +200,7 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
       if (push && location.hash !== '#' + id) { history.pushState({ pg: 1 }, '', '#' + id); }
       trackUse('party');
       const qs = new URLSearchParams(location.search);
-      const link = id === 'imposter' ? decode(qs.get('imp') || '', qs.get('p') || '', qs.get('r') || '') : null;
+      const link = id === 'imposter' ? decode(qs.get('imp') || '', qs.get('p') || '') : null;
       link ? imposter(body, 'en', link) : g.run(body, lang);
       scrollTo({ top: 0 });
     };
