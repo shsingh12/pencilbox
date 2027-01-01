@@ -144,7 +144,7 @@ const canonical = SITE + path;
     initTheme();
     initApp();
     initAnalytics();
-    document.addEventListener('click', (e) => { const a = (e.target as HTMLElement).closest<HTMLElement>('[data-support]'); if (a) track('support_click', { where: a.dataset.support! }); });
+    document.addEventListener('click', (e) => { const a = (e.target as HTMLElement).closest<HTMLElement>('[data-support]'); if (a) track('support_click', { where: a.dataset.support! }); if ((e.target as HTMLElement).closest('[data-party]')) track('party_cta_click'); });
     initSoon();
     initFeedback();
   </script>

@@ -1,0 +1,204 @@
+---
+import Base from '../layouts/Base.astro';
+const GAMES = [
+  { id: 'imposter', emo: '🕵️', name: 'Imposter', sub: 'Find who doesn’t know the word', who: '3–12 players · own phones', group: 'group', isNew: true },
+  { id: 'wyr', emo: '🤔', name: 'Would you rather', sub: 'Pick one, then defend it', who: '2+ players', group: 'group' },
+  { id: 'quiz', emo: '💞', name: 'Couple quiz', sub: 'How well do you know each other?', who: '2 players · family or couples', group: 'two' },
+  { id: 'ttt', emo: '❌', name: 'Tic-tac-toe', sub: 'Three in a row wins', who: '2 players or vs computer', group: 'two' },
+  { id: 'c4', emo: '🔴', name: 'Connect four', sub: 'Drop discs, line up four', who: '2 players or vs computer', group: 'two' },
+  { id: 'dots', emo: '🔲', name: 'Dots and boxes', sub: 'Close the most boxes', who: '2 players or vs computer', group: 'two' },
+  { id: 'snl', emo: '🐍', name: 'Snakes and ladders', sub: 'Roll, climb, slide', who: '1–4 players', group: 'solo' },
+  { id: 'mem', emo: '🧠', name: 'Memory match', sub: 'Find the pairs', who: '1–4 players', group: 'solo' },
+  { id: 'word', emo: '🔤', name: 'Word guess', sub: 'Guess the word, letter by letter', who: '1 player', group: 'solo' },
+];
+const SECTIONS = [
+  { id: 'group', title: 'For the whole group' },
+  { id: 'two', title: 'For two' },
+  { id: 'solo', title: 'Solo or with the computer' },
+];
+const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Host a party — free party games', url: 'https://pencilbox.online/party.html' }];
+---
+<Base path="party.html" title="Host a party: free party games for family, friends and couples — Pencil Box" description="Free games for house parties: Imposter on everyone’s phone, couple quiz, would you rather, tic-tac-toe, connect four, snakes and ladders and more. In English, Hindi or Hinglish. No sign-up." jsonld={jsonld}>
+  <main class="wrap" style="padding-top:20px">
+    <style is:global>
+      .pg-head{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end;justify-content:space-between}
+      .pg-head h1{font-size:clamp(30px,6vw,44px)}
+      .pg-head p{font-weight:700;color:var(--ink-muted);margin-top:4px;max-width:52ch}
+      .pg-lang{display:flex;gap:8px;align-items:center;font-weight:800}
+      .pg-sec{margin-top:26px}
+      .pg-sec h2{font-size:22px;margin-bottom:12px}
+      .pg-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+      .pg-game{position:relative;display:flex;gap:14px;align-items:center;text-align:left;border:0;border-radius:var(--r-md);padding:16px;background:var(--plate);box-shadow:var(--sh-plate);cursor:pointer;font:inherit;color:var(--ink);transition:transform .12s}
+      .pg-game:hover{transform:translateY(-2px)}
+      .pg-game .e{flex:none;width:54px;height:54px;border-radius:16px;display:grid;place-items:center;font-size:30px;background:linear-gradient(135deg,#FFE3EC,#FFEBDD)}
+      .pg-game b{display:block;font:900 18px/1.2 var(--display)}
+      .pg-game small{display:block;font-weight:700;color:var(--ink-muted);font-size:13.5px;margin-top:2px}
+      .pg-game i{display:inline-block;margin-top:6px;font-style:normal;font:800 12px var(--body);background:var(--peri-100);color:var(--peri-700);padding:3px 8px;border-radius:var(--pill)}
+      .pg-game .new{position:absolute;top:-8px;right:12px;background:var(--sun);color:#1E1B4B;border-radius:6px;padding:2px 7px;font:900 10px var(--body);letter-spacing:.08em}
+      .pg-soon{margin-top:26px;font-weight:700;color:var(--ink-muted)}
+      .pg-stage{max-width:680px;margin:0 auto}
+      .pg-stage-top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+      .pg-back{border:0;background:var(--plate);box-shadow:var(--sh-plate);border-radius:var(--pill);min-height:44px;padding:0 16px;font:800 15px var(--body);color:var(--ink);cursor:pointer}
+      .pg-stage-top h1{font-size:28px}
+      .pg-body{background:var(--plate);border-radius:var(--r-lg);box-shadow:var(--sh-plate);padding:20px 16px;display:grid;gap:14px;justify-items:center;text-align:center}
+      @media(min-width:640px){.pg-body{padding:26px 28px}}
+      .pg-setup,.pg-host,.pg-pass,.pg-end,.pg-quiz{display:grid;gap:16px;width:100%;justify-items:center}
+      .pg-field{display:grid;gap:8px;justify-items:center;width:100%}
+      .pg-field>span{font-weight:800}
+      .pg-seg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+      .pg-seg button{min-height:42px;min-width:44px;padding:0 14px;border-radius:var(--pill);border:2px solid var(--peri-100);background:transparent;font:800 15px var(--body);color:var(--ink);cursor:pointer}
+      .pg-seg button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+      .pg-go{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 24px;border:0;border-radius:var(--pill);background:linear-gradient(135deg,#FF5C8A,#FF8A5C);color:#fff;font:900 17px var(--body);cursor:pointer;box-shadow:0 8px 18px rgba(194,24,91,.28);text-decoration:none}
+      .pg-go:disabled{opacity:.55;cursor:default}
+      .pg-go.wa{background:#1FA855;box-shadow:0 8px 18px rgba(31,168,85,.28)}
+      .pg-btn{min-height:46px;padding:0 18px;border:0;border-radius:var(--pill);background:var(--sun);box-shadow:var(--sh-btn);font:800 15px var(--body);color:#1E1B4B;cursor:pointer}
+      .pg-btn.ghost{background:transparent;box-shadow:inset 0 0 0 2px var(--peri-100);color:var(--ink)}
+      .pg-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+      .pg-status{font-weight:800;min-height:1.4em}
+      .pg-tip{font-size:14px;font-weight:700;color:var(--ink-muted);max-width:46ch}
+      .pg-big{font:900 24px/1.25 var(--display)}
+      .pg-dot{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px}
+      /* tic-tac-toe */
+      .pg-ttt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(300px,82vw)}
+      .pg-cell{aspect-ratio:1;border:0;border-radius:16px;background:var(--peri-100);font:900 44px var(--display);cursor:pointer;color:var(--ink)}
+      .pg-cell[data-p=X]{color:#FF5C8A}.pg-cell[data-p=O]{color:#4B45C9}
+      .pg-cell.win{background:var(--sun)}
+      .pg-cell:disabled{cursor:default}
+      /* connect four */
+      .pg-c4{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;padding:8px;border-radius:18px;background:#4B45C9;width:min(420px,92vw)}
+      .pg-c4col{display:grid;gap:5px;border:0;background:transparent;padding:0;cursor:pointer;border-radius:10px}
+      .pg-c4col:hover:not(:disabled){background:rgba(255,255,255,.12)}
+      .pg-c4col:disabled{cursor:default}
+      .pg-c4col i{display:block;aspect-ratio:1;border-radius:50%;background:#fff;box-shadow:inset 0 3px 5px rgba(0,0,0,.2)}
+      .pg-c4col i[data-p="1"]{background:#FF5C8A}.pg-c4col i[data-p="2"]{background:#FFD84D}
+      .pg-c4col i.win{outline:4px solid #fff;outline-offset:-4px}
+      /* dots */
+      .pg-dots-wrap,.pg-snl-wrap{width:min(420px,92vw)}
+      .pg-dots{width:100%;color:var(--ink)}
+      .pg-dots .hit{cursor:pointer}
+      .pg-dots .hit:hover,.pg-dots .hit:focus{fill:rgba(140,147,255,.35);outline:none}
+      .pg-snl{width:100%;border-radius:12px;overflow:hidden;box-shadow:0 0 0 2px var(--peri-100)}
+      .pg-dice-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center}
+      .pg-die{font:900 26px var(--body);min-width:64px}
+      /* memory */
+      .pg-mem{display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:8px;width:min(440px,92vw)}
+      .pg-card{aspect-ratio:1;border:0;border-radius:14px;background:linear-gradient(135deg,#8C93FF,#4B45C9);cursor:pointer;font-size:clamp(24px,6vw,34px);padding:0}
+      .pg-card span{visibility:hidden}
+      .pg-card.up{background:var(--peri-100)}.pg-card.up span{visibility:visible}
+      .pg-card.done{background:#DDF6EC}
+      /* would you rather */
+      .pg-wyr-pair{display:grid;gap:10px;width:100%}
+      .pg-wyr{border:0;border-radius:20px;padding:22px 18px;font:900 20px/1.3 var(--display);color:#fff;cursor:pointer;transition:transform .12s}
+      .pg-wyr.a{background:linear-gradient(135deg,#FF5C8A,#FF8A5C)}.pg-wyr.b{background:linear-gradient(135deg,#8C93FF,#4B45C9)}
+      .pg-wyr.chosen{transform:scale(1.03);box-shadow:0 0 0 4px var(--sun)}
+      .pg-or{font-weight:900;color:var(--ink-muted)}
+      /* quiz */
+      .pg-names{display:grid;gap:8px;width:min(340px,100%)}
+      .pg-q{font:900 22px/1.3 var(--display)}
+      .pg-opts{display:grid;gap:10px;width:min(420px,100%)}
+      .pg-opt{min-height:52px;border:0;border-radius:16px;background:var(--peri-100);font:800 17px var(--body);color:var(--ink);cursor:pointer}
+      .pg-opt:hover{background:var(--sun)}
+      .pg-score{font-weight:800}
+      /* word guess */
+      .pg-slots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+      .pg-slots span{width:34px;height:42px;border-bottom:4px solid var(--ink);font:900 26px/42px var(--display)}
+      .pg-slots span.miss{color:#E0245E}
+      .pg-hearts{font-size:20px;letter-spacing:2px}
+      .pg-keys{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;width:min(460px,96vw)}
+      .pg-keys button{min-height:44px;border:0;border-radius:10px;background:var(--peri-100);font:900 16px var(--body);color:var(--ink);cursor:pointer;padding:0}
+      .pg-keys button.hit{background:#13A37A;color:#fff}.pg-keys button.miss{background:#C9C6E8;color:#fff}
+      /* imposter */
+      .pg-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:min(320px,100%)}
+      .pg-num{aspect-ratio:1;border:0;border-radius:16px;background:var(--peri-100);font:900 24px var(--display);color:var(--ink);cursor:pointer}
+      .pg-num:hover{background:var(--sun)}
+      .pg-secret-box{position:relative;width:min(360px,100%);min-height:190px}
+      .pg-secret{display:grid;gap:8px;place-content:center;min-height:190px;border-radius:20px;padding:18px;background:#DDF6EC;color:#0B3D2E}
+      .pg-secret.imp{background:#1E1B4B;color:#fff}
+      .pg-word{font:900 34px/1.2 var(--display)}
+      .pg-cover{position:absolute;inset:0;border:0;border-radius:20px;display:grid;place-content:center;gap:6px;background:repeating-linear-gradient(45deg,#4B45C9 0 14px,#5A54D6 14px 28px);color:#fff;cursor:pointer;font:inherit}
+      .pg-cover b{font:900 20px var(--display)}
+      .pg-secret-box.open .pg-cover{display:none}
+      .pg-reveal{border-radius:16px;padding:14px;background:var(--sun);color:#1E1B4B;width:min(360px,100%)}
+      .pg-rules{text-align:left;max-width:46ch;font-weight:700}
+      .pg-rules summary{cursor:pointer;font-weight:900}
+      .pg-rules ol{margin:8px 0 0 20px;display:grid;gap:6px}
+      [data-theme=dark] .pg-game .e{background:#2F2E58}
+      [data-theme=dark] .pg-seg button[aria-pressed=true]{background:#C9C6FF;border-color:#C9C6FF;color:#14132B}
+      [data-theme=dark] .pg-cell,[data-theme=dark] .pg-opt,[data-theme=dark] .pg-num,[data-theme=dark] .pg-keys button{background:#2F2E58;color:#F1F0FF}
+      [data-theme=dark] .pg-slots span{border-color:#F1F0FF}
+      [data-theme=dark] .pg-dots{color:#F1F0FF}
+    </style>
+
+    <div id="pg-hub">
+      <div class="pg-head">
+        <div>
+          <h1>🎉 Host a party</h1>
+          <p>Games for 1, 2 or 4 players, and the whole group. Free, no sign-up, nothing to install.</p>
+        </div>
+        <div class="pg-lang"><span>Language</span><div class="pg-seg" id="pg-lang"></div></div>
+      </div>
+      {SECTIONS.map((s) => (
+        <section class="pg-sec" aria-labelledby={`pg-${s.id}`}>
+          <h2 id={`pg-${s.id}`}>{s.title}</h2>
+          <div class="pg-grid">
+            {GAMES.filter((g) => g.group === s.id).map((g) => (
+              <button type="button" class="pg-game" data-game={g.id}>
+                {g.isNew && <span class="new">NEW</span>}
+                <span class="e" aria-hidden="true">{g.emo}</span>
+                <span><b>{g.name}</b><small>{g.sub}</small><i>{g.who}</i></span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+
+    <div id="pg-stage" class="pg-stage" hidden>
+      <div class="pg-stage-top"><button type="button" class="pg-back" id="pg-back">← All games</button><h1 id="pg-title"></h1></div>
+      <div class="pg-body" id="pg-body"></div>
+    </div>
+  </main>
+  <script>
+    import { getLang, setLang, seg, LANGS, type Lang } from '../scripts/party/core';
+    import { tictactoe, connectfour, dotsboxes, snakes, memory } from '../scripts/party/boards';
+    import { wouldyourather, couplequiz, wordguess } from '../scripts/party/cards';
+    import { imposter, decode } from '../scripts/party/imposter';
+    import { trackUse } from '../scripts/analytics';
+
+    const GAMES: Record<string, { title: string; run: (el: HTMLElement, l: Lang) => void }> = {
+      imposter: { title: '🕵️ Imposter', run: (el, l) => imposter(el, l) },
+      wyr: { title: '🤔 Would you rather', run: wouldyourather },
+      quiz: { title: '💞 Couple quiz', run: couplequiz },
+      ttt: { title: '❌ Tic-tac-toe', run: tictactoe },
+      c4: { title: '🔴 Connect four', run: connectfour },
+      dots: { title: '🔲 Dots and boxes', run: dotsboxes },
+      snl: { title: '🐍 Snakes and ladders', run: snakes },
+      mem: { title: '🧠 Memory match', run: memory },
+      word: { title: '🔤 Word guess', run: wordguess },
+    };
+    let lang = getLang();
+    const hub = document.getElementById('pg-hub')!, stage = document.getElementById('pg-stage')!;
+    const body = document.getElementById('pg-body')!, title = document.getElementById('pg-title')!;
+    document.getElementById('pg-lang')!.replaceWith(Object.assign(seg<Lang>(LANGS.map((x) => ({ v: x.id, label: x.label })), lang, (v) => { lang = v; setLang(v); }, 'Language'), { id: 'pg-lang' }));
+
+    const open = (id: string, push = true) => {
+      const g = GAMES[id]; if (!g) return show();
+      hub.hidden = true; stage.hidden = false; title.textContent = g.title;
+      if (push && location.hash !== '#' + id) history.pushState(null, '', '#' + id);
+      trackUse('party');
+      const link = id === 'imposter' ? decode(new URLSearchParams(location.search).get('imp') || '') : null;
+      link ? imposter(body, getLang(link.lang), link) : g.run(body, lang);
+      scrollTo({ top: 0 });
+    };
+    const show = () => { stage.hidden = true; hub.hidden = false; body.replaceChildren(); };
+    hub.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-game]'); if (b) open(b.dataset.game!); });
+    document.getElementById('pg-back')!.onclick = () => {
+      if (new URLSearchParams(location.search).has('imp')) { history.replaceState(null, '', location.pathname); show(); return; }
+      history.length > 1 && location.hash ? history.back() : (history.replaceState(null, '', location.pathname), show());
+    };
+    addEventListener('popstate', () => { const id = location.hash.slice(1); id && GAMES[id] ? open(id, false) : show(); });
+
+    if (new URLSearchParams(location.search).has('imp')) open('imposter', false);
+    else if (GAMES[location.hash.slice(1)]) open(location.hash.slice(1), false);
+  </script>
+</Base>

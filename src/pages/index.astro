@@ -54,6 +54,16 @@ const CATS_LIVE_FIRST = [...CATS].sort((a, b) => +!toolsInCat(a).some((t) => LIV
         .hero .art{grid-column:2;grid-row:1;max-width:240px;width:100%}
         .hero .sub,.hero .hero-search,.hero .facts{grid-column:1 / -1}
       }
+      .hero .wrap{position:relative}
+      .party{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;box-sizing:border-box;width:100%;max-width:560px;margin-top:14px;padding:12px 14px;border-radius:20px;background:linear-gradient(135deg,#FF5C8A,#FF8A5C);color:#fff;text-decoration:none;box-shadow:0 12px 26px rgba(194,24,91,.35);transition:transform .15s}
+      .party:hover{transform:translateY(-2px)}
+      .party .pt{display:grid;gap:2px}
+      .party b{font:900 19px/1.15 var(--display,var(--body));white-space:nowrap}
+      .party .pt span{font:700 13px/1.3 var(--body);opacity:.95}
+      .party em{flex:none;font-style:normal;background:#fff;color:#C2185B;border-radius:999px;padding:8px 14px;font:900 13px var(--body);box-shadow:0 3px 0 rgba(0,0,0,.12);white-space:nowrap}
+      .party .new{position:absolute;top:-10px;right:14px;background:#FFD84D;color:#1E1B4B;border-radius:6px;padding:2px 7px;font:900 10px var(--body);letter-spacing:.08em}
+      @media(max-width:899px){.hero .party{grid-column:1 / -1}}
+      @media(min-width:900px){.hero .party{position:absolute;right:24px;bottom:-6px;z-index:6;width:230px;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 16px;margin:0;transform:rotate(-2deg)}.hero .party:hover{transform:rotate(-2deg) translateY(-2px)}.hero .party .pt{gap:4px}.hero .party em{margin-top:8px}}
       @media(max-width:520px){.hero{padding-top:14px}.hero h1{font-size:clamp(28px,8.4vw,36px)}}
       .panel{margin-top:28px}
       .panel .plate{padding:20px 16px 22px}
@@ -92,6 +102,7 @@ const CATS_LIVE_FIRST = [...CATS].sort((a, b) => +!toolsInCat(a).some((t) => LIV
             <div id="hres" class="sres plate solid"></div>
           </div>
           <div class="facts"><a class="fact" href="#groups"><i aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg></i><b>{LIVE.size} free tools</b></a><button class="fact" type="button" data-install aria-label="Get the app: add Pencil Box to your home screen"><i aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8.5v6M9 11.5h6"/></svg><span class="dot"></span></i><b>Get the app</b></button><a class="fact" href="privacy.html"><i aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg></i><b>Files stay private</b></a></div>
+          <a class="party" href="party.html" data-party><span class="new">NEW</span><span class="pt"><b>🎉 Host a party</b><span>Games for 1, 2 or 4 players</span></span><em>Play now →</em></a>
         </div>
         <HeroArt />
       </div>
