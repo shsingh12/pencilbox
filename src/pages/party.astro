@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 const GAMES = [
   { id: 'imposter', emo: '🕵️', name: 'Imposter', sub: 'Find who doesn’t know the word', who: '3–12 players · own phones', group: 'group', isNew: true },
-  { id: 'wyr', emo: '🤔', name: 'Would you rather', sub: 'Pick one, then defend it', who: '2+ players · English', group: 'group' },
+  { id: 'wyr', emo: '🤔', name: 'Would you rather', sub: 'Pick one, then defend it', who: '2+ players', group: 'group' },
   { id: 'quiz', emo: '💞', name: 'Couple quiz', sub: 'How well do you know each other?', who: '2 players · family or couples', group: 'two' },
   { id: 'ttt', emo: '❌', name: 'Tic-tac-toe', sub: 'Three in a row wins', who: '2 players or vs computer', group: 'two' },
   { id: 'c4', emo: '🔴', name: 'Connect four', sub: 'Drop discs, line up four', who: '2 players or vs computer', group: 'two' },
@@ -18,13 +18,12 @@ const SECTIONS = [
 ];
 const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Host a party — free party games', url: 'https://pencilbox.online/party.html' }];
 ---
-<Base path="party.html" title="Host a party: free party games for family, friends and couples — Pencil Box" description="Free games for house parties: Imposter on everyone’s phone, couple quiz, would you rather, tic-tac-toe, connect four, snakes and ladders and more. In English, Hindi or Hinglish. No sign-up." jsonld={jsonld}>
+<Base path="party.html" title="Host a party: free party games for family, friends and couples — Pencil Box" description="Free games for house parties: Imposter on everyone’s phone, couple quiz, would you rather, tic-tac-toe, connect four, snakes and ladders and more. No sign-up." jsonld={jsonld}>
   <main class="wrap" style="padding-top:20px">
     <style is:global>
       .pg-head{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end;justify-content:space-between}
       .pg-head h1{font-size:clamp(30px,6vw,44px)}
       .pg-head p{font-weight:700;color:var(--ink-muted);margin-top:4px;max-width:52ch}
-      .pg-lang{display:flex;gap:8px;align-items:center;font-weight:800}
       .pg-sec{margin-top:26px}
       .pg-sec h2{font-size:22px;margin-bottom:12px}
       .pg-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
@@ -145,8 +144,7 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
           <h1>🎉 Host a party</h1>
           <p>Games for 1, 2 or 4 players, and the whole group. Free, no sign-up, nothing to install.</p>
         </div>
-        <div class="pg-lang"><span>Language</span><div class="pg-seg" id="pg-lang"></div></div>
-      </div>
+              </div>
       {SECTIONS.map((s) => (
         <section class="pg-sec" aria-labelledby={`pg-${s.id}`}>
           <h2 id={`pg-${s.id}`}>{s.title}</h2>
@@ -169,7 +167,7 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
     </div>
   </main>
   <script>
-    import { getLang, setLang, seg, LANGS, type Lang } from '../scripts/party/core';
+    import type { Lang } from '../scripts/party/core';
     import { tictactoe, connectfour, dotsboxes, snakes, memory } from '../scripts/party/boards';
     import { wouldyourather, couplequiz, wordguess } from '../scripts/party/cards';
     import { imposter, decode } from '../scripts/party/imposter';
@@ -177,7 +175,7 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
 
     const GAMES: Record<string, { title: string; run: (el: HTMLElement, l: Lang) => void }> = {
       imposter: { title: '🕵️ Imposter', run: (el, l) => imposter(el, l) },
-      wyr: { title: '🤔 Would you rather', run: (el) => wouldyourather(el, 'en') }, // English only, by choice
+      wyr: { title: '🤔 Would you rather', run: wouldyourather },
       quiz: { title: '💞 Couple quiz', run: couplequiz },
       ttt: { title: '❌ Tic-tac-toe', run: tictactoe },
       c4: { title: '🔴 Connect four', run: connectfour },
@@ -186,10 +184,9 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
       mem: { title: '🧠 Memory match', run: memory },
       word: { title: '🔤 Word guess', run: wordguess },
     };
-    let lang = getLang();
+    const lang: Lang = 'en'; // English only
     const hub = document.getElementById('pg-hub')!, stage = document.getElementById('pg-stage')!;
     const body = document.getElementById('pg-body')!, title = document.getElementById('pg-title')!;
-    document.getElementById('pg-lang')!.replaceWith(Object.assign(seg<Lang>(LANGS.map((x) => ({ v: x.id, label: x.label })), lang, (v) => { lang = v; setLang(v); }, 'Language'), { id: 'pg-lang' }));
 
     const open = (id: string, push = true) => {
       const g = GAMES[id]; if (!g) return show();
@@ -198,7 +195,7 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
       trackUse('party');
       const qs = new URLSearchParams(location.search);
       const link = id === 'imposter' ? decode(qs.get('imp') || '', qs.get('p') || '') : null;
-      link ? imposter(body, getLang(link.lang), link) : g.run(body, lang);
+      link ? imposter(body, 'en', link) : g.run(body, lang);
       scrollTo({ top: 0 });
     };
     const show = () => { stage.hidden = true; hub.hidden = false; body.replaceChildren(); };
