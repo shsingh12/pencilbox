@@ -3,7 +3,6 @@ import Base from '../layouts/Base.astro';
 const GAMES = [
   { id: 'imposter', emo: '🕵️', name: 'Imposter', sub: 'Find who doesn’t know the word', who: '3–12 players · own phones', group: 'group', isNew: true },
   { id: 'wyr', emo: '🤔', name: 'Would you rather', sub: 'Pick one, then defend it', who: '2+ players', group: 'group' },
-  { id: 'quiz', emo: '💞', name: 'Couple quiz', sub: 'How well do you know each other?', who: '2 players · family or couples', group: 'two' },
   { id: 'ttt', emo: '❌', name: 'Tic-tac-toe', sub: 'Three in a row wins', who: '2 players or vs computer', group: 'two' },
   { id: 'c4', emo: '🔴', name: 'Connect four', sub: 'Drop discs, line up four', who: '2 players or vs computer', group: 'two' },
   { id: 'dots', emo: '🔲', name: 'Dots and boxes', sub: 'Close the most boxes', who: '2 players or vs computer', group: 'two' },
@@ -18,7 +17,7 @@ const SECTIONS = [
 ];
 const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Host a party — free party games', url: 'https://pencilbox.online/party.html' }];
 ---
-<Base path="party.html" title="Host a party: free party games for family, friends and couples — Pencil Box" description="Free games for house parties: Imposter on everyone’s phone, couple quiz, would you rather, tic-tac-toe, connect four, snakes and ladders and more. No sign-up." jsonld={jsonld}>
+<Base path="party.html" title="Host a party: free party games for family and friends — Pencil Box" description="Free games for house parties: Imposter on everyone’s phone, would you rather, tic-tac-toe, connect four, snakes and ladders and more. No sign-up." jsonld={jsonld}>
   <main class="wrap" style="padding-top:20px">
     <style is:global>
       .pg-head{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end;justify-content:space-between}
@@ -41,7 +40,7 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
       .pg-stage-top h1{font-size:28px}
       .pg-body{background:var(--plate);border-radius:var(--r-lg);box-shadow:var(--sh-plate);padding:20px 16px;display:grid;gap:14px;justify-items:center;text-align:center}
       @media(min-width:640px){.pg-body{padding:26px 28px}}
-      .pg-setup,.pg-host,.pg-pass,.pg-end,.pg-quiz{display:grid;gap:16px;width:100%;justify-items:center}
+      .pg-setup,.pg-host,.pg-pass,.pg-end{display:grid;gap:16px;width:100%;justify-items:center}
       .pg-field{display:grid;gap:8px;justify-items:center;width:100%}
       .pg-field>span{font-weight:800}
       .pg-seg{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
@@ -91,7 +90,7 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
       .pg-wyr.a{background:linear-gradient(135deg,#FF5C8A,#FF8A5C)}.pg-wyr.b{background:linear-gradient(135deg,#8C93FF,#4B45C9)}
       .pg-wyr.chosen{transform:scale(1.03);box-shadow:0 0 0 4px var(--sun)}
       .pg-or{font-weight:900;color:var(--ink-muted)}
-      /* quiz */
+      /* option buttons and names */
       .pg-names{display:grid;gap:8px;width:min(340px,100%)}
       .pg-q{font:900 22px/1.3 var(--display)}
       .pg-opts{display:grid;gap:10px;width:min(420px,100%)}
@@ -169,14 +168,13 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
   <script>
     import type { Lang } from '../scripts/party/core';
     import { tictactoe, connectfour, dotsboxes, snakes, memory } from '../scripts/party/boards';
-    import { wouldyourather, couplequiz, wordguess } from '../scripts/party/cards';
+    import { wouldyourather, wordguess } from '../scripts/party/cards';
     import { imposter, decode } from '../scripts/party/imposter';
     import { trackUse } from '../scripts/analytics';
 
     const GAMES: Record<string, { title: string; run: (el: HTMLElement, l: Lang) => void }> = {
       imposter: { title: '🕵️ Imposter', run: (el, l) => imposter(el, l) },
       wyr: { title: '🤔 Would you rather', run: wouldyourather },
-      quiz: { title: '💞 Couple quiz', run: couplequiz },
       ttt: { title: '❌ Tic-tac-toe', run: tictactoe },
       c4: { title: '🔴 Connect four', run: connectfour },
       dots: { title: '🔲 Dots and boxes', run: dotsboxes },

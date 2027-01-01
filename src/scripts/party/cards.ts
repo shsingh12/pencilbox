@@ -1,23 +1,18 @@
-// Talking games: would you rather, couple / family quiz, word guess.
-import { h, seg, started, finished, shuffle, pick, type Lang } from './core';
-import { WYR, QUIZ, GUESS } from './data';
+// Talking games: would you rather, word guess.
+import { h, started, finished, shuffle, pick, type Lang } from './core';
+import { WYR, GUESS } from './data';
 
 const L = (lang: Lang, en: string, hi: string, hg: string) => (lang === 'en' ? en : lang === 'hi' ? hi : hg);
-type Crowd = 'family' | 'couple';
-const crowdSeg = (lang: Lang, cur: Crowd, on: (v: Crowd) => void) =>
-  seg<Crowd>([{ v: 'family', label: L(lang, 'Family & friends', 'परिवार और दोस्त', 'Family & friends') }, { v: 'couple', label: L(lang, 'Couples', 'कपल्स', 'Couples') }], cur, on, 'Who is playing');
 const btn = (text: string, onclick: () => void, cls = 'pg-btn') => h('button', { type: 'button', class: cls, text, onclick });
 
 /* ============ Would you rather ============ */
 export function wouldyourather(root: HTMLElement, lang: Lang) {
-  let crowd: Crowd = 'family';
   root.replaceChildren(h('div', { class: 'pg-setup' },
-    h('div', { class: 'pg-field' }, h('span', { text: L(lang, 'Who’s playing?', 'कौन खेल रहा है?', 'Kaun khel raha hai?') }), crowdSeg(lang, crowd, (v) => (crowd = v))),
     h('p', { class: 'pg-tip', text: L(lang, 'Read it out. Everyone picks, then says why. Works for 2 to 20 people.', 'ज़ोर से पढ़ो। सब चुनें और बताएँ क्यों। 2 से 20 लोगों के लिए।', 'Zor se padho. Sab chunein aur batayein kyun. 2 se 20 logon ke liye.') }),
     h('button', { type: 'button', class: 'pg-go', text: L(lang, 'Start', 'शुरू करो', 'Start karo'), onclick: () => start() })));
   const start = () => {
-    started('would-you-rather', { crowd, lang });
-    const deck = shuffle(WYR[crowd]); let i = 0;
+    started('would-you-rather', { lang });
+    const deck = shuffle(WYR); let i = 0;
     const count = h('p', { class: 'pg-status' });
     const a = h('button', { type: 'button', class: 'pg-wyr a' }), b = h('button', { type: 'button', class: 'pg-wyr b' });
     const next = btn(L(lang, 'Next question →', 'अगला सवाल →', 'Agla sawaal →'), () => { i++; draw(); }, 'pg-go');
@@ -31,57 +26,6 @@ export function wouldyourather(root: HTMLElement, lang: Lang) {
     };
     root.replaceChildren(count, h('div', { class: 'pg-wyr-pair' }, a, h('span', { class: 'pg-or', text: L(lang, 'or', 'या', 'ya') }), b), h('div', { class: 'pg-actions' }, next, btn(L(lang, 'Change', 'बदलो', 'Badlo'), () => wouldyourather(root, lang), 'pg-btn ghost')));
     draw();
-  };
-}
-
-/* ============ Couple / family quiz ============ */
-export function couplequiz(root: HTMLElement, lang: Lang) {
-  let crowd: Crowd = 'couple';
-  const n1 = h('input', { class: 'field', maxlength: 20, placeholder: L(lang, 'Player 1 name', 'पहले खिलाड़ी का नाम', 'Player 1 ka naam'), 'aria-label': 'Player 1 name' }) as HTMLInputElement;
-  const n2 = h('input', { class: 'field', maxlength: 20, placeholder: L(lang, 'Player 2 name', 'दूसरे खिलाड़ी का नाम', 'Player 2 ka naam'), 'aria-label': 'Player 2 name' }) as HTMLInputElement;
-  root.replaceChildren(h('div', { class: 'pg-setup' },
-    h('div', { class: 'pg-field' }, h('span', { text: L(lang, 'Mode', 'मोड', 'Mode') }), crowdSeg(lang, crowd, (v) => (crowd = v))),
-    h('div', { class: 'pg-field' }, h('span', { text: L(lang, 'Names', 'नाम', 'Naam') }), h('div', { class: 'pg-names' }, n1, n2)),
-    h('p', { class: 'pg-tip', text: L(lang, 'One phone. One of you answers about yourself in secret, the other guesses. 10 questions, turns swap.', 'एक फ़ोन। एक अपने बारे में छुपकर जवाब देगा, दूसरा अंदाज़ा लगाएगा। 10 सवाल, बारी बदलती रहेगी।', 'Ek phone. Ek apne baare mein chupke se jawab dega, doosra guess karega. 10 sawaal, baari badalti rahegi.') }),
-    h('button', { type: 'button', class: 'pg-go', text: L(lang, 'Start', 'शुरू करो', 'Start karo'), onclick: () => start() })));
-  const start = () => {
-    const names = [n1.value.trim() || L(lang, 'Player 1', 'खिलाड़ी 1', 'Player 1'), n2.value.trim() || L(lang, 'Player 2', 'खिलाड़ी 2', 'Player 2')];
-    started('couple-quiz', { crowd, lang });
-    const qs = shuffle(QUIZ[crowd]).slice(0, 10); let i = 0, secret = -1; const score = [0, 0];
-    const stage = h('div', { class: 'pg-quiz' });
-    const who = () => ({ ans: i % 2, gue: 1 - (i % 2) });
-    const pass = (name: string, then: () => void) => stage.replaceChildren(h('div', { class: 'pg-pass' },
-      h('p', { class: 'pg-big', text: `📱 ${L(lang, 'Pass the phone to', 'फ़ोन दो', 'Phone do')} ${name}` }),
-      btn(`${L(lang, 'I’m', 'मैं हूँ', 'Main hoon')} ${name} →`, then, 'pg-go')));
-    const ask = (mode: 'ans' | 'gue') => {
-      const q = qs[i], { ans, gue } = who();
-      const head = mode === 'ans' ? `${names[ans]}: ${L(lang, 'answer about yourself', 'अपने बारे में बताओ', 'apne baare mein batao')}` : `${names[gue]}: ${L(lang, 'what did', 'क्या चुना होगा', 'kya chuna hoga')} ${names[ans]} ${L(lang, 'pick?', '', '?')}`;
-      const opts = q.o.map((o, k) => h('button', { type: 'button', class: 'pg-opt', text: pick(o, lang), onclick: () => {
-        if (mode === 'ans') { secret = k; pass(names[gue], () => ask('gue')); }
-        else reveal(k);
-      } }));
-      stage.replaceChildren(h('p', { class: 'pg-status', text: `${i + 1} / ${qs.length} · ${head}` }), h('p', { class: 'pg-q', text: pick(q.q, lang) }), h('div', { class: 'pg-opts' }, ...opts));
-    };
-    const reveal = (g: number) => {
-      const q = qs[i], { ans, gue } = who(), ok = g === secret; if (ok) score[gue]++;
-      stage.replaceChildren(h('div', { class: 'pg-pass' },
-        h('p', { class: 'pg-big', text: ok ? L(lang, '✅ Spot on!', '✅ बिल्कुल सही!', '✅ Ekdum sahi!') : L(lang, '❌ Not quite', '❌ ग़लत', '❌ Galat') }),
-        h('p', { text: `${names[ans]}: ${pick(q.o[secret], lang)}` }),
-        !ok ? h('p', { class: 'muted', text: `${names[gue]}: ${pick(q.o[g], lang)}` }) : null,
-        h('p', { class: 'pg-score' }, `${names[0]} ${score[0]} · ${names[1]} ${score[1]}`),
-        btn(i + 1 < qs.length ? L(lang, 'Next →', 'अगला →', 'Agla →') : L(lang, 'See result', 'नतीजा देखो', 'Result dekho'), () => { i++; if (i < qs.length) pass(names[who().ans], () => ask('ans')); else end(); }, 'pg-go')));
-    };
-    const end = () => {
-      finished('couple-quiz', { crowd });
-      const total = score[0] + score[1], max = qs.length;
-      const verdict = total >= 8 ? L(lang, 'You two know each other inside out! 💞', 'आप दोनों एक-दूसरे को बहुत अच्छे से जानते हो! 💞', 'Aap dono ek doosre ko bahut achhe se jaante ho! 💞')
-        : total >= 5 ? L(lang, 'Pretty good. A few surprises left! 😄', 'काफ़ी अच्छा। थोड़े सरप्राइज़ बाक़ी हैं! 😄', 'Kaafi achha. Thode surprises baaki hain! 😄')
-        : L(lang, 'Time for a long chat over chai ☕', 'चाय पर लंबी बातचीत का समय ☕', 'Chai pe lambi baat ka time ☕');
-      stage.replaceChildren(h('div', { class: 'pg-end' }, h('p', { class: 'pg-big', text: `${total} / ${max}` }), h('p', { text: verdict }),
-        h('p', { class: 'muted', text: `${names[0]} ${score[0]} · ${names[1]} ${score[1]}` }), btn(L(lang, 'Play again', 'फिर से खेलो', 'Phir se khelo'), () => couplequiz(root, lang), 'pg-go')));
-    };
-    root.replaceChildren(stage);
-    pass(names[0], () => ask('ans'));
   };
 }
 
