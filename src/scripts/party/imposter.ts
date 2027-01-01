@@ -6,30 +6,33 @@ import { IMP_CATS } from './data';
 const L = (lang: Lang, en: string, hi: string, hg: string) => (lang === 'en' ? en : lang === 'hi' ? hi : hg);
 const btn = (text: string, onclick: () => void, cls = 'pg-btn') => h('button', { type: 'button', class: cls, text, onclick });
 
-export interface ImpGame { code: string; names: string[]; cat: string; k: number; lang: Lang }
+export interface ImpGame { code: string; names: string[]; cat: string; k: number; lang: Lang; round: number; seed: string }
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from({ length: 6 }, () => CODE_CHARS[randInt(CODE_CHARS.length)]).join('');
 const clean = (s: string) => s.replace(/[|\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20);
 
-export function decode(imp: string, p: string): ImpGame | null {
+/** imp = game code, category, imposters, language. p = names. r = round number and that round's secret. */
+export function decode(imp: string, p: string, r: string): ImpGame | null {
   const m = /^([A-Z0-9]{6})-([a-z]+)-([12])-(en|hi|hg)$/.exec(imp || '');
-  if (!m) return null;
+  const rm = /^(\d{1,3})\.([A-Z0-9]{6})$/.exec(r || '');
+  if (!m || !rm) return null;
   const names = (p || '').split('|').map(clean).filter(Boolean);
   const k = +m[3];
   if (names.length < 3 || names.length > 12 || new Set(names.map((n) => n.toLowerCase())).size !== names.length) return null;
   if ((m[2] !== 'mix' && !IMP_CATS[m[2]]) || k >= names.length - 1) return null;
-  return { code: m[1], names, cat: m[2], k, lang: m[4] as Lang };
+  return { code: m[1], names, cat: m[2], k, lang: m[4] as Lang, round: +rm[1], seed: rm[2] };
 }
 function shareUrl(g: ImpGame) {
   const u = new URL(location.href); u.search = ''; u.hash = '';
-  u.searchParams.set('imp', `${g.code}-${g.cat}-${g.k}-${g.lang}`); u.searchParams.set('p', g.names.join('|'));
+  u.searchParams.set('imp', `${g.code}-${g.cat}-${g.k}-${g.lang}`); u.searchParams.set('p', g.names.join('|')); u.searchParams.set('r', `${g.round}.${g.seed}`);
   return u.toString();
 }
+const nextRound = (g: ImpGame): ImpGame => ({ ...g, round: g.round + 1, seed: newCode() });
 
-/** Same answer on every phone for the same game and round. */
-export function roles(g: ImpGame, round: number) {
+/** Same answer on every phone that has the same round link. */
+export function roles(g: ImpGame) {
   const n = g.names.length;
-  const r = rng(`${g.code}|${round}|${g.cat}|${g.names.join('|')}|${g.k}`);
+  const r = rng(`${g.code}|${g.seed}|${g.round}|${g.cat}|${g.names.join('|')}|${g.k}`);
   const keys = Object.keys(IMP_CATS);
   const catKey = g.cat === 'mix' ? keys[Math.floor(r() * keys.length)] : g.cat;
   const cat = IMP_CATS[catKey];
@@ -42,6 +45,11 @@ export function roles(g: ImpGame, round: number) {
   const choices = shuffle([word, ...others], r);
   return { cat, word, imposters, starter, choices };
 }
+
+// What this phone remembers about a game: its player, and whether it is the host's phone.
+type Saved = { me: number; host?: boolean; round: number; vote?: number; locked?: boolean };
+const load = (code: string): Saved => { try { return { me: -1, round: 0, ...JSON.parse(localStorage.getItem(`pb-imp-${code}`) || '{}') }; } catch { return { me: -1, round: 0 }; } };
+const store = (code: string, s: Saved) => { try { localStorage.setItem(`pb-imp-${code}`, JSON.stringify(s)); } catch {} };
 
 /* ---------- Host: set up a game ---------- */
 export function imposter(root: HTMLElement, lang: Lang, fromLink?: ImpGame) {
@@ -78,9 +86,9 @@ export function imposter(root: HTMLElement, lang: Lang, fromLink?: ImpGame) {
       const names = rows.map((r, i) => clean(r.value) || `${L(lang, 'Player', 'खिलाड़ी', 'Player')} ${i + 1}`);
       if (new Set(names.map((x) => x.toLowerCase())).size !== names.length) { err.textContent = L(lang, 'Two players have the same name. Add a surname or initial.', 'दो खिलाड़ियों का नाम एक जैसा है। सरनेम या पहला अक्षर जोड़ दो।', 'Do players ka naam same hai. Surname ya initial jod do.'); return; }
       err.textContent = '';
-      const g: ImpGame = { code: newCode(), names, cat, k, lang };
+      const g: ImpGame = { code: newCode(), names, cat, k, lang, round: 1, seed: newCode() };
       started('imposter', { players: names.length, how, cat });
-      how === 'link' ? hostShare(root, g, lang) : onePhone(root, g, lang, 1);
+      if (how === 'link') { store(g.code, { me: -1, host: true, round: 0 }); hostShare(root, g, lang); } else onePhone(root, g, lang);
     } }),
     rules(lang)));
 }
@@ -91,23 +99,25 @@ function rules(lang: Lang) {
       h('li', { text: L(lang, 'Everyone gets the same secret word, except the imposter, who only gets a hint.', 'सबको एक ही गुप्त शब्द मिलता है, सिवाय इम्पोस्टर के, जिसे सिर्फ़ एक इशारा मिलता है।', 'Sabko ek hi secret word milta hai, siwaay imposter ke, jise sirf ek hint milta hai.') }),
       h('li', { text: L(lang, 'Go round the circle. Each person says one word linked to the secret word. Don’t make it too obvious!', 'गोल घेरे में बारी-बारी, हर कोई शब्द से जुड़ा एक शब्द बोले। बहुत आसान इशारा मत देना!', 'Circle mein baari-baari, har koi word se juda ek word bole. Bahut obvious mat karna!') }),
       h('li', { text: L(lang, 'Discuss, then everyone locks their vote on their own phone. The imposter guesses the word instead.', 'चर्चा करो, फिर सब अपने फ़ोन पर वोट लॉक करें। इम्पोस्टर वोट की जगह शब्द का अंदाज़ा लगाएगा।', 'Discuss karo, phir sab apne phone pe vote lock karein. Imposter vote ki jagah word guess karega.') }),
-      h('li', { text: L(lang, 'Reveal together. Count out loud how many caught the imposter, and whether the imposter guessed the word.', 'एक साथ रिवील करो। ज़ोर से गिनो कितनों ने इम्पोस्टर पकड़ा, और इम्पोस्टर ने शब्द सही बताया या नहीं।', 'Ek saath reveal karo. Zor se gino kitno ne imposter pakda, aur imposter ne word sahi bataya ya nahi.') })));
+      h('li', { text: L(lang, 'The host reveals the imposter and the word, then sends the next round’s link.', 'एक साथ रिवील करो। ज़ोर से गिनो कितनों ने इम्पोस्टर पकड़ा, और इम्पोस्टर ने शब्द सही बताया या नहीं।', 'Ek saath reveal karo. Zor se gino kitno ne imposter pakda, aur imposter ne word sahi bataya ya nahi.') })));
 }
 
 function hostShare(root: HTMLElement, g: ImpGame, lang: Lang) {
   scrollTo({ top: 0 });
   const url = shareUrl(g);
-  const msg = `${L(lang, 'Join my Imposter game! Open the link and tap your name:', 'मेरे इम्पोस्टर गेम में आओ! लिंक खोलो और अपना नाम चुनो:', 'Mere Imposter game mein aao! Link kholo aur apna naam chuno:')} ${url}`;
+  history.replaceState(null, '', url + '#imposter');
+  const first = g.round === 1;
+  const msg = first ? `Join my Imposter game! Open the link and tap your name: ${url}` : `Imposter, round ${g.round}. Open this link for your new card: ${url}`;
   const copied = h('span', { class: 'pg-tip', 'aria-live': 'polite' });
   root.replaceChildren(h('div', { class: 'pg-host' },
-    h('p', { class: 'pg-big', text: L(lang, 'Game ready! Share the link', 'खेल तैयार! लिंक भेजो', 'Game ready! Link bhejo') }),
-    h('p', { text: g.names.join(' · ') }),
+    h('p', { class: 'pg-big', text: first ? 'Game ready! Share the link' : `Round ${g.round} ready! Share the new link` }),
+    first ? h('p', { text: g.names.join(' · ') }) : h('p', { class: 'pg-tip', text: 'Everyone opens this new link. Their name is remembered, so they go straight to their card.' }),
     h('div', { class: 'pg-actions' },
-      h('a', { class: 'pg-go wa', href: `https://wa.me/?text=${encodeURIComponent(msg)}`, target: '_blank', rel: 'noopener', text: L(lang, 'Send on WhatsApp', 'WhatsApp पर भेजो', 'WhatsApp pe bhejo') }),
-      btn(L(lang, 'Copy link', 'लिंक कॉपी करो', 'Link copy karo'), async () => { try { await navigator.clipboard.writeText(url); copied.textContent = L(lang, 'Copied ✓', 'कॉपी हो गया ✓', 'Copy ho gaya ✓'); } catch { copied.textContent = url; } })),
+      h('a', { class: 'pg-go wa', href: `https://wa.me/?text=${encodeURIComponent(msg)}`, target: '_blank', rel: 'noopener', text: 'Send on WhatsApp' }),
+      btn('Copy link', async () => { try { await navigator.clipboard.writeText(url); copied.textContent = 'Copied ✓'; } catch { copied.textContent = url; } })),
     copied,
-    h('p', { class: 'pg-tip', text: L(lang, 'Nobody’s word is sent anywhere. Each phone works it out from the link.', 'किसी का शब्द कहीं नहीं भेजा जाता। हर फ़ोन लिंक से ख़ुद निकाल लेता है।', 'Kisi ka word kahin nahi bheja jaata. Har phone link se khud nikaal leta hai.') }),
-    btn(L(lang, 'Open my card →', 'मेरा कार्ड खोलो →', 'Mera card kholo →'), () => player(root, g, lang), 'pg-go')));
+    first ? h('p', { class: 'pg-tip', text: 'You’re the host: only your phone can reveal the imposter and start the next round. Nobody’s word is sent anywhere.' }) : '',
+    btn('Open my card →', () => player(root, g, lang), 'pg-go')));
 }
 
 const imposterLine = (g: ImpGame, lang: Lang, imposters: number[]) =>
@@ -115,89 +125,92 @@ const imposterLine = (g: ImpGame, lang: Lang, imposters: number[]) =>
 
 /* ---------- Each player's phone ---------- */
 function player(root: HTMLElement, g: ImpGame, lang: Lang) {
-  const store = `pb-imp-${g.code}`;
-  type Saved = { me: number; round: number; vote?: number; locked?: boolean; revealed?: boolean };
-  let s: Saved = { me: -1, round: 1 };
-  try { s = { ...s, ...JSON.parse(localStorage.getItem(store) || '{}') }; } catch {}
-  const save = () => { try { localStorage.setItem(store, JSON.stringify(s)); } catch {} };
+  let s = load(g.code);
+  if (s.round !== g.round) { s = { me: s.me, host: s.host, round: g.round }; store(g.code, s); } // a new round clears the old vote
+  const save = () => store(g.code, s);
 
   const choose = () => {
-    const grid = h('div', { class: 'pg-pick' }, ...g.names.map((n, i) => btn(n, () => { s = { me: i, round: s.round }; save(); card(); }, 'pg-opt')));
+    const grid = h('div', { class: 'pg-pick' }, ...g.names.map((n, i) => btn(n, () => { s.me = i; save(); card(); }, 'pg-opt')));
     root.replaceChildren(h('div', { class: 'pg-host' },
-      h('p', { class: 'pg-big', text: L(lang, 'Tap your name', 'अपना नाम चुनो', 'Apna naam chuno') }),
-      h('p', { class: 'pg-tip', text: L(lang, 'Only your own name. Picking someone else’s spoils the game!', 'सिर्फ़ अपना नाम। किसी और का चुनोगे तो खेल ख़राब होगा!', 'Sirf apna naam. Kisi aur ka chunoge toh game kharaab hoga!') }),
+      h('p', { class: 'pg-big', text: 'Tap your name' }),
+      h('p', { class: 'pg-tip', text: 'Only your own name. Picking someone else’s spoils the game!' }),
       grid, rules(lang)));
   };
 
   const card = () => {
-    const { cat, word, imposters, starter, choices } = roles(g, s.round);
+    const { cat, word, imposters, starter, choices } = roles(g);
     const me = s.me, isImp = imposters.includes(me);
     const face = h('div', { class: 'pg-secret' + (isImp ? ' imp' : '') },
-      isImp ? h('p', { class: 'pg-big', text: L(lang, '🤫 You are the IMPOSTER', '🤫 आप इम्पोस्टर हो', '🤫 Aap IMPOSTER ho') }) : h('p', { class: 'muted', text: L(lang, 'Your word', 'आपका शब्द', 'Aapka word') }),
-      isImp ? h('p', { text: `${L(lang, 'Hint', 'इशारा', 'Hint')}: ${pick(cat.hint, lang)}` }) : h('p', { class: 'pg-word', text: pick(word, lang) }),
-      isImp && g.k > 1 ? h('p', { class: 'pg-tip', text: L(lang, 'There is one more imposter.', 'एक और इम्पोस्टर है।', 'Ek aur imposter hai.') }) : '');
-    const cover = h('button', { type: 'button', class: 'pg-cover' },
-      h('b', { text: L(lang, 'Tap to see your card', 'अपना कार्ड देखने के लिए टैप करो', 'Apna card dekhne ke liye tap karo') }),
-      h('small', { text: L(lang, 'Tap the card again to hide it', 'छुपाने के लिए कार्ड पर फिर टैप करो', 'Chhupane ke liye card pe phir tap karo') }));
+      isImp ? h('p', { class: 'pg-big', text: '🤫 You are the IMPOSTER' }) : h('p', { class: 'muted', text: 'Your word' }),
+      isImp ? h('p', { text: `Hint: ${pick(cat.hint, lang)}` }) : h('p', { class: 'pg-word', text: pick(word, lang) }),
+      isImp && g.k > 1 ? h('p', { class: 'pg-tip', text: 'There is one more imposter.' }) : '');
+    const cover = h('button', { type: 'button', class: 'pg-cover' }, h('b', { text: 'Tap to see your card' }), h('small', { text: 'Tap the card again to hide it' }));
     const box = h('div', { class: 'pg-secret-box' }, face, cover);
     cover.onclick = () => box.classList.add('open');
     face.onclick = () => box.classList.remove('open');
 
-    // Voting: everyone but the imposter picks a name; the imposter guesses the word.
+    // Voting: everyone but the imposter picks a name; the imposter guesses the word. Only the host reveals.
     const vote = h('div', { class: 'pg-vote' });
     const drawVote = () => {
-      if (s.revealed) {
-        const caught = !isImp && s.vote !== undefined && imposters.includes(s.vote);
-        const guessedRight = isImp && s.vote !== undefined && choices[s.vote] === word;
-        vote.replaceChildren(h('div', { class: 'pg-reveal' },
-          h('p', { class: 'pg-big', text: isImp ? (guessedRight ? L(lang, '🎉 You guessed the word!', '🎉 आपने शब्द सही बताया!', '🎉 Aapne word sahi bataya!') : L(lang, '😅 Wrong word', '😅 शब्द ग़लत', '😅 Word galat'))
-            : (caught ? L(lang, '✅ You caught the imposter!', '✅ आपने इम्पोस्टर पकड़ लिया!', '✅ Aapne imposter pakad liya!') : L(lang, '❌ Not the imposter', '❌ ये इम्पोस्टर नहीं था', '❌ Ye imposter nahi tha')) }),
-          h('p', { text: imposterLine(g, lang, imposters) }),
-          h('p', { text: `${L(lang, 'The word was', 'शब्द था', 'Word tha')}: ${pick(word, lang)}` })));
-        nextBtn.className = 'pg-go';
-        return;
-      }
       if (s.locked && s.vote !== undefined) {
-        const chosen = isImp ? pick(choices[s.vote], lang) : g.names[s.vote];
         vote.replaceChildren(
-          h('p', { class: 'pg-status', text: `🔒 ${L(lang, 'Locked', 'लॉक हो गया', 'Lock ho gaya')}: ${chosen}` }),
-          h('p', { class: 'pg-tip', text: L(lang, 'Wait till everyone has locked, then reveal together.', 'सबके लॉक करने तक रुको, फिर एक साथ रिवील करो।', 'Sabke lock karne tak ruko, phir ek saath reveal karo.') }),
-          btn(L(lang, 'Reveal', 'रिवील करो', 'Reveal karo'), () => { s.revealed = true; save(); drawVote(); finished('imposter', { round: s.round }); }, 'pg-go'));
+          h('p', { class: 'pg-status', text: `🔒 Your ${isImp ? 'guess' : 'vote'}: ${isImp ? pick(choices[s.vote], lang) : g.names[s.vote]}` }),
+          h('p', { class: 'pg-tip', text: s.host ? 'When everyone has locked, reveal below.' : 'The host will reveal the imposter. Remember your vote!' }));
         return;
       }
       const opts = isImp ? choices.map((c, i) => ({ i, label: pick(c, lang) })) : g.names.map((n, i) => ({ i, label: n })).filter((x) => x.i !== me);
-      const lockBtn = btn(L(lang, 'Lock my vote', 'मेरा वोट लॉक करो', 'Mera vote lock karo'), () => { if (s.vote === undefined) return; s.locked = true; save(); drawVote(); }, 'pg-go') as HTMLButtonElement;
+      const lockBtn = btn('Lock my vote', () => { if (s.vote === undefined) return; s.locked = true; save(); drawVote(); }, 'pg-go') as HTMLButtonElement;
       lockBtn.disabled = s.vote === undefined;
       const chips = h('div', { class: 'pg-pick' }, ...opts.map((o) => {
         const b = btn(o.label, () => { s.vote = o.i; save(); chips.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); lockBtn.disabled = false; }, 'pg-opt');
         b.setAttribute('aria-pressed', String(s.vote === o.i)); return b;
       }));
       vote.replaceChildren(
-        h('p', { class: 'pg-big', text: isImp ? L(lang, 'Guess the secret word', 'गुप्त शब्द का अंदाज़ा लगाओ', 'Secret word guess karo') : L(lang, 'Who is the imposter?', 'इम्पोस्टर कौन है?', 'Imposter kaun hai?') }),
-        h('p', { class: 'pg-tip', text: L(lang, 'Vote after the discussion. Once locked, it can’t be changed.', 'चर्चा के बाद वोट करो। लॉक करने के बाद बदल नहीं सकते।', 'Discussion ke baad vote karo. Lock karne ke baad badal nahi sakte.') }),
+        h('p', { class: 'pg-big', text: isImp ? 'Guess the secret word' : 'Who is the imposter?' }),
+        h('p', { class: 'pg-tip', text: 'Vote after the discussion. Once locked, it can’t be changed.' }),
         chips, lockBtn);
     };
-    const nextBtn = btn(L(lang, 'Next round →', 'अगला राउंड →', 'Agla round →'), () => { s = { me: s.me, round: s.round + 1 }; save(); card(); scrollTo({ top: 0 }); }, 'pg-btn ghost');
     drawVote();
 
+    // Host-only controls.
+    let hostBox: HTMLElement | string = '';
+    if (s.host) {
+      const out = h('div', { class: 'pg-reveal', hidden: true });
+      hostBox = h('div', { class: 'pg-hostbox' },
+        h('p', { class: 'pg-status', text: '👑 Host controls' }),
+        h('div', { class: 'pg-actions' },
+          btn('Reveal the imposter', () => {
+            if (!confirm('Reveal the imposter to the room? Do this only after everyone has locked their vote.')) return;
+            out.hidden = false;
+            out.replaceChildren(
+              h('p', { class: 'pg-big', text: `${imposters.length > 1 ? 'Imposters' : 'Imposter'}: ${imposters.map((x) => g.names[x]).join(', ')}` }),
+              h('p', { text: `The word was: ${pick(word, lang)}` }),
+              h('p', { class: 'pg-tip', text: 'Read it out. Who caught them? Did the imposter guess the word?' }));
+            finished('imposter', { round: g.round });
+          }),
+          btn('Start next round →', () => { const ng = nextRound(g); hostShare(root, ng, lang); }, 'pg-go')),
+        out);
+    }
+
     root.replaceChildren(h('div', { class: 'pg-host' },
-      h('p', { class: 'pg-status', text: `${L(lang, 'Round', 'राउंड', 'Round')} ${s.round} · ${g.names[me]}` }),
+      h('p', { class: 'pg-status', text: `Round ${g.round} · ${g.names[me]}${s.host ? ' · Host' : ''}` }),
       box,
-      h('p', { text: `${g.names[starter]} ${L(lang, 'starts. Go clockwise.', 'से शुरू करो, घड़ी की दिशा में।', 'se shuru karo, clockwise.')}` }),
+      h('p', { text: `${g.names[starter]} starts. Go clockwise.` }),
       vote,
-      h('div', { class: 'pg-actions' }, nextBtn),
-      h('p', { class: 'pg-tip', text: L(lang, 'Everyone should be on the same round number.', 'सब एक ही राउंड नंबर पर हों।', 'Sab ek hi round number pe hon.') }),
-      btn(L(lang, 'Not me? Change name', 'मैं नहीं? नाम बदलो', 'Main nahi? Naam badlo'), () => {
-        if (!confirm(L(lang, 'Change your name? Only do this if you tapped the wrong one.', 'नाम बदलें? सिर्फ़ तब जब ग़लत नाम चुना हो।', 'Naam badlein? Sirf tab jab galat naam chuna ho.'))) return;
-        s = { me: -1, round: s.round }; save(); choose();
+      hostBox,
+      !s.host ? h('p', { class: 'pg-tip', text: 'The host will send the next round’s link in the group.' }) : '',
+      btn('Not me? Change name', () => {
+        if (!confirm('Change your name? Only do this if you tapped the wrong one.')) return;
+        s.me = -1; s.vote = undefined; s.locked = false; save(); choose();
       }, 'pg-link')));
   };
   s.me >= 0 && s.me < g.names.length ? card() : choose();
 }
 
 /* ---------- One phone passed around ---------- */
-function onePhone(root: HTMLElement, g: ImpGame, lang: Lang, round: number) {
-  const { cat, word, imposters, starter } = roles(g, round);
+function onePhone(root: HTMLElement, g: ImpGame, lang: Lang) {
+  const round = g.round;
+  const { cat, word, imposters, starter } = roles(g);
   let i = 0;
   const step = () => {
     if (i >= g.names.length) return vote();
@@ -223,7 +236,7 @@ function onePhone(root: HTMLElement, g: ImpGame, lang: Lang, round: number) {
         h('p', { text: imposterLine(g, lang, imposters) }),
         h('p', { text: `${L(lang, 'The word was', 'शब्द था', 'Word tha')}: ${pick(word, lang)}` })),
         caught ? h('p', { class: 'pg-tip', text: L(lang, 'Last chance: if the imposter says the word out loud now, they still win.', 'आख़िरी मौका: अगर इम्पोस्टर अभी शब्द बता दे, तो वो फिर भी जीतता है।', 'Last chance: agar imposter abhi word bata de, toh woh phir bhi jeetta hai.') }) : '',
-        btn(L(lang, 'Next round →', 'अगला राउंड →', 'Agla round →'), () => onePhone(root, g, lang, round + 1), 'pg-go')));
+        btn(L(lang, 'Next round →', 'अगला राउंड →', 'Agla round →'), () => onePhone(root, nextRound(g), lang), 'pg-go')));
     }, 'pg-go') as HTMLButtonElement;
     go.disabled = true;
     const chips = h('div', { class: 'pg-pick' }, ...g.names.map((n, k) => { const b = btn(n, () => { pickI = k; chips.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); go.disabled = false; }, 'pg-opt'); return b; }));
