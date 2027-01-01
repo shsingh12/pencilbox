@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 const GAMES = [
   { id: 'imposter', emo: '🕵️', name: 'Imposter', sub: 'Find who doesn’t know the word', who: '3–12 players · own phones', group: 'group', isNew: true },
-  { id: 'wyr', emo: '🤔', name: 'Would you rather', sub: 'Pick one, then defend it', who: '2+ players', group: 'group' },
+  { id: 'wyr', emo: '🤔', name: 'Would you rather', sub: 'Pick one, then defend it', who: '2+ players · English', group: 'group' },
   { id: 'quiz', emo: '💞', name: 'Couple quiz', sub: 'How well do you know each other?', who: '2 players · family or couples', group: 'two' },
   { id: 'ttt', emo: '❌', name: 'Tic-tac-toe', sub: 'Three in a row wins', who: '2 players or vs computer', group: 'two' },
   { id: 'c4', emo: '🔴', name: 'Connect four', sub: 'Drop discs, line up four', who: '2 players or vs computer', group: 'two' },
@@ -122,6 +122,16 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
       .pg-rules{text-align:left;max-width:46ch;font-weight:700}
       .pg-rules summary{cursor:pointer;font-weight:900}
       .pg-rules ol{margin:8px 0 0 20px;display:grid;gap:6px}
+      .pg-name-row{display:flex;gap:8px;align-items:center}
+      .pg-name-row .field{flex:1;min-width:0}
+      .pg-x{flex:none;width:40px;height:40px;border:0;border-radius:50%;background:var(--peri-100);color:var(--ink);font:900 14px var(--body);cursor:pointer}
+      .pg-pick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:min(440px,100%)}
+      .pg-pick .pg-opt{min-height:46px;padding:0 16px}
+      .pg-opt[aria-pressed=true]{background:var(--ink);color:#fff}
+      .pg-vote{display:grid;gap:12px;justify-items:center;width:100%;padding-top:14px;border-top:2px dashed var(--peri-100)}
+      .pg-err{color:#C0134A;font-weight:800;min-height:1em}
+      .pg-link{border:0;background:none;font:800 14px var(--body);color:var(--ink-muted);text-decoration:underline;cursor:pointer}
+      [data-theme=dark] .pg-opt[aria-pressed=true]{background:#C9C6FF;color:#14132B}
       [data-theme=dark] .pg-game .e{background:#2F2E58}
       [data-theme=dark] .pg-seg button[aria-pressed=true]{background:#C9C6FF;border-color:#C9C6FF;color:#14132B}
       [data-theme=dark] .pg-cell,[data-theme=dark] .pg-opt,[data-theme=dark] .pg-num,[data-theme=dark] .pg-keys button{background:#2F2E58;color:#F1F0FF}
@@ -167,7 +177,7 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
 
     const GAMES: Record<string, { title: string; run: (el: HTMLElement, l: Lang) => void }> = {
       imposter: { title: '🕵️ Imposter', run: (el, l) => imposter(el, l) },
-      wyr: { title: '🤔 Would you rather', run: wouldyourather },
+      wyr: { title: '🤔 Would you rather', run: (el) => wouldyourather(el, 'en') }, // English only, by choice
       quiz: { title: '💞 Couple quiz', run: couplequiz },
       ttt: { title: '❌ Tic-tac-toe', run: tictactoe },
       c4: { title: '🔴 Connect four', run: connectfour },
@@ -184,9 +194,10 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
     const open = (id: string, push = true) => {
       const g = GAMES[id]; if (!g) return show();
       hub.hidden = true; stage.hidden = false; title.textContent = g.title;
-      if (push && location.hash !== '#' + id) history.pushState(null, '', '#' + id);
+      if (push && location.hash !== '#' + id) { history.pushState({ pg: 1 }, '', '#' + id); }
       trackUse('party');
-      const link = id === 'imposter' ? decode(new URLSearchParams(location.search).get('imp') || '') : null;
+      const qs = new URLSearchParams(location.search);
+      const link = id === 'imposter' ? decode(qs.get('imp') || '', qs.get('p') || '') : null;
       link ? imposter(body, getLang(link.lang), link) : g.run(body, lang);
       scrollTo({ top: 0 });
     };
@@ -194,7 +205,7 @@ const jsonld = [{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'H
     hub.addEventListener('click', (e) => { const b = (e.target as Element).closest<HTMLElement>('[data-game]'); if (b) open(b.dataset.game!); });
     document.getElementById('pg-back')!.onclick = () => {
       if (new URLSearchParams(location.search).has('imp')) { history.replaceState(null, '', location.pathname); show(); return; }
-      history.length > 1 && location.hash ? history.back() : (history.replaceState(null, '', location.pathname), show());
+      history.state?.pg ? history.back() : (history.replaceState(null, '', location.pathname), show());
     };
     addEventListener('popstate', () => { const id = location.hash.slice(1); id && GAMES[id] ? open(id, false) : show(); });
 
