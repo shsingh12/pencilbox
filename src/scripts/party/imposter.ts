@@ -127,6 +127,24 @@ function hostShare(root: HTMLElement, g: ImpGame, lang: Lang) {
 const imposterLine = (g: ImpGame, lang: Lang, imposters: number[]) =>
   `${L(lang, imposters.length > 1 ? 'Imposters' : 'Imposter', 'इम्पोस्टर', imposters.length > 1 ? 'Imposters' : 'Imposter')}: ${imposters.map((x) => g.names[x]).join(', ')}`;
 
+
+/** Card that shows only while it is pressed and held; letting go covers it again. */
+function holdCard(face: HTMLElement) {
+  const cover = h('button', { type: 'button', class: 'pg-cover', 'aria-label': 'Press and hold to see your card' },
+    h('span', { class: 'pg-hold-ico', 'aria-hidden': 'true', text: '👆' }), h('b', { text: 'Press and hold to see your card' }), h('small', { text: 'Let go to hide it' }));
+  const box = h('div', { class: 'pg-secret-box' }, face, cover);
+  const show = (e?: Event) => { e?.preventDefault(); box.classList.add('open'); };
+  const hide = () => box.classList.remove('open');
+  cover.addEventListener('pointerdown', (e) => { show(e); try { cover.setPointerCapture(e.pointerId); } catch {} });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) cover.addEventListener(ev, hide);
+  cover.addEventListener('contextmenu', (e) => e.preventDefault());
+  cover.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') show(e); });
+  cover.addEventListener('keyup', hide);
+  addEventListener('blur', hide);
+  document.addEventListener('visibilitychange', hide);
+  return box;
+}
+
 /* ---------- Each player's phone ---------- */
 function player(root: HTMLElement, g: ImpGame, lang: Lang) {
   let s = load(g.code);
@@ -149,10 +167,7 @@ function player(root: HTMLElement, g: ImpGame, lang: Lang) {
       isImp ? h('p', { class: 'pg-big', text: '🤫 You are the IMPOSTER' }) : h('p', { class: 'muted', text: 'Your word' }),
       isImp ? h('p', { text: `Hint: ${pick(cat.hint, lang)}` }) : h('p', { class: 'pg-word', text: pick(word, lang) }),
       isImp && g.k > 1 ? h('p', { class: 'pg-tip', text: 'There is one more imposter.' }) : '');
-    const cover = h('button', { type: 'button', class: 'pg-cover' }, h('b', { text: 'Tap to see your card' }), h('small', { text: 'Tap the card again to hide it' }));
-    const box = h('div', { class: 'pg-secret-box' }, face, cover);
-    cover.onclick = () => box.classList.add('open');
-    face.onclick = () => box.classList.remove('open');
+    const box = holdCard(face);
 
     // Voting: everyone but the imposter picks a name; the imposter guesses the word. Only the host reveals.
     const vote = h('div', { class: 'pg-vote' });
@@ -245,10 +260,10 @@ function onePhone(root: HTMLElement, g: ImpGame, lang: Lang, round: number) {
       h('p', { class: 'pg-big', text: `📱 ${L(lang, 'Pass the phone to', 'फ़ोन दो', 'Phone do')} ${name}` }),
       btn(`${L(lang, 'I’m', 'मैं हूँ', 'Main hoon')} ${name} →`, () => {
         root.replaceChildren(h('div', { class: 'pg-pass' },
-          h('div', { class: 'pg-secret' + (isImp ? ' imp' : '') }, isImp
-            ? h('p', { class: 'pg-big', text: L(lang, '🤫 You are the IMPOSTER', '🤫 आप इम्पोस्टर हो', '🤫 Aap IMPOSTER ho') })
-            : h('p', { class: 'pg-word', text: pick(word, lang) }), isImp ? h('p', { text: `${L(lang, 'Hint', 'इशारा', 'Hint')}: ${pick(cat.hint, lang)}` }) : ''),
-          btn(L(lang, 'Hide & pass on →', 'छुपाओ और आगे दो →', 'Chhupao aur aage do →'), () => { i++; step(); }, 'pg-go')));
+          holdCard(h('div', { class: 'pg-secret' + (isImp ? ' imp' : '') }, isImp
+            ? h('p', { class: 'pg-big', text: '🤫 You are the IMPOSTER' })
+            : h('p', { class: 'pg-word', text: pick(word, lang) }), isImp ? h('p', { text: `Hint: ${pick(cat.hint, lang)}` }) : '')),
+          btn('Done, pass it on →', () => { i++; step(); }, 'pg-go')));
       }, 'pg-go')));
   };
   const vote = () => {

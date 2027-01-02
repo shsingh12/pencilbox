@@ -32,29 +32,19 @@ const WYR_FAMILY: Pair[] = [
 ];
 export const WYR = [...WYR_COMMON, ...WYR_FAMILY];
 
-/* ---------- Imposter: category → [word, hint for the imposter] ---------- */
-export interface ImpWord { w: T3 }
+/* ---------- Imposter: category → English words; the imposter gets only the hint ---------- */
+const E = (x: string): T3 => [x, x, x];
 export const IMP_CATS: Record<string, { name: T3; hint: T3; words: T3[] }> = {
-  food: { name: ['Food', 'खाना', 'Khana'], hint: ['Something you can eat', 'कुछ खाने की चीज़', 'Kuch khaane ki cheez'], words: [
-    ['Samosa', 'समोसा', 'Samosa'], ['Biryani', 'बिरयानी', 'Biryani'], ['Pani puri', 'पानी पूरी', 'Pani puri'], ['Dosa', 'डोसा', 'Dosa'], ['Jalebi', 'जलेबी', 'Jalebi'],
-    ['Pizza', 'पिज़्ज़ा', 'Pizza'], ['Momos', 'मोमोज़', 'Momos'], ['Rajma chawal', 'राजमा चावल', 'Rajma chawal'], ['Maggi', 'मैगी', 'Maggi'], ['Chole bhature', 'छोले भटूरे', 'Chole bhature'],
-    ['Ice cream', 'आइसक्रीम', 'Ice cream'], ['Pav bhaji', 'पाव भाजी', 'Pav bhaji'], ['Gulab jamun', 'गुलाब जामुन', 'Gulab jamun'], ['Idli', 'इडली', 'Idli'], ['Paneer tikka', 'पनीर टिक्का', 'Paneer tikka']] },
-  places: { name: ['Places', 'जगहें', 'Jagahein'], hint: ['A place you can go to', 'कोई जगह जहाँ जा सकते हैं', 'Koi jagah jahan ja sakte hain'], words: [
-    ['Railway station', 'रेलवे स्टेशन', 'Railway station'], ['Hospital', 'अस्पताल', 'Hospital'], ['Cinema hall', 'सिनेमा हॉल', 'Cinema hall'], ['Beach', 'समुद्र तट', 'Beach'], ['Temple', 'मंदिर', 'Mandir'],
-    ['School', 'स्कूल', 'School'], ['Airport', 'हवाई अड्डा', 'Airport'], ['Mall', 'मॉल', 'Mall'], ['Wedding hall', 'शादी का हॉल', 'Shaadi ka hall'], ['Gym', 'जिम', 'Gym'],
-    ['Library', 'पुस्तकालय', 'Library'], ['Zoo', 'चिड़ियाघर', 'Zoo'], ['Vegetable market', 'सब्ज़ी मंडी', 'Sabzi mandi'], ['Hill station', 'हिल स्टेशन', 'Hill station'], ['Bank', 'बैंक', 'Bank']] },
-  things: { name: ['Things at home', 'घर की चीज़ें', 'Ghar ki cheezein'], hint: ['Something you find at home', 'घर में मिलने वाली चीज़', 'Ghar mein milne wali cheez'], words: [
-    ['Pressure cooker', 'प्रेशर कुकर', 'Pressure cooker'], ['Ceiling fan', 'पंखा', 'Pankha'], ['Remote', 'रिमोट', 'Remote'], ['Pillow', 'तकिया', 'Takiya'], ['Mirror', 'आईना', 'Aaina'],
-    ['Broom', 'झाड़ू', 'Jhaadu'], ['Fridge', 'फ़्रिज', 'Fridge'], ['Umbrella', 'छाता', 'Chhata'], ['Toothbrush', 'टूथब्रश', 'Toothbrush'], ['Bucket', 'बाल्टी', 'Baalti'],
-    ['Alarm clock', 'अलार्म घड़ी', 'Alarm ghadi'], ['Tiffin box', 'टिफ़िन', 'Tiffin'], ['Charger', 'चार्जर', 'Charger'], ['Sofa', 'सोफ़ा', 'Sofa'], ['Calendar', 'कैलेंडर', 'Calendar']] },
-  jobs: { name: ['Jobs', 'पेशे', 'Kaam-dhanda'], hint: ['Something people do for work', 'लोग काम में क्या करते हैं', 'Log kaam mein kya karte hain'], words: [
-    ['Doctor', 'डॉक्टर', 'Doctor'], ['Teacher', 'टीचर', 'Teacher'], ['Chef', 'रसोइया', 'Chef'], ['Pilot', 'पायलट', 'Pilot'], ['Police officer', 'पुलिस', 'Police'],
-    ['Auto driver', 'ऑटो ड्राइवर', 'Auto driver'], ['Tailor', 'दर्ज़ी', 'Darzi'], ['Farmer', 'किसान', 'Kisaan'], ['Dentist', 'दाँतों का डॉक्टर', 'Dentist'], ['Photographer', 'फ़ोटोग्राफ़र', 'Photographer'],
-    ['Barber', 'नाई', 'Naai'], ['Astronaut', 'अंतरिक्ष यात्री', 'Astronaut'], ['Lawyer', 'वकील', 'Vakeel'], ['Cricketer', 'क्रिकेटर', 'Cricketer'], ['Delivery person', 'डिलीवरी वाला', 'Delivery wala']] },
-  animals: { name: ['Animals', 'जानवर', 'Jaanwar'], hint: ['An animal', 'कोई जानवर', 'Koi jaanwar'], words: [
-    ['Elephant', 'हाथी', 'Haathi'], ['Peacock', 'मोर', 'Mor'], ['Cow', 'गाय', 'Gaay'], ['Monkey', 'बंदर', 'Bandar'], ['Tiger', 'बाघ', 'Baagh'],
-    ['Parrot', 'तोता', 'Tota'], ['Camel', 'ऊँट', 'Oont'], ['Dog', 'कुत्ता', 'Kutta'], ['Crocodile', 'मगरमच्छ', 'Magarmachh'], ['Butterfly', 'तितली', 'Titli'],
-    ['Snake', 'साँप', 'Saanp'], ['Giraffe', 'जिराफ़', 'Giraffe'], ['Lizard', 'छिपकली', 'Chhipkali'], ['Owl', 'उल्लू', 'Ullu'], ['Horse', 'घोड़ा', 'Ghoda']] },
+  food: { name: E('Food'), hint: E('Something you can eat'), words: ["Pizza", "Burger", "Sandwich", "Pancake", "Popcorn", "Chocolate", "Ice cream", "Noodles", "Cupcake", "Doughnut", "Cheese", "Omelette", "French fries", "Hot dog", "Salad", "Soup", "Cookie", "Waffle", "Spaghetti", "Honey", "Pineapple", "Watermelon", "Banana", "Strawberry"].map(E) },
+  places: { name: E('Places'), hint: E('A place you can go to'), words: ["Airport", "Hospital", "Beach", "Library", "Museum", "Zoo", "Cinema", "Supermarket", "Gym", "Bank", "Bakery", "Train station", "Swimming pool", "Stadium", "Castle", "Desert", "Forest", "Island", "Farm", "Hotel", "Park", "School", "Post office", "Theme park"].map(E) },
+  home: { name: E('Around the house'), hint: E('Something you find at home'), words: ["Pillow", "Mirror", "Umbrella", "Toothbrush", "Fridge", "Sofa", "Television", "Candle", "Blanket", "Clock", "Kettle", "Ladder", "Bucket", "Curtain", "Lamp", "Doorbell", "Teapot", "Towel", "Remote control", "Washing machine", "Bookshelf", "Frying pan", "Alarm clock", "Laptop"].map(E) },
+  jobs: { name: E('Jobs'), hint: E('Something people do for work'), words: ["Doctor", "Teacher", "Chef", "Pilot", "Police officer", "Firefighter", "Farmer", "Dentist", "Photographer", "Astronaut", "Lawyer", "Nurse", "Plumber", "Painter", "Journalist", "Scientist", "Singer", "Magician", "Detective", "Tailor", "Architect", "Lifeguard", "Mechanic", "Librarian"].map(E) },
+  animals: { name: E('Animals'), hint: E('An animal'), words: ["Elephant", "Peacock", "Giraffe", "Penguin", "Kangaroo", "Dolphin", "Tiger", "Monkey", "Parrot", "Camel", "Crocodile", "Butterfly", "Octopus", "Owl", "Zebra", "Rabbit", "Tortoise", "Shark", "Squirrel", "Bat", "Panda", "Horse", "Frog", "Eagle"].map(E) },
+  sports: { name: E('Sports & games'), hint: E('A sport or game'), words: ["Cricket", "Football", "Tennis", "Badminton", "Basketball", "Chess", "Swimming", "Boxing", "Golf", "Cycling", "Skating", "Bowling", "Volleyball", "Table tennis", "Hockey", "Surfing", "Skiing", "Archery", "Wrestling", "Marathon", "Carrom", "Hide and seek", "Ludo", "Karate"].map(E) },
+  travel: { name: E('Transport'), hint: E('A way to get around'), words: ["Bicycle", "Helicopter", "Submarine", "Rocket", "Taxi", "Train", "Ship", "Motorbike", "Scooter", "Tractor", "Ambulance", "Fire engine", "Hot air balloon", "Canoe", "Tram", "School bus", "Skateboard", "Cable car", "Jet ski", "Yacht", "Truck", "Sailboat", "Limousine", "Airplane"].map(E) },
+  things: { name: E('Everyday things'), hint: E('Something you use every day'), words: ["Sunglasses", "Backpack", "Wallet", "Headphones", "Umbrella", "Watch", "Pencil", "Scissors", "Key", "Camera", "Shoes", "Comb", "Water bottle", "Notebook", "Toothpaste", "Charger", "Glasses", "Hat", "Gloves", "Passport", "Calculator", "Stapler", "Ring", "Perfume"].map(E) },
+  weather: { name: E('Nature'), hint: E('Something in nature'), words: ["Rainbow", "Volcano", "Waterfall", "Thunder", "Snowflake", "Moon", "Sunset", "Glacier", "Cave", "River", "Mountain", "Storm", "Tornado", "Cloud", "Earthquake", "Lightning", "Fog", "Ocean", "Star", "Lake", "Sunflower", "Cactus", "Coral reef", "Comet"].map(E) },
+  party: { name: E('Party & celebrations'), hint: E('Something at a party'), words: ["Balloon", "Birthday cake", "Fireworks", "Gift", "Candle", "Confetti", "Music", "Dance floor", "Costume", "Mask", "Cupcake", "Karaoke", "Party hat", "Selfie", "Invitation", "Magician", "DJ", "Photo booth", "Piñata", "Lanterns", "Pizza party", "Sparkler", "Streamers", "Wedding"].map(E) },
 };
 
 /* ---------- Word guess (hangman style). Words use A–Z only. ---------- */
